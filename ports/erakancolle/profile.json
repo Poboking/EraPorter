@@ -1,0 +1,9 @@
+{
+  "schema": 1,
+  "gameName": "eraKanColle",
+  "appLabel": "eraKanColle",
+  "applicationId": "com.eraporter.erakancolle",
+  "loadingHeadline": "― eraKanColle ―",
+  "loadingDetail": "正在准备 eraKanColle…",
+  "tutorialMode": "basic"
+}

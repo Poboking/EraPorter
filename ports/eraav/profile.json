@@ -1,0 +1,9 @@
+{
+  "schema": 1,
+  "gameName": "eraAV",
+  "appLabel": "eraAV",
+  "applicationId": "com.eraporter.eraav",
+  "loadingHeadline": "― eraAV ―",
+  "loadingDetail": "正在准备 eraAV…",
+  "tutorialMode": "basic"
+}

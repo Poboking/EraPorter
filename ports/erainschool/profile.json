@@ -1,0 +1,9 @@
+{
+  "schema": 1,
+  "gameName": "eraInSchool",
+  "appLabel": "eraInSchool",
+  "applicationId": "com.eraporter.erainschool",
+  "loadingHeadline": "― eraInSchool ―",
+  "loadingDetail": "正在准备 eraInSchool…",
+  "tutorialMode": "basic"
+}

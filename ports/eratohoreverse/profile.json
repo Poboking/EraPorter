@@ -1,0 +1,9 @@
+{
+  "schema": 1,
+  "gameName": "eratohoReverse",
+  "appLabel": "eratohoReverse",
+  "applicationId": "com.eraporter.eratohoreverse",
+  "loadingHeadline": "― eratohoReverse ―",
+  "loadingDetail": "正在准备 eratohoReverse…",
+  "tutorialMode": "basic"
+}

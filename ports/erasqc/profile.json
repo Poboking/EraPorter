@@ -1,0 +1,9 @@
+{
+  "schema": 1,
+  "gameName": "eraSQC",
+  "appLabel": "eraSQC",
+  "applicationId": "com.eraporter.erasqc",
+  "loadingHeadline": "― eraSQC ―",
+  "loadingDetail": "正在准备 eraSQC…",
+  "tutorialMode": "basic"
+}

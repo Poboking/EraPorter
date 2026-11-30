@@ -1,0 +1,9 @@
+{
+  "schema": 1,
+  "gameName": "eraOCG2",
+  "appLabel": "eraOCG2",
+  "applicationId": "com.eraporter.eraocg2",
+  "loadingHeadline": "― eraOCG2 ―",
+  "loadingDetail": "正在准备 eraOCG2…",
+  "tutorialMode": "basic"
+}

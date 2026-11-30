@@ -1,0 +1,9 @@
+{
+  "schema": 1,
+  "gameName": "Rorona",
+  "appLabel": "Rorona",
+  "applicationId": "com.eraporter.rorona",
+  "loadingHeadline": "― Rorona ―",
+  "loadingDetail": "正在准备 Rorona…",
+  "tutorialMode": "basic"
+}

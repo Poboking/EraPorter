@@ -1,0 +1,9 @@
+{
+  "schema": 1,
+  "gameName": "eraAWT",
+  "appLabel": "eraAWT",
+  "applicationId": "com.eraporter.eraawt",
+  "loadingHeadline": "― eraAWT ―",
+  "loadingDetail": "正在准备 eraAWT…",
+  "tutorialMode": "basic"
+}

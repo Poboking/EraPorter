@@ -1,0 +1,9 @@
+{
+  "schema": 1,
+  "gameName": "eraMaouEx",
+  "appLabel": "eraMaouEx",
+  "applicationId": "com.eraporter.eramaouex",
+  "loadingHeadline": "― eraMaouEx ―",
+  "loadingDetail": "正在准备 eraMaouEx…",
+  "tutorialMode": "basic"
+}

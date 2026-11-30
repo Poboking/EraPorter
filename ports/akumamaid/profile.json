@@ -1,0 +1,9 @@
+{
+  "schema": 1,
+  "gameName": "eraAkumaMaid",
+  "appLabel": "eraAkumaMaid",
+  "applicationId": "com.eraporter.akumamaid",
+  "loadingHeadline": "― eraAkumaMaid ―",
+  "loadingDetail": "正在准备 eraAkumaMaid…",
+  "tutorialMode": "basic"
+}

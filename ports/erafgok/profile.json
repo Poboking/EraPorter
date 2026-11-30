@@ -1,0 +1,9 @@
+{
+  "schema": 1,
+  "gameName": "eraFGOK",
+  "appLabel": "eraFGOK",
+  "applicationId": "com.eraporter.erafgok",
+  "loadingHeadline": "― eraFGOK ―",
+  "loadingDetail": "正在准备 eraFGOK…",
+  "tutorialMode": "basic"
+}

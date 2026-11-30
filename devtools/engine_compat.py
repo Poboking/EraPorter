@@ -48,9 +48,15 @@ class EngineConfigError(ValueError):
 
 
 def input_spec_path() -> str:
-    """手写引擎身份表的绝对路径（<repo>/specs/engine-profiles.input.yaml）。"""
-    return os.path.join(os.path.dirname(os.path.dirname(os.path.abspath(__file__))),
-                        INPUT_SPEC_REL)
+    """手写引擎身份表的绝对路径（<repo>/specs/engine-profiles.input.yaml）。
+
+    EraPorter：引擎在仓内 `Kotera/` 子模块，specs 随引擎走；根下没有时回落到子模块。
+    """
+    root = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
+    local = os.path.join(root, INPUT_SPEC_REL)
+    if os.path.exists(local):
+        return local
+    return os.path.join(root, "Kotera", INPUT_SPEC_REL)
 
 
 def load_targets(path: str = "") -> list:

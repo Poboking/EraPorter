@@ -37,3 +37,6 @@ __pycache__/
 
 # 语料 bug 上游 PR 导出产物（devtools/export_corpus_pr.py）
 out/
+
+# 批量出包（batch/build_all.py）：APK / 日志 / MANIFEST 都在 out/，日志副拷贝在 batch/logs/
+batch/logs/

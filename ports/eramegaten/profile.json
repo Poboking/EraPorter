@@ -1,0 +1,9 @@
+{
+  "schema": 1,
+  "gameName": "eraMegaten",
+  "appLabel": "eraMegaten",
+  "applicationId": "com.eraporter.eramegaten",
+  "loadingHeadline": "― eraMegaten ―",
+  "loadingDetail": "正在准备 eraMegaten…",
+  "tutorialMode": "basic"
+}

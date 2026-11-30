@@ -1,0 +1,9 @@
+{
+  "schema": 1,
+  "gameName": "eraFL",
+  "appLabel": "eraFL",
+  "applicationId": "com.eraporter.erafl",
+  "loadingHeadline": "― eraFL ―",
+  "loadingDetail": "正在准备 eraFL…",
+  "tutorialMode": "basic"
+}

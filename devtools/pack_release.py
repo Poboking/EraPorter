@@ -212,7 +212,13 @@ ENV_ERBC_DIR = "ERATW_ERBC_DIR"
 # `ERATW_GAMEDIR` 缺省回落时现行根优先；`.tooling/env.sh` 的缺省导出仍指旧根（共享基建，
 # 不随换代改），所以「显式设了但指旧根」也要大声点出来 —— 否则出的是内部自洽的
 # 4.980 数据包，却按 4.981 的版本号发出去（体检全绿，无一处拦得住）。
-SPEC_CORPORA_YAML = Path(__file__).resolve().parent.parent / "specs" / "engine-profiles.yaml"
+# EraPorter：引擎在仓内 Kotera 子模块，生成物随引擎走；根下没有时回落到子模块。
+_SPEC_CORPORA_CANDIDATES = (
+    Path(__file__).resolve().parent.parent / "specs" / "engine-profiles.yaml",
+    Path(__file__).resolve().parent.parent / "Kotera" / "specs" / "engine-profiles.yaml",
+)
+SPEC_CORPORA_YAML = next(
+    (p for p in _SPEC_CORPORA_CANDIDATES if p.is_file()), _SPEC_CORPORA_CANDIDATES[0])
 
 
 def load_corpora(path: str = "") -> dict:
@@ -703,6 +709,8 @@ def erbc_program_candidates() -> list[str]:
         dirs.append(os.path.join(APP_ROOT, os.path.dirname(str(erbc_freshness_probe.MANIFEST_REL))))
     except Exception:  # 探针缺失不该让出包脚本在这里就崩，退回公开目录
         dirs.append(os.path.join(APP_ROOT, "tools", "erbcc", "build", "erbc-out", "erbc.v1"))
+    # EraPorter：引擎已改为仓内 Kotera 子模块（原 eratw-android 是同级兄弟仓 / 同仓 tools）。
+    dirs.append(os.path.join(APP_ROOT, "Kotera", "tools", "erbcc", "build", "erbc-out", "erbc.v1"))
     seen: set[str] = set()
     out: list[str] = []
     for d in dirs:
@@ -1663,21 +1671,29 @@ RT2_ERBM_VERSION = 1
 RT2_ERBM_HEADER_FIXED_BYTES = 9
 RT2_ERBM_DIGEST_BYTES = 32
 RT2_ERBM_KNOWN_FLAGS = (0, 1)
-DEMO_MODULE_BUILD_FILE = os.path.join(
-    APP_ROOT, "tools", "modgen", "src", "main", "kotlin", "com", "eratw", "port",
+def _engine_path(*parts: str) -> str:
+    """引擎侧源码路径：根下没有就回落仓内 Kotera 子模块（EraPorter 布局）。"""
+    direct = os.path.join(APP_ROOT, *parts)
+    if os.path.exists(direct):
+        return direct
+    return os.path.join(APP_ROOT, "Kotera", *parts)
+
+
+DEMO_MODULE_BUILD_FILE = _engine_path(
+    "tools", "modgen", "src", "main", "kotlin", "com", "eratw", "port",
     "modgen", "DemoModuleBuild.kt",
 )
-FAMILY_DECLARATIONS_FILE = os.path.join(
-    APP_ROOT, "mod-family", "src", "main", "kotlin", "com", "eratw", "port",
+FAMILY_DECLARATIONS_FILE = _engine_path(
+    "mod-family", "src", "main", "kotlin", "com", "eratw", "port",
     "modfamily", "FamilyDeclarations.kt",
 )
-MEMORY_DECLARATIONS_FILE = os.path.join(
-    APP_ROOT, "mod-memory", "src", "main", "kotlin", "com", "eratw", "port",
+MEMORY_DECLARATIONS_FILE = _engine_path(
+    "mod-memory", "src", "main", "kotlin", "com", "eratw", "port",
     "modmemory", "MemoryDeclarations.kt",
 )
 # M10-1：Living World Demo 四包声明真源（eratw.lw.*，全部在 :mod-livingworld 一个模块里）。
-LW_DECLARATIONS_DIR = os.path.join(
-    APP_ROOT, "mod-livingworld", "src", "main", "kotlin", "com", "eratw", "port",
+LW_DECLARATIONS_DIR = _engine_path(
+    "mod-livingworld", "src", "main", "kotlin", "com", "eratw", "port",
     "modlivingworld",
 )
 LW_CHARACTER_DECLARATIONS_FILE = os.path.join(LW_DECLARATIONS_DIR, "CharacterDeclarations.kt")
@@ -2394,6 +2410,8 @@ ENGINE_REPORT_JSON_CANDIDATES = (
     # 接口对齐记录在「需组长接线」。
     os.path.join(ENGINE_COMPAT_DIR, "engine-report.json"),
     os.path.join(APP_ROOT, "tools", "erbcc", "build", "engine-report.json"),
+    # EraPorter：引擎在仓内 Kotera 子模块，erbcc 报告落在子模块自己的 build 下。
+    os.path.join(APP_ROOT, "Kotera", "tools", "erbcc", "build", "engine-report.json"),
 )
 
 
