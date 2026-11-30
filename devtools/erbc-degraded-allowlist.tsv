@@ -1,0 +1,39 @@
+# 容错档预期失败清单（compile --mode compat --allow-parse-failures）——每行 相对路径:行号（0 基，与 CompileFailure 口径一致）
+# 路径相对语料根（-Pcorpus / ERATW_CORPUS 指向的 ERB 子树）；`#` 开头与空行不入库。
+#
+## 当前在册：0 条（2026-11-14 起）
+## 第三方群友口上整合包的 8 条解析失败已在上游源修净，本项目回到 **strict 档零降级**：
+##   kojo-community/整合内容/蕾米莉亚色情特化v1.3/M_KOJO_K16_5_日常系指令.ERB 的 7 行
+##   `CASE` 用了旧日文/繁体地名，而 4.981 常量表（ERB/DIM.ERH、ERB/MOVEMENTS/物件関連/PLACE_ERH.ERH）
+##   只定义简体/新译名。按同数值常量名逐字归一，不动任何对话文本、不改分支值：
+##     :9147 桜花道的鳥居              → 樱花道的鸟居          （DIM.ERH:67 = 10）
+##     :9250 地蔵小路 / P140地蔵小路    → 地藏小路 / P140地藏小路 （DIM.ERH:77 = 110 / PLACE:142 = 140）
+##     :9353 広場 / P201人里的門        → 广场 / P201人里的门    （DIM.ERH:87 = 210 / PLACE:145 = 201）
+##     :9456 霧之湖                    → 雾之湖                （DIM.ERH:96 = 310）
+##     :9868 山麓樹海 / P701樹海道入口  → 山麓树海 / P701树海道入口（DIM.ERH:137 = 710 / PLACE:408 = 701）
+##     :9971 P801山頂入口              → P801山顶入口          （PLACE:475 = 801）
+##     :10074 幻想風穴 / P948縦穴底部   → 幻想风穴 / P948竖井底部（DIM.ERH:158 = 910 / PLACE:585 = 948）
+##   :9143 的函数头降级标记是上述 7 条的派生，随根因消失。
+##   上游：github.com/Poboking/kojo-community（本机克隆 ERATW_ROOT/kojo-community/）；
+##   两个 4.981 语料根里的副本已按同一字节同步，三份 sha256 一致。
+#
+## 口径变更（治理）：旧的「第三方 ERB 一个字节不改 / 只登记降级」已由主人 2026-11-14 撤销。
+##   此后第三方口上的**译名/常量名类**错误直接在 kojo-community 上游修，
+##   修完同步所有语料根，不允许再以「作者源不许改」为由把可修错误钉进本清单。
+##   详见 specs/corpus-bugs.md 与 .agents/skills/eratw-kojo-pack/SKILL.md。
+#
+## 自动判档（devtools/pack_one/eratw-pack.exe）：
+##   本文件数据行 = 0 ⇒ `compileCorpus` 走 strict、pack_release 不带 `--allow-degraded-corpus`；
+##   数据行 > 0 ⇒ 自动切 `-PcompileMode=compat -PallowParseFailures=<本文件>` 并带降级放行。
+##   pack_release 仍读随包 manifest 的 degraded-slices，0 条在册却编出降级会直接拒包。
+#
+## 将来真出现新的第三方装载期失败，才按下面步骤登记（别手敲行号）：
+##   1) 跑严格档取全清单：`./gradlew --configure-on-demand :tools:erbcc:compileCorpus`
+##      （退 1，stderr「编译失败 N 条」即待登记原样条目）；
+##   2) 逐条取证定性：**先判断能否在上游 kojo-community 修**；能修就修源、同步副本、重编，不登记；
+##   3) 只有「确系第三方源、且上游无法修」的才写进本文件，并附 C#/语料锚 + 不可修理由 + 可达性影响；
+##   4) 再跑出包，读 manifest 的 degraded-slices 必须逐条等于本文件在册条数。
+##   本仓自己的 ERB 编不过一律修源回 strict 档，**绝不登记**。
+#
+## 历史：13 条（4.980 分歧口径）→ 8 条（CB-005 补 `_Rename.csv` 缺键后收敛）
+##       → 0 条（2026-11-14 上游译名归一）。旧逐条锚与 C# 取证见 git log 与 specs/corpus-bugs.md。

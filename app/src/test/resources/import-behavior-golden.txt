@@ -1,0 +1,437 @@
+# E3-2 导入链行为对照基准（重构前采集：f9b71172b）
+# 生成方式：ModImportBehaviorParityTest 在基准缺失时写盘；改动代码后逐行比对。
+## case: S01-zip-two-sources
+import[1]:
+  outcome: Imported
+  detail.patchFileName: kojo-79bf3692.erbm
+  detail.functionCount: 2
+  detail.overrideCount: 0
+  detail.instructionCount: 11
+  detail.entryFunction: B_HELLO
+  detail.sourceFileNames: [A_HELLO.ERB, B_EXTRA.ERB]
+  detail.parseWarnings: []
+  detail.modRuntimeOffHint: null
+  detail.resourceEntryCount: 0
+  detail.resourceWarnings: []
+  detail.versionChange: FirstInstall
+  detail.packMetaWarnings: []
+  detail.engineApiWarning: null
+  detail.assetPackOnly: false
+  detail.charaTemplateEntryCount: 0
+  detail.codeGateHint: null
+  detail.engineTooOld: null
+  detail.packagedModuleOnly: false
+  detail.codePackOnly: false
+  progress: 
+disk: 7 files
+  A_HELLO.ERB e95a0884770f522753a72ed571f48ae3f38275fd31a5ebc0ff09ecadb31cc213
+  B_EXTRA.ERB d33754fe657013ff0d1ffe2231335fa904633601e6b5e5f62aa6989f0d9a5a52
+  rt2/kojo-79bf3692.assetmap 8c8f6b3b6f5e98cb57f7a17eeb4239231ef942a2890b3e18758277f855726c49
+  rt2/kojo-79bf3692.erbm 38e036cfad9905f3d687d47d1610796e085c1afcc52a0a0a77d3b2c141ab8057
+  rt2/kojo-79bf3692.manifest f7bc0d3d2c0a89ffdb8a0f2eceed43e65366cdb2f9e8dc1c19a8cc2028270393
+  rt2/kojo-79bf3692.sources 9d86f46ba71fdc1960c6b096f0f20deadd4b0956ffeef93703a91f3883ab7787
+  rt2/kojo-79bf3692.sources.sha256 9b73d7b2593e7e9a83fde8bc862ea73b3485d16dbce8d62613a6db24e4201a74
+residue: none
+## case: S02-direct-source
+import[1]:
+  outcome: Imported
+  detail.patchFileName: kojo-b73da095.erbm
+  detail.functionCount: 1
+  detail.overrideCount: 0
+  detail.instructionCount: 7
+  detail.entryFunction: B_HELLO
+  detail.sourceFileNames: [KOJO_DIRECT.ERB]
+  detail.parseWarnings: []
+  detail.modRuntimeOffHint: null
+  detail.resourceEntryCount: 0
+  detail.resourceWarnings: []
+  detail.versionChange: FirstInstall
+  detail.packMetaWarnings: []
+  detail.engineApiWarning: null
+  detail.assetPackOnly: false
+  detail.charaTemplateEntryCount: 0
+  detail.codeGateHint: null
+  detail.engineTooOld: null
+  detail.packagedModuleOnly: false
+  detail.codePackOnly: false
+  progress: 
+disk: 6 files
+  KOJO_DIRECT.ERB e95a0884770f522753a72ed571f48ae3f38275fd31a5ebc0ff09ecadb31cc213
+  rt2/kojo-b73da095.assetmap 283a68cdb6ce7cb326630568580018914071340ae6809b163cc6c06e0f91792e
+  rt2/kojo-b73da095.erbm 282955d7243b9b1a62b78c310138ee15174ea8bc9708d2a9b2af09caeaddefdf
+  rt2/kojo-b73da095.manifest 4723ae1279bc672262fbf123b607336c3a5f5d983a3948cfe54ecc321736a49c
+  rt2/kojo-b73da095.sources c22cd40c628bfcaced56c039210ef25cf367e73b6582adeb6b0cce9dc410e373
+  rt2/kojo-b73da095.sources.sha256 90ec42010fade1045c9d9ace11e8c3b32f1a68d900c618ec55e64d6a7d466f94
+residue: none
+## case: S03-reimport-same-set
+import[1]:
+  outcome: Imported
+  detail.patchFileName: kojo-aa169652.erbm
+  detail.functionCount: 1
+  detail.overrideCount: 0
+  detail.instructionCount: 7
+  detail.entryFunction: B_HELLO
+  detail.sourceFileNames: [KOJO_REIMPORT.ERB]
+  detail.parseWarnings: []
+  detail.modRuntimeOffHint: null
+  detail.resourceEntryCount: 0
+  detail.resourceWarnings: []
+  detail.versionChange: FirstInstall
+  detail.packMetaWarnings: []
+  detail.engineApiWarning: null
+  detail.assetPackOnly: false
+  detail.charaTemplateEntryCount: 0
+  detail.codeGateHint: null
+  detail.engineTooOld: null
+  detail.packagedModuleOnly: false
+  detail.codePackOnly: false
+  progress: 
+import[2]:
+  outcome: Imported
+  detail.patchFileName: kojo-aa169652.erbm
+  detail.functionCount: 1
+  detail.overrideCount: 0
+  detail.instructionCount: 7
+  detail.entryFunction: B_HELLO
+  detail.sourceFileNames: [KOJO_REIMPORT.ERB]
+  detail.parseWarnings: []
+  detail.modRuntimeOffHint: null
+  detail.resourceEntryCount: 0
+  detail.resourceWarnings: []
+  detail.versionChange: Reinstall(version=1)
+  detail.packMetaWarnings: []
+  detail.engineApiWarning: null
+  detail.assetPackOnly: false
+  detail.charaTemplateEntryCount: 0
+  detail.codeGateHint: null
+  detail.engineTooOld: null
+  detail.packagedModuleOnly: false
+  detail.codePackOnly: false
+  progress: 
+disk: 6 files
+  KOJO_REIMPORT.ERB e95a0884770f522753a72ed571f48ae3f38275fd31a5ebc0ff09ecadb31cc213
+  rt2/kojo-aa169652.assetmap bcecdd0ad090f569137726447fe44d464383a00ca59409df168c0594bbd3d570
+  rt2/kojo-aa169652.erbm 79aeb87636f2d30c90a94abe1d54eb5814f7955d85b3d3e7e6a898f8d713cc82
+  rt2/kojo-aa169652.manifest aca3ae005aca7f076988ca5e0c8292da45e43d6e75880166aa157fae70e56853
+  rt2/kojo-aa169652.sources b9b7d2455c5db36fa2820544c4f337d788f7e244e18c1f8f7633ff5b2c83b982
+  rt2/kojo-aa169652.sources.sha256 430243a978b83496b709530d806dc4ab249f37dffe5a9ceb30d72956d24e6df3
+residue: none
+## case: S04-compile-failure
+import[1]:
+  outcome: Failed(COMPILE)
+  failure.message: #DIM 解析失败（原版 CodeEE）：KOJO_BAD.ERB:2 #DIM GLOBAL G_SIDE, 1 —— GLOBAL 不能用于函数内的变量声明
+  progress: 
+disk: 0 files
+residue: none
+## case: S05-empty-zip
+import[1]:
+  outcome: Failed(STORAGE)
+  failure.message: 口上 zip 里没有可导入的 .ERB/.ERH 条目：empty_pack.zip（其余文件已跳过）
+  progress: 
+disk: 0 files
+residue: none
+## case: S06-rar-only
+import[1]:
+  outcome: Failed(ARCHIVE)
+  failure.message: 「kojo_v2.rar」是 RAR 压缩包：移植版只直接读 zip，这个包在本机解不开。
+  progress: 
+disk: 0 files
+residue: none
+## case: S07-mixed-zip-and-rar
+import[1]:
+  outcome: Imported
+  detail.patchFileName: kojo-eafb164d.erbm
+  detail.functionCount: 1
+  detail.overrideCount: 0
+  detail.instructionCount: 7
+  detail.entryFunction: B_HELLO
+  detail.sourceFileNames: [MIXED.ERB]
+  detail.parseWarnings: [「junk.rar」是 RAR 压缩包，本机解不开，已跳过（其余文件照常导入）。]
+  detail.modRuntimeOffHint: null
+  detail.resourceEntryCount: 0
+  detail.resourceWarnings: []
+  detail.versionChange: FirstInstall
+  detail.packMetaWarnings: []
+  detail.engineApiWarning: null
+  detail.assetPackOnly: false
+  detail.charaTemplateEntryCount: 0
+  detail.codeGateHint: null
+  detail.engineTooOld: null
+  detail.packagedModuleOnly: false
+  detail.codePackOnly: false
+  progress: 
+disk: 6 files
+  MIXED.ERB e95a0884770f522753a72ed571f48ae3f38275fd31a5ebc0ff09ecadb31cc213
+  rt2/kojo-eafb164d.assetmap a57f5717b9dc7b3c90280c18450fd95188c0f479ec642edbe90493f5f1469661
+  rt2/kojo-eafb164d.erbm 043ee8b03d1095e5146abd145c8546d5c05265e30254bdc4c468d1fc9fce7a68
+  rt2/kojo-eafb164d.manifest 28f2bbeb3a9b2cf20ee5687d7a9cb9fd099396f5d8931b59a7179c90fbfe5e5e
+  rt2/kojo-eafb164d.sources 91918e2977a26f8d2c6ed035739fc3e27b76c9ad0fbc7020f49ddcd4fee42676
+  rt2/kojo-eafb164d.sources.sha256 52403fabd6ff79a01f7919522ca2df5a87d71ff4586b4705dadaab0a0adf0317
+residue: none
+## case: S08-pure-asset-carrier
+import[1]:
+  outcome: Imported
+  detail.patchFileName: kojo-ff5fa603.manifest
+  detail.functionCount: 0
+  detail.overrideCount: 0
+  detail.instructionCount: 0
+  detail.entryFunction: 
+  detail.sourceFileNames: []
+  detail.parseWarnings: [导入包里有 1 条资源的来源目录名不是本包，已重挂到本包资源目录：author]
+  detail.modRuntimeOffHint: null
+  detail.resourceEntryCount: 1
+  detail.resourceWarnings: [导入包里有 1 条资源的来源目录名不是本包，已重挂到本包资源目录：author]
+  detail.versionChange: Reinstall(version=1)
+  detail.packMetaWarnings: []
+  detail.engineApiWarning: null
+  detail.assetPackOnly: true
+  detail.charaTemplateEntryCount: 0
+  detail.codeGateHint: null
+  detail.engineTooOld: null
+  detail.packagedModuleOnly: false
+  detail.codePackOnly: false
+  progress: 
+disk: 4 files
+  rt2/kojo-ff5fa603.assetmap dbdab8d84f5b1ff31f33984ac20974e9e6d408ff1021e187846f41505ecaa20b
+  rt2/kojo-ff5fa603.assets/readme.txt 8dcf6aa3a017be4f0617c7873dcd229e10c95815b82e10aac60057a62419b941
+  rt2/kojo-ff5fa603.manifest 401cebbbfe4328d01d77d3063e38daff760402fbc5be3f71c9fd5808c5a26f2b
+  rt2/kojo-ff5fa603.sources 01ba4719c80b6fe911b091a7c05124b64eeece964e09c058ef8f9805daca546b
+residue: none
+## case: S09-dedup-same-disk-name
+import[1]:
+  outcome: Imported
+  detail.patchFileName: kojo-a1046367.erbm
+  detail.functionCount: 1
+  detail.overrideCount: 0
+  detail.instructionCount: 7
+  detail.entryFunction: B_HELLO_2
+  detail.sourceFileNames: [other/A_DUP.ERB]
+  detail.parseWarnings: [同名源文件取先：sub/A_DUP.ERB（落盘名 A_DUP.ERB 已被先前的条目占用，本条跳过）]
+  detail.modRuntimeOffHint: null
+  detail.resourceEntryCount: 0
+  detail.resourceWarnings: []
+  detail.versionChange: FirstInstall
+  detail.packMetaWarnings: []
+  detail.engineApiWarning: null
+  detail.assetPackOnly: false
+  detail.charaTemplateEntryCount: 0
+  detail.codeGateHint: null
+  detail.engineTooOld: null
+  detail.packagedModuleOnly: false
+  detail.codePackOnly: false
+  progress: 
+disk: 6 files
+  A_DUP.ERB ad3367dea3c103792e88d8f27ace7a642a9d998e6cfa6fb287587c01d0dda911
+  rt2/kojo-a1046367.assetmap d48aa7da7a8535eba5808fdf6c8a4d3c1be7ea3af21718c8d5c2728258dd9eb1
+  rt2/kojo-a1046367.erbm 85da169ad9794f956df20e4294ce633bbb8c5f52cb4d447593caeb9b4684426d
+  rt2/kojo-a1046367.manifest 03018f23ce85fa0efb8300180756e2372e941e5e7f3f8bbc677df7c93513f46f
+  rt2/kojo-a1046367.sources c6c800ff9ba712533496beafb4b89554f7e2867e06e784c8b5ac5bc6c5f6ece1
+  rt2/kojo-a1046367.sources.sha256 859db843d76003e068276d5325b890722885bb2f7ddde0c9b0fc8dfd60843964
+residue: none
+## case: S10-chara-templates
+import[1]:
+  outcome: Imported
+  detail.patchFileName: kojo-5cfb8e1a.erbm
+  detail.functionCount: 1
+  detail.overrideCount: 0
+  detail.instructionCount: 7
+  detail.entryFunction: B_HELLO
+  detail.sourceFileNames: [CHARA_PATCH.ERB]
+  detail.parseWarnings: []
+  detail.modRuntimeOffHint: null
+  detail.resourceEntryCount: 0
+  detail.resourceWarnings: []
+  detail.versionChange: FirstInstall
+  detail.packMetaWarnings: []
+  detail.engineApiWarning: null
+  detail.assetPackOnly: false
+  detail.charaTemplateEntryCount: 1
+  detail.codeGateHint: null
+  detail.engineTooOld: null
+  detail.packagedModuleOnly: false
+  detail.codePackOnly: false
+  progress: 
+disk: 7 files
+  CHARA_PATCH.ERB e95a0884770f522753a72ed571f48ae3f38275fd31a5ebc0ff09ecadb31cc213
+  rt2/kojo-5cfb8e1a.assetmap d3985b46f625cb83028b9e2b9b716febb27dbeb6cfec3e7b60122b98da4daea5
+  rt2/kojo-5cfb8e1a.chara/Chara999.csv 7431d38abbdfc3400c2aed60e7467531e2d890f8d700a0b56cbcf8d2a1173233
+  rt2/kojo-5cfb8e1a.erbm 63514abefa926bccd694d6a4b9c3b64f9264a078cddfa1b46c59c5ef4cb1c327
+  rt2/kojo-5cfb8e1a.manifest 61ed115fb67c05e640c333b6f0e28769b6f2a9594103861dd585f31fe648333b
+  rt2/kojo-5cfb8e1a.sources d729cfc02b73306193f2aac6ad57e6411ccddba6508dc8b0e9d63e411a15de26
+  rt2/kojo-5cfb8e1a.sources.sha256 6a7269b1f371bf9559cfa091a415bdb63a1968459848ca95d7d287eeaa640ade
+residue: none
+## case: S11-code-mod-without-source
+import[1]:
+  outcome: Failed(STORAGE)
+  failure.message: 代码产物校验失败，未安装到游戏：包内带有 code.mod 条目但没有可编译的口上源（ERB/ERH），无法确定代码产物归属
+  progress: 
+disk: 0 files
+residue: none
+## case: S12-pure-dex-pack
+import[1]:
+  outcome: Imported
+  detail.patchFileName: eratw.dexpack.parity.mod
+  detail.functionCount: 0
+  detail.overrideCount: 0
+  detail.instructionCount: 0
+  detail.entryFunction: 
+  detail.sourceFileNames: []
+  detail.parseWarnings: []
+  detail.modRuntimeOffHint: null
+  detail.resourceEntryCount: 0
+  detail.resourceWarnings: []
+  detail.versionChange: FirstInstall
+  detail.packMetaWarnings: []
+  detail.engineApiWarning: null
+  detail.assetPackOnly: false
+  detail.charaTemplateEntryCount: 0
+  detail.codeGateHint: null
+  detail.engineTooOld: null
+  detail.packagedModuleOnly: false
+  detail.codePackOnly: true
+  progress: 
+disk: 4 files
+  rt2/code/eratw.dexpack.parity/e5774436d9eaf5a0.mod e5774436d9eaf5a0a4f2143d7e6c45b48514ddc4a6a45d06ef03c2484896bdff
+  rt2/eratw.dexpack.parity.codeid 9ab0c5ff98d17278acfa5c957938a85c9874f5da77341a2ad8dce0ac543a7dc6
+  rt2/eratw.dexpack.parity.manifest a0c1817e18d7ded621cd9dd0812a8cfefbcfd65825c556fdace20eec75158a44
+  rt2/eratw.dexpack.parity.sources 01ba4719c80b6fe911b091a7c05124b64eeece964e09c058ef8f9805daca546b
+residue: none
+## case: S13-dependency-missing
+import[1]:
+  outcome: Failed(DEPENDENCY)
+  failure.message: 缺少前置包：eratw.nope；已拒绝导入（没有落盘任何产物）
+  progress: 
+disk: 0 files
+residue: none
+## case: S14-invalid-direct-name
+import[1]:
+  outcome: Failed(STORAGE)
+  failure.message: 保存源文件到 mods 失败：文件名含路径分隔符（/ 或 \）：bad/name.ERB
+  progress: 
+disk: 0 files
+residue: none
+## case: S15-encrypted-no-password
+import[1]:
+  outcome: Failed(PASSWORD)
+  failure.message: 口上 zip 已加密（kojo-locked.zip），需要解压密码；输入密码后会重新导入
+  progress: 
+disk: 0 files
+residue: none
+## case: S16-encrypted-wrong-password
+import[1]:
+  outcome: Failed(PASSWORD)
+  failure.message: 口上 zip 密码不对或包体校验失败（kojo-locked.zip）：WinZip AES-256
+  progress: 
+disk: 0 files
+residue: none
+## case: S17-encrypted-correct-password
+import[1]:
+  outcome: Imported
+  detail.patchFileName: kojo-622baa81.erbm
+  detail.functionCount: 1
+  detail.overrideCount: 0
+  detail.instructionCount: 4
+  detail.entryFunction: KOJO_TEST
+  detail.sourceFileNames: [M_KOJO_K99_CRYPTO.ERB]
+  detail.parseWarnings: []
+  detail.modRuntimeOffHint: null
+  detail.resourceEntryCount: 0
+  detail.resourceWarnings: []
+  detail.versionChange: FirstInstall
+  detail.packMetaWarnings: []
+  detail.engineApiWarning: null
+  detail.assetPackOnly: false
+  detail.charaTemplateEntryCount: 0
+  detail.codeGateHint: null
+  detail.engineTooOld: null
+  detail.packagedModuleOnly: false
+  detail.codePackOnly: false
+  progress: 
+disk: 6 files
+  M_KOJO_K99_CRYPTO.ERB cf78f4ea3a88a1243cf7e08bcfb2caa7151cedf0a1bf5a5e1758dcd8d85675d4
+  rt2/kojo-622baa81.assetmap cfe40c8853a4d29382ebe9ef5259f4c55ae8f179fe531815f542b37cb84f6f17
+  rt2/kojo-622baa81.erbm 8836e391c8598895e50f52284acc447caefeeb5b54135aea379a5a198a39ae15
+  rt2/kojo-622baa81.manifest cb134c643560e73fb26e3fd5f819689c7ce01e85910cc7359155b1b86eb240c9
+  rt2/kojo-622baa81.sources 3551f4af2a7973ddb5b5687f276a5a6a76983b9f9cf1b27bea52f150bfcc6ff8
+  rt2/kojo-622baa81.sources.sha256 cf23bcc78002590bcf9766979c40e2761794c95b671902e201273ea59b3abdfa
+residue: none
+## case: S18-four-piece-failure-rollback
+import[1]:
+  outcome: Imported
+  detail.patchFileName: kojo-73278357.erbm
+  detail.functionCount: 1
+  detail.overrideCount: 0
+  detail.instructionCount: 7
+  detail.entryFunction: B_HELLO
+  detail.sourceFileNames: [KOJO_ROLLBACK.ERB]
+  detail.parseWarnings: []
+  detail.modRuntimeOffHint: null
+  detail.resourceEntryCount: 0
+  detail.resourceWarnings: []
+  detail.versionChange: FirstInstall
+  detail.packMetaWarnings: []
+  detail.engineApiWarning: null
+  detail.assetPackOnly: false
+  detail.charaTemplateEntryCount: 0
+  detail.codeGateHint: null
+  detail.engineTooOld: null
+  detail.packagedModuleOnly: false
+  detail.codePackOnly: false
+  progress: 
+import[2]:
+  outcome: Failed(STORAGE)
+  failure.message: 补丁产物落盘失败：备份旧产物失败：kojo-73278357.sources
+  progress: 
+a1.moveCalls: >0
+a1.rt2FourPieceBefore: {rt2/kojo-73278357.erbm=6dbdae8fd295ceed703ae1a6fa644f7b5e76be9a66c6a5a4b691ba5fdd80cb92, rt2/kojo-73278357.manifest=a50afeae30d17c242b01179885076430a2abac1e8acfb2acff390a61d2664c97, rt2/kojo-73278357.sources=ad962397f0bf11a57c29cf7401161da87ef8a691cdae3ed6c5ed9dd05392229c, rt2/kojo-73278357.sources.sha256=00c94858331a3c25d955a29f7d6a8519cbd34538393d6486608d11de10400c25}
+a1.rt2FourPieceAfter: {rt2/kojo-73278357.erbm=6dbdae8fd295ceed703ae1a6fa644f7b5e76be9a66c6a5a4b691ba5fdd80cb92, rt2/kojo-73278357.manifest=a50afeae30d17c242b01179885076430a2abac1e8acfb2acff390a61d2664c97, rt2/kojo-73278357.sources=ad962397f0bf11a57c29cf7401161da87ef8a691cdae3ed6c5ed9dd05392229c, rt2/kojo-73278357.sources.sha256=00c94858331a3c25d955a29f7d6a8519cbd34538393d6486608d11de10400c25}
+a1.rt2FourPieceUnchanged: true
+disk: 4 files
+  rt2/kojo-73278357.erbm 6dbdae8fd295ceed703ae1a6fa644f7b5e76be9a66c6a5a4b691ba5fdd80cb92
+  rt2/kojo-73278357.manifest a50afeae30d17c242b01179885076430a2abac1e8acfb2acff390a61d2664c97
+  rt2/kojo-73278357.sources ad962397f0bf11a57c29cf7401161da87ef8a691cdae3ed6c5ed9dd05392229c
+  rt2/kojo-73278357.sources.sha256 00c94858331a3c25d955a29f7d6a8519cbd34538393d6486608d11de10400c25
+residue: none
+## case: S19-cancel-at-unpack
+import[1]:
+  outcome: Cancelled
+  progress: 
+disk: 0 files
+residue: none
+## case: S20-cancel-at-compile
+import[1]:
+  outcome: Cancelled
+  progress: 
+disk: 0 files
+residue: none
+## case: S21-cancel-after-seal-ignored
+import[1]:
+  outcome: Imported
+  detail.patchFileName: kojo-b6c17b74.erbm
+  detail.functionCount: 1
+  detail.overrideCount: 0
+  detail.instructionCount: 7
+  detail.entryFunction: B_HELLO
+  detail.sourceFileNames: [KOJO_CANCEL3.ERB]
+  detail.parseWarnings: []
+  detail.modRuntimeOffHint: null
+  detail.resourceEntryCount: 0
+  detail.resourceWarnings: []
+  detail.versionChange: FirstInstall
+  detail.packMetaWarnings: []
+  detail.engineApiWarning: null
+  detail.assetPackOnly: false
+  detail.charaTemplateEntryCount: 0
+  detail.codeGateHint: null
+  detail.engineTooOld: null
+  detail.packagedModuleOnly: false
+  detail.codePackOnly: false
+  progress: 
+disk: 6 files
+  KOJO_CANCEL3.ERB e95a0884770f522753a72ed571f48ae3f38275fd31a5ebc0ff09ecadb31cc213
+  rt2/kojo-b6c17b74.assetmap 80e367ba50a5cd3a4903de69da05192c328588248fb11b6d17f37428769c27a9
+  rt2/kojo-b6c17b74.erbm fb097e77d413b698abde48bf230115d8d292b77c8bb67127b87190cf5ba6dd9a
+  rt2/kojo-b6c17b74.manifest 7288d1a97be8477068183cee96880b319a1f3b70a6f141df9e2eaf4dadd7215e
+  rt2/kojo-b6c17b74.sources 1cf5bf44cc8f05da676d780c4eb3c828b6fde326834a909fa8223632520f9c27
+  rt2/kojo-b6c17b74.sources.sha256 763aa5c57f1f9cef7c50fd64a3065c2eaa505b0b18b89ced2c2df62c86a4de03
+residue: none
