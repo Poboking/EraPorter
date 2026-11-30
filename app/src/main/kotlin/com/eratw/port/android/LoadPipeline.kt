@@ -158,8 +158,11 @@ internal class LoadPipeline(
                 is UpdateManager.ApplyOutcome.Nothing -> Unit
             }
 
-            UpdateTelemetryWiring.flushPendingAsync(context)
-            PlayerStatsWiring.reportAsync(context)
+            // EraPorter：一次性移植版不带更新遥测与匿名统计。
+            if (!PortableEdition.ENABLED) {
+                UpdateTelemetryWiring.flushPendingAsync(context)
+                PlayerStatsWiring.reportAsync(context)
+            }
             true
         } catch (t: Throwable) {
             lastInstallProgress = null

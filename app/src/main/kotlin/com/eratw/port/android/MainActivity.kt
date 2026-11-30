@@ -913,6 +913,8 @@ class MainActivity : ComponentActivity() {
      * 判据全在 [ExternalImportIntentParser] 与导入链里，本函数不重写任何包校验（铁律 11）。
      */
     private fun handleExternalImportIntent(incoming: Intent?) {
+        // EraPorter：没有 Mod/素材导入面，外部 zip 分享一律不接。
+        if (PortableEdition.ENABLED) return
         if (incoming == null) return
         // 只处理三种外部导入 action；MAIN（普通点图标启动）等一律不碰，避免冷启误弹失败面。
         val action = incoming.action
@@ -1233,7 +1235,7 @@ class MainActivity : ComponentActivity() {
                 uiStage("接回会话解冻") { revived.setBackgroundPaused(false) }
                 HotConfigChannel.install(this) { host?.liveConfigStore() }
                 // 认主装挂：口径同交接点（接回实例成为通道的当前归属）。
-                ModImportSessionChannel.install(this) { host?.debugSession() }
+                if (!PortableEdition.ENABLED) ModImportSessionChannel.install(this) { host?.debugSession() }
                 // 设置页也要能读 Mod UI 浮层：同一条认主通道，读回活会话的不可变快照。
                 ModUiSettingsEntry.install(this) { host?.modUiSurface() }
                 // 设置页「Mod 运行时概览」（Lane AW）同走一条活引用通道：账本未装配 / 会话
@@ -1250,7 +1252,7 @@ class MainActivity : ComponentActivity() {
             runCatching { revived?.close() }
             // 更新检查挂在「首屏已经画出来」这一拍，而不是 onCreate：装在 onCreate 会和首启解包、
             // 装载抢带宽与 CPU（本仓的启动耗时读数就盯这一段）。本进程只做一次，见 UpdateUi。
-            UpdateUi.scheduleStartupCheck(this, storage.gameRoot())
+            if (!PortableEdition.ENABLED) UpdateUi.scheduleStartupCheck(this, storage.gameRoot())
             startGameOrDemo(storage)
         }
     }
@@ -1457,8 +1459,10 @@ class MainActivity : ComponentActivity() {
      */
     override fun onRequestPermissionsResult(requestCode: Int, permissions: Array<String>, grantResults: IntArray) {
         super.onRequestPermissionsResult(requestCode, permissions, grantResults)
-        runCatching { UpdateUi.onPermissionResult(requestCode, grantResults) }
-            .onFailure { Log.w(TAG, "权限回调异常（不影响游玩）", it) }
+        if (!PortableEdition.ENABLED) {
+            runCatching { UpdateUi.onPermissionResult(requestCode, grantResults) }
+                .onFailure { Log.w(TAG, "权限回调异常（不影响游玩）", it) }
+        }
     }
 
     /**
@@ -1934,7 +1938,7 @@ class MainActivity : ComponentActivity() {
         // U5 P1-6：回前台补一发自动检查（四闸全开才补，判据在 UpdateUi）。冷启首帧不算回前台，
         // 冷启那一发与 startupCheckDone 口径不变；补查不重复弹窗、不重复出网。
         if (::storage.isInitialized) {
-            runCatching { UpdateUi.maybeCheckOnResume(this, storage.gameRoot()) }
+            if (!PortableEdition.ENABLED) runCatching { UpdateUi.maybeCheckOnResume(this, storage.gameRoot()) }
                 .onFailure { Log.w(TAG, "回前台补查没跑起来（游戏照常）", it) }
         }
     }
@@ -2046,7 +2050,7 @@ class MainActivity : ComponentActivity() {
         // 会话读数口与热更通道同寿命：先认主卸载再放掉 host 引用，设置页读到的要么是
         // 活会话要么是空，不会是已 close 的旧会话。认主（2026-11-13）：接回形态下旧壳
         // 的销毁不得撅空新壳刚装的接线（ModImportSessionChannel 类头）。
-        ModImportSessionChannel.uninstall(this)
+        if (!PortableEdition.ENABLED) ModImportSessionChannel.uninstall(this)
         // 设置页 Mod UI 浮层的读口同一寿命令：认主卸载，双壳交接窗口下旧壳不得撅空新壳。
         ModUiSettingsEntry.uninstall(this)
         // 运行时概览读数口同一寿命令：认主卸载，双壳交接窗口下旧壳不得撅空新壳的接线。
@@ -2587,7 +2591,7 @@ class MainActivity : ComponentActivity() {
                 // I7 四读数；与上面同一「活引用」口径：host 变 null 后 read 自动为空。
                 // 认主装挂（2026-11-13）：销毁清场走 uninstall(this)，双壳交接窗口下旧壳
                 // 无权把本壳刚装的接线撅空。
-                ModImportSessionChannel.install(this) { host?.debugSession() }
+                if (!PortableEdition.ENABLED) ModImportSessionChannel.install(this) { host?.debugSession() }
                 // 设置页的 Mod UI 浮层同走「活引用」口径（冷启路径；与接回路径同一行，幂等）。
                 ModUiSettingsEntry.install(this) { host?.modUiSurface() }
                 // 设置页「Mod 运行时概览」（Lane AW）同走一条活引用通道：账本未装配 / 会话

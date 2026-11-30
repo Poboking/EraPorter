@@ -3649,6 +3649,8 @@ private fun SettingsScreen(
                                         },
                                     )
                                 }
+                                // EraPorter：竖屏三区壳是 eraTW 专属形态，移植版不提供。
+                                if (!PortableEdition.ENABLED) {
                                 // 竖屏字号（竖屏三区壳 §5.2 四档）：独立卡片，复用既有共用件，
                                 // 不改 ControlCard / FontCard 的形参表（两张都已进 detekt baseline）。
                                 item(key = "ui-portrait-font") {
@@ -3660,6 +3662,7 @@ private fun SettingsScreen(
                                             UiPrefs.setFontColumnsPortrait(context, columns)
                                         },
                                     )
+                                }
                                 }
                                 item(key = "ui-control") {
                                     ControlCard(
@@ -3831,6 +3834,8 @@ private fun SettingsScreen(
                                         },
                                     )
                                 }
+                                // EraPorter：启动卡含自动更新/BADAPPLE/加载样式（eraTW 专属），移植版不提供。
+                                if (!PortableEdition.ENABLED) {
                                 item(key = "launch-group-header", span = StaggeredGridItemSpan.FullLine) {
                                     GroupHeader(
                                         title = text.launchGroupTitle,
@@ -3886,6 +3891,7 @@ private fun SettingsScreen(
                                             }
                                         },
                                     )
+                                }
                                 }
                                 item(key = "ui-advanced") {
                                     AdvancedCard(
@@ -4191,6 +4197,8 @@ private fun SettingsScreen(
                                 }
                                 // 匿名统计开关从启动卡迁到关于档（2026-11-09）：它是「这个应用
                                 // 拿我的数据做什么」的知情同意项，和版本/署名/反馈同档才好找。
+                                // EraPorter：匿名统计与「重看教程」入口随一次性移植版下线。
+                                if (!PortableEdition.ENABLED) {
                                 item(key = "player-stats", span = StaggeredGridItemSpan.FullLine) {
                                     PlayerStatsCard(
                                         text = text,
@@ -4206,6 +4214,7 @@ private fun SettingsScreen(
                                         language = language,
                                         onOpen = { tutorialVisible = true },
                                     )
+                                }
                                 }
                                 item(key = "credits", span = StaggeredGridItemSpan.FullLine) {
                                     CreditsCard(text = text)
@@ -4455,6 +4464,8 @@ private fun ZoneTabs(zone: SettingsZone, onZone: (SettingsZone) -> Unit, text: S
             verticalAlignment = Alignment.CenterVertically,
         ) {
             SettingsZone.entries.forEach { option ->
+                // EraPorter：MOD 档（Mod 导入/管理、素材导入、市场、kojo）整档不出现。
+                if (PortableEdition.ENABLED && option == SettingsZone.MOD) return@forEach
                 val selected = option == zone
                 val tabColor by animateColorAsState(
                     targetValue = if (selected) option.accent else UiColors.TextDim,
@@ -6036,6 +6047,8 @@ private fun ControlCard(
             onCheckedChange = screenFit.onChange,
         )
         HorizontalDivider(color = UiColors.Border, modifier = Modifier.padding(vertical = 8.dp))
+        // EraPorter：竖屏三区壳是 eraTW 专属形态，移植版不提供开关。
+        if (!PortableEdition.ENABLED) {
         // 竖屏是**显式开关**（默认关）：关 = 锁横屏，与原版版面一致；开 = 锁竖屏三区壳。
         // 没有「跟随机转」——手机竖着拿启动时那会让整个壳意外切成竖屏。
         SwitchRow(
@@ -6045,6 +6058,7 @@ private fun ControlCard(
             onCheckedChange = portraitMode.onChange,
             tag = text.experimentalTag,
         )
+        }
         // 窗口宽窄变化时重新排版（LIVE-REFLOW，默认关）：开 = 转屏/分屏/键盘/折叠屏让窗口
         // 宽度一变，引擎就把显示过的文字按新宽度重新排一遍（横屏同样生效）。与字号/列数档
         // 同口径 —— 是会话构造期参数，改完要重开一局。
@@ -6078,6 +6092,8 @@ private fun ControlCard(
             checked = busyIndicator.checked,
             onCheckedChange = busyIndicator.onChange,
         )
+        // EraPorter：混合 overlay 是 eraTW 专属片段形态，移植版不提供开关。
+        if (!PortableEdition.ENABLED) {
         // 混合界面（HYBRID-UI-1，默认关）：关 = 100% 原版控制台，开 = 试点片段按坐标桥叠画。
         // 关闭是硬承诺：覆盖层不建节点、不抢命中，原版像素绘制链独占画面。
         SwitchRow(
@@ -6086,6 +6102,9 @@ private fun ControlCard(
             checked = hybridUiEnabled.checked,
             onCheckedChange = hybridUiEnabled.onChange,
         )
+        }
+        // EraPorter：Mod 体系整体不提供（无导入面、运行时强制旁路）。
+        if (!PortableEdition.ENABLED) {
         // RT2 Mod 运行时（默认开，2026-11-17 主人裁定）：会话构造期参数，关态装配链一次
         // 都不进、磁盘都不碰；开 = 随包内置 Mod 才装载、活动 Mod 数据随存档写 `.rt2` 侧车。
         // 没有安装任何 Mod 时装配链自动旁路，游戏内容不变。改完要重开一局。
@@ -6095,6 +6114,7 @@ private fun ControlCard(
             checked = modRuntime.checked,
             onCheckedChange = modRuntime.onChange,
         )
+        }
     }
 }
 

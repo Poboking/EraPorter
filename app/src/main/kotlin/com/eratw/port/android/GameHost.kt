@@ -391,7 +391,8 @@ class GameHost(
      * eraTW 包（[EngineStampRead.Missing] / [EngineStampRead.Malformed]）恒等于 [modRuntime]，
      * 行为逐字不变；构造参数原文与 MainActivity 传参点均未改（守门测试钉原文）。
      */
-    private val modActive: Boolean = modRuntime && engineStamp !is EngineStampRead.Present
+    // EraPorter：一次移植版强制旁路 Mod 运行时（无导入面，内置 Mod 也不装）。
+    private val modActive: Boolean = !PortableEdition.ENABLED && modRuntime && engineStamp !is EngineStampRead.Present
 
     /** 设置页语言：壳层一次取好，后台线程/渲染回调都用这一份（不各自读 SharedPreferences）。 */
     private val settingsLanguage: SettingsLanguage = UiPrefs.settingsLanguage(view.context)
@@ -1555,7 +1556,7 @@ class GameHost(
         modChainOutcome?.installCatalogSlot(fresh.store)
 
         wirePageFunctionTrail(fresh)
-        wireUpdateCheckHost(fresh)
+        if (!PortableEdition.ENABLED) wireUpdateCheckHost(fresh)
         wireSaveMemoryReclaim(fresh)
         wireCorpusNativeMethods(fresh)
 
@@ -2961,7 +2962,7 @@ class GameHost(
             suppressed + extraLines,
             heartbeat,
         )
-        ErrorReportUploader.uploadPendingAsync(view.context)
+        if (!PortableEdition.ENABLED) ErrorReportUploader.uploadPendingAsync(view.context)
     }
 
     private fun describe(t: Throwable, trace: LoadTrace): String {

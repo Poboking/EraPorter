@@ -853,7 +853,9 @@ object UiPrefs {
      * 关态是硬承诺：控制台仍由原版像素绘制链独占，覆盖层不建节点、不参与命中判定。
      * 与 [busyIndicator] 同一条线程纪律：只在 UI 线程读，装配期状态由壳层持有。
      */
-    fun hybridUiEnabled(context: Context): Boolean = readHybridUiEnabled(prefs(context))
+    fun hybridUiEnabled(context: Context): Boolean =
+        // EraPorter：混合 overlay 是 eraTW 专属形态，移植版恒关。
+        if (PortableEdition.ENABLED) false else readHybridUiEnabled(prefs(context))
 
     /** 写混合覆盖层总开关（下一次装配/重新进入竖屏壳时生效）。 */
     fun setHybridUiEnabled(context: Context, enabled: Boolean) =
@@ -1360,7 +1362,8 @@ object UiPrefs {
 
     /** 「竖屏模式」开关：true = 锁竖屏，false = 锁横屏（缺省）。 */
     fun portraitMode(context: Context): Boolean =
-        readOrientation(prefs(context)) == ORIENTATION_PORTRAIT
+        // EraPorter：竖屏三区壳是 eraTW 专属形态，移植版恒横屏。
+        if (PortableEdition.ENABLED) false else readOrientation(prefs(context)) == ORIENTATION_PORTRAIT
 
     /** 写「竖屏模式」开关（设置页随改随存；生效要重开 Activity/游戏）。 */
     fun setPortraitMode(context: Context, enabled: Boolean) =
