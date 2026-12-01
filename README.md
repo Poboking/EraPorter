@@ -63,7 +63,7 @@ batch/logs/<id>.log                                                 ← 日志�
 
 | 档位 | engine.config.json | 适用 |
 |---|---|---|
-| `v24_1824` | `{"schema":1,"engine":"v24","version":"1824+v24"}` | vanilla Emuera 1.824 系列（/ 1.824+vN / 1.824cn；Eremuera 先按它试） |
+| `v24_1824` | `{"schema":1,"engine":"v24","version":"1824+v24"}` | vanilla Emuera 1.824 系列（1.824+vN / 1.824cn；不含所谓 Eremuera 引擎族——该标签系探针误报） |
 | `em_ee_1824_v22` | `{"schema":1,"engine":"em_ee","version":"1824+v22+EMv18+EEv57"}` | EM+EE 系列（exe 名含 `+EM`+`+EE`，如 eraSQC） |
 | `snake_4981` | `{"schema":1,"engine":"snake","version":"4.981"}` | eraTW 4.981 / Skia 系列（第三方游戏最后兜底） |
 

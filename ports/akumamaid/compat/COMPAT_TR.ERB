@@ -1,0 +1,157 @@
+;===============================================================================
+; COMPAT_TR.ERB — eraAkumaMaid 专用纯 ERB 兼容层（补 TR_NAME）
+;
+; 补什么：Emuera-Anchor.exe（本语料随包的引擎，见 ReadMe）在 Emuera1824 之上扩展的原生
+;         表达式函数 TR_NAME。语料 124 处调用，缺它导致 191 条解析失败切片（三档引擎同型）。
+;
+; 语义来源（反编译 C:\game\eraAkumaMaid\Emuera-Anchor.exe 得到，不是猜的）：
+;   MinorShift.Emuera.GameData.Function.FunctionMethodCreator.TRNameMethod.GetStrValue
+;     - TR_NAME(<族>, <键>)：族可为裸变量 token（ABL/PALAM/MARK/EXP/ITEM/EX…），也可为族名
+;       字符串（"ABL"/"ABLNAME"/"EX"/"EXNAME"/…）；键可为该族 CSV 名字表里的字符串，
+;       也可为名字下标。
+;     - 键是字符串：必须在该族 CSV 名字表里有定义（否则运行期 CodeEE），命中则
+;       Translation.translate(键, 族)。
+;     - 键是下标：在该族关键字表里反查名字，再 Translation.translate(名字, 族)。
+;   MinorShift.Emuera.GameData.Variable.Translation.loadTranslationData / translate
+;     - 逐族读 CSV/<族>_TR.csv（本语料实际有 Abl/Ex/EXP/ITEM/MARK/PALAM/TALENT 七张），
+;       查不到就**原样返回键**。
+;
+; 纯 ERB 化后的等价面（逐条取舍见 ports/akumamaid/NOTES.md §2）：
+;   - 族名会丢：裸变量 token 在纯 ERB 形参里被求值成整数（ABL → ABL:0），形参只剩数值。
+;     故字符串键改为在语料自带的 ERB 翻译表上逐族探测（ABL_TR / MARK_TR /
+;     PALAM_TR_FULL / EXP_TR / ITEM_TR，与同名 CSV 同源），命中即返回，全不命中原样返回
+;     —— 与 Anchor「CSV 无此键就原样返回」同形。
+;   - 下标键且族名丢失（语料仅 TR_NAME(PALAM, LCOUNT) 两处）按 PALAM 处理；族名以字符串
+;     给出的（语料仅 TR_NAME("EX", LCOUNT) 一处）按下标查该族。
+;   - TR_NAME("EX", 下标)：Ex_TR.csv 只以 CSV 形态存在（语料无对应 ERB 表），故按该 CSV
+;     前 6 条内联映射（SOURCE.ERB:1143 的 FOR 上界是 6）；其余下标回 TOSTR(下标)。
+;
+; 依赖：形参用 ARGS（字符串通道）承接混合型实参，int 实参转字符串依赖语料 emuera.config 的
+;       「ユーザー関数の引数に自動的にTOSTRを補完する:YES」（CompatiFuncArgAutoConvert；
+;       本语料已置 YES）。关掉它本层会在 TR_NAME(ABL, …) 处报「从整转换为字符串型」。
+;===============================================================================
+
+;-------------------------------------------------------------------------------
+; TR_NAME(<族>, <键>) —— Anchor 原生函数入口
+;   ARGS:0 = 族名（仅字符串形态可达；裸 token 退化成的数值字符串不算族名）
+;   ARGS:1 = 键（名字字符串，或下标经 TOSTR 后的数值字符串）
+;-------------------------------------------------------------------------------
+@TR_NAME(ARGS, ARGS:1)
+#FUNCTIONS
+SIF ARGS:0 != "" && !ISNUMERIC(ARGS:0)
+	RETURNF COMPAT_TR_BY_FAMILY(ARGS:0, ARGS:1)
+SIF !ISNUMERIC(ARGS:1)
+	RETURNF COMPAT_TR_BY_KEY(ARGS:1)
+; 到此 = 下标键 + 族名丢失（语料仅 PALAM 两处）
+RETURNF COMPAT_TR_BY_INDEX(TOINT(ARGS:1))
+
+;-------------------------------------------------------------------------------
+; 族名显式给出（Anchor 的字符串形态）：按下标或名字查该族
+;-------------------------------------------------------------------------------
+@COMPAT_TR_BY_FAMILY(ARGS, ARGS:1)
+#FUNCTIONS
+SELECTCASE ARGS:0
+CASE "ABL", "ABLNAME"
+	RETURNF COMPAT_TR_FAM_ABL(ARGS:1)
+CASE "MARK", "MARKNAME"
+	RETURNF COMPAT_TR_FAM_MARK(ARGS:1)
+CASE "PALAM", "PALAMNAME", "PARAM", "PARAMNAME"
+	RETURNF COMPAT_TR_FAM_PALAM(ARGS:1)
+CASE "EXP", "EXPNAME"
+	RETURNF COMPAT_TR_FAM_EXP(ARGS:1)
+CASE "EX", "EXNAME"
+	RETURNF COMPAT_TR_FAM_EX(ARGS:1)
+CASE "ITEM", "ITEMNAME"
+	RETURNF COMPAT_TR_FAM_ITEM(ARGS:1)
+ENDSELECT
+; 语料未用到其它族（TALENT/TRAIN/BASE/…）：原样返回键，不臆造翻译
+RETURNF ARGS:1
+
+;-------------------------------------------------------------------------------
+; 族名丢失时的字符串键：在语料 ERB 翻译表上逐族探测（表与 CSV 同源）
+;-------------------------------------------------------------------------------
+@COMPAT_TR_BY_KEY(ARGS)
+#FUNCTIONS
+LOCALS = %ABL_TR(ARGS)%
+SIF LOCALS != ARGS
+	RETURNF LOCALS
+LOCALS = %MARK_TR(ARGS)%
+SIF LOCALS != ARGS
+	RETURNF LOCALS
+LOCALS = %PALAM_TR_FULL(ARGS)%
+SIF LOCALS != ARGS
+	RETURNF LOCALS
+LOCALS = %EXP_TR(ARGS)%
+SIF LOCALS != ARGS
+	RETURNF LOCALS
+LOCALS = %ITEM_TR(ARGS)%
+SIF LOCALS != ARGS
+	RETURNF LOCALS
+RETURNF ARGS
+
+;-------------------------------------------------------------------------------
+; 族名丢失时的下标键：语料只有 PALAM 两处（TRAIN/UPCHECK.ERB:56、
+; TRAIN/SIMULATE_TRAIN.ERB:359），按下标取 PALAMNAME 再翻译
+;-------------------------------------------------------------------------------
+@COMPAT_TR_BY_INDEX(ARG)
+#FUNCTIONS
+RETURNF COMPAT_TR_FAM_PALAM(TOSTR(ARG))
+
+;-------------------------------------------------------------------------------
+; 分族：名字键直接查表；下标键先经 <族>NAME 反查名字
+;-------------------------------------------------------------------------------
+@COMPAT_TR_FAM_ABL(ARGS)
+#FUNCTIONS
+SIF ISNUMERIC(ARGS)
+	RETURNF ABL_TR(ABLNAME:TOINT(ARGS))
+RETURNF ABL_TR(ARGS)
+
+@COMPAT_TR_FAM_MARK(ARGS)
+#FUNCTIONS
+SIF ISNUMERIC(ARGS)
+	RETURNF MARK_TR(MARKNAME:TOINT(ARGS))
+RETURNF MARK_TR(ARGS)
+
+@COMPAT_TR_FAM_PALAM(ARGS)
+#FUNCTIONS
+SIF ISNUMERIC(ARGS)
+	RETURNF PALAM_TR_FULL(PALAMNAME:TOINT(ARGS))
+RETURNF PALAM_TR_FULL(ARGS)
+
+@COMPAT_TR_FAM_EXP(ARGS)
+#FUNCTIONS
+SIF ISNUMERIC(ARGS)
+	RETURNF EXP_TR(EXPNAME:TOINT(ARGS))
+RETURNF EXP_TR(ARGS)
+
+@COMPAT_TR_FAM_ITEM(ARGS)
+#FUNCTIONS
+SIF ISNUMERIC(ARGS)
+	RETURNF ITEM_TR(ITEMNAME:TOINT(ARGS))
+RETURNF ITEM_TR(ARGS)
+
+; EX 族：语料只有 CSV/Ex_TR.csv 没有 ERB 表，内联 SOURCE.ERB:1143 会用到的前 6 条
+@COMPAT_TR_FAM_EX(ARGS)
+#FUNCTIONS
+SIF ISNUMERIC(ARGS)
+	RETURNF COMPAT_TR_EX_IDX(TOINT(ARGS))
+; 名字形态（理论上 Anchor 支持，语料未用）：原样返回
+RETURNF ARGS
+
+@COMPAT_TR_EX_IDX(ARG)
+#FUNCTIONS
+SELECTCASE ARG
+CASE 0
+	RETURNF "Ｃ Orgasm"
+CASE 1
+	RETURNF "Ｖ Orgasm"
+CASE 2
+	RETURNF "Ａ Orgasm"
+CASE 3
+	RETURNF "Ｂ Orgasm"
+CASE 4
+	RETURNF "Ｍ Orgasm"
+CASE 5
+	RETURNF "Ｕ Orgasm"
+ENDSELECT
+RETURNF TOSTR(ARG)

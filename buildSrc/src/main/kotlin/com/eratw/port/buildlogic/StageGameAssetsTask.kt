@@ -3,6 +3,9 @@ package com.eratw.port.buildlogic
 import java.io.File
 import java.io.FileOutputStream
 import java.io.RandomAccessFile
+import java.nio.ByteBuffer
+import java.nio.charset.Charset
+import java.nio.charset.CodingErrorAction
 import java.nio.file.Files
 import java.security.MessageDigest
 import java.util.concurrent.Callable
@@ -573,21 +576,38 @@ abstract class StageGameAssetsTask : DefaultTask() {
             // 安卓出厂校准（2026-11-11）：只对 staged 的 emuera.config 本份拷贝改写，
             // 语料本体零接触。⚠️ staged 件可能还是指向语料的硬链接：改写前必须先解除
             // 链接（delete 后新写），直接写硬链接 = 改语料，违反 AGENTS 第 1 节。
+            // 读盘按**字节**严格解码（UTF-8 → CP932 回落），不是 readText：后者的 REPLACE
+            // 语义会把 cp932 日文键换成 U+FFFD 后仍当合法 UTF-8 写回 staging，运行期的严格
+            // UTF-8 解码「成功」、不再回落 shift_jis，日文键整份失效（lane-11b 实证）。
             val stagedConfig = File(outRoot, "emuera.config")
             if (stagedConfig.isFile && ANDROID_FACTORY_CALIBRATION.isNotEmpty()) {
-                val original = stagedConfig.readText(Charsets.UTF_8)
-                val (calibrated, applied) = applyFactoryCalibration(original, ANDROID_FACTORY_CALIBRATION)
-                if (calibrated != original) {
+                val calibration = calibrateStagedConfig(stagedConfig.readBytes(), ANDROID_FACTORY_CALIBRATION)
+                val sourceCharset = calibration.sourceCharset
+                val newBytes = calibration.writeBytes
+                if (sourceCharset == null) {
+                    logger.warn(
+                        "stageGameAssets: emuera.config 既不是严格 UTF-8 也不是 CP932 ⇒ " +
+                            "原字节保持不动、跳过安卓出厂校准（不写乱码）",
+                    )
+                } else if (newBytes != null) {
                     val sizeBefore = stagedConfig.length()
                     stagedConfig.delete()
-                    stagedConfig.writeText(calibrated, Charsets.UTF_8)
+                    stagedConfig.writeBytes(newBytes)
                     configBytes += stagedConfig.length() - sizeBefore
                     logger.lifecycle(
-                        "stageGameAssets: 安卓出厂校准 ${applied.size} 项（${applied.joinToString("、")}）",
+                        "stageGameAssets: 安卓出厂校准 ${calibration.applied.size} 项" +
+                            "（${calibration.applied.joinToString("、")}）" +
+                            if (sourceCharset == Charsets.UTF_8) {
+                                ""
+                            } else {
+                                "；源编码 ${sourceCharset.name()} 已转写为 UTF-8"
+                            },
                     )
                 }
-                report[FACTORY_CALIBRATION_KEY] =
-                    if (applied.isEmpty()) APPLIED_CORPUS_PATCHES_EMPTY else applied.joinToString(" | ")
+                report[FACTORY_CALIBRATION_KEY] = calibration.applied
+                    .takeIf { it.isNotEmpty() }
+                    ?.joinToString(" | ")
+                    ?: APPLIED_CORPUS_PATCHES_EMPTY
             } else {
                 report[FACTORY_CALIBRATION_KEY] = APPLIED_CORPUS_PATCHES_EMPTY
             }
@@ -878,6 +898,65 @@ fun applyFactoryCalibration(text: String, table: Map<String, String>): Pair<Stri
     val result = base + missing.joinToString(eol) { "${it.key.trim().uppercase()}:${it.value}" } + eol
     val appliedList = applied.map { (k, v) -> "$k=$v" } + missing.map { (k, v) -> "${k.trim().uppercase()}=$v" }
     return result to appliedList
+}
+
+/** 严格解码后的配置正文 + 实际采用的编码（日志与单测自证用）。 */
+internal data class DecodedConfigText(val text: String, val charset: Charset)
+
+/** CP932（= windows-31j / MS932）：原版 `EncodingHandler.cs:37-40` 的回落码页，不是 JDK 的 Shift_JIS。 */
+private val CP932: Charset = Charset.forName("windows-31j")
+
+/**
+ * staging 配置校准的结果：`writeBytes` 为 null = 无需改写（原字节一个都不动）。
+ *
+ * `sourceCharset` 为 null = 两种编码都严格解不开（调用侧告警后跳过，保持原字节）。
+ */
+internal data class ConfigCalibrationResult(
+    val writeBytes: ByteArray?,
+    val applied: List<String>,
+    val sourceCharset: Charset?,
+)
+
+/**
+ * 严格解码配置字节：UTF-8 优先，失败回落 CP932（windows-31j）。
+ *
+ * 两步都按 [CodingErrorAction.REPORT] 严格解 —— 这是「emuera.config 编码损坏」的根因钉：
+ * 旧实现 `readText(Charsets.UTF_8)` 是 REPLACE 语义，cp932 的日文键被换成 U+FFFD 后**仍是
+ * 合法 UTF-8**，写回 staging 后运行期 `EmueraConfigParser.readConfigLines` 的严格 UTF-8
+ * 解码「成功」、不再回落 shift_jis，日文键整份失效（eraAkumaMaid 实证：2843 B 原文被写成
+ * 992 个 U+FFFD / 4871 B）。严格解不开就不猜：返回 null，调用侧保持原字节不动 ——
+ * 宁可这项校准不生效，也不把配置改成乱码。
+ */
+internal fun decodeConfigText(bytes: ByteArray): DecodedConfigText? {
+    decodeStrict(bytes, Charsets.UTF_8)?.let { return DecodedConfigText(it, Charsets.UTF_8) }
+    decodeStrict(bytes, CP932)?.let { return DecodedConfigText(it, CP932) }
+    return null
+}
+
+/** 单编码严格解码；任何非法/不可映射字节 ⇒ null（绝不返回带 U+FFFD 的文本）。 */
+private fun decodeStrict(bytes: ByteArray, charset: Charset): String? = runCatching {
+    charset.newDecoder()
+        .onMalformedInput(CodingErrorAction.REPORT)
+        .onUnmappableCharacter(CodingErrorAction.REPORT)
+        .decode(ByteBuffer.wrap(bytes))
+        .toString()
+}.getOrNull()
+
+/**
+ * 校准流程的纯函数：读字节 → 严格解码 → 出厂校准 → 编码。
+ *
+ * 三条契约（与 [applyFactoryCalibration] 一起被 `FactoryCalibrationTest` 钉住）：
+ * - 校准后与解码文本逐字相同 ⇒ `writeBytes = null`，调用侧不写盘：UTF-8/ASCII 输入
+ *   因此**不产生编码漂移**（既有行为不变）；
+ * - 需要改写 ⇒ 一律写成 UTF-8（cp932 源就地转写；日文键在字节层面也变成真 UTF-8，
+ *   运行期严格 UTF-8 解码即可正确读到）；
+ * - 两种编码都严格解不开 ⇒ `writeBytes = null` 且 `sourceCharset = null`。
+ */
+internal fun calibrateStagedConfig(bytes: ByteArray, table: Map<String, String>): ConfigCalibrationResult {
+    val decoded = decodeConfigText(bytes) ?: return ConfigCalibrationResult(null, emptyList(), null)
+    val (calibrated, applied) = applyFactoryCalibration(decoded.text, table)
+    if (calibrated == decoded.text) return ConfigCalibrationResult(null, applied, decoded.charset)
+    return ConfigCalibrationResult(calibrated.toByteArray(Charsets.UTF_8), applied, decoded.charset)
 }
 
 /**

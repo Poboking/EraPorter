@@ -1,16 +1,16 @@
-id	game	package	version	engine_profile	size_bytes	sha256	time	status	apk	notes
-akumamaid	eraAkumaMaid	com.eraporter.akumamaid	-	-	0	-	2026-12-01 02:41:56	FAIL:TR_*缺		缺 eraTW TR_* 补齐层：TR_NAME 等标识符未定义（191 条失败切片；三档引擎均同）
-eraav	eraAV	com.eraporter.eraav	1.0.0+1	em_ee_1824_v22	41994480	d5f7c595052b475650405b828b396e16a915a7322cdb72f27e9ae93b1b9ef9cd	2026-12-01 01:59:39	PASS	out/eraav/eraAV-1.0.0+1-d5f7c595.apk	emuera1824中文版（1.824）；无 emuera.config，走引擎缺省配置
-eraawt	eraAWT	com.eraporter.eraawt	-	-	0	-	2026-12-01 02:41:56	FAIL:编码器缺陷		erbcc 编码器缺陷：ErbcEncodeException ExpressionsArgument 参数类型/记录长度不一致（编译落盘崩溃，非语料/档位问题）
-erafgok	eraFGOK	com.eraporter.erafgok	-	-	0	-	2026-12-01 02:41:56	FAIL:TR_*缺		缺 eraTW TR_* 补齐层：RETURN 等未定义标识符（3 条失败切片）
-erafl	eraFL	com.eraporter.erafl	1.0.0+1	snake_4981	55212500	a99d680db44d9a5fc02b2553365e76f7ee196dd33641c14725c8812a457c8120	2026-12-01 02:05:21	PASS	out/erafl/eraFL-1.0.0+1-a99d680d.apk	Eremuera/Emuera（3.3MB，1.824 家族）；含 plugins/ 与 XML/
-erainschool	eraInSchool	com.eraporter.erainschool	1.0.0+1	em_ee_1824_v22	51978093	40aa4ac6167942b025ae2286bd74f44cf9a51b8e271ba027bc58475f40ee916b	2026-12-01 02:10:08	PASS	out/erainschool/eraInSchool-1.0.0+1-40aa4ac6.apk	Emuera1824+v10（1.824）
-erakancolle	eraKanColle	com.eraporter.erakancolle	1.0.0+1	em_ee_1824_v22	78585085	d6a2a8f0f0c26bca35a5f82878b019677e6ae28ec11512f1493a5bfe65f1f731	2026-12-01 02:13:44	PASS	out/erakancolle/eraKanColle-1.0.0+1-d6a2a8f0.apk	Emuera1824（1.824）；资源目录名是 Resources
-eramaouex	eraMaouEx	com.eraporter.eramaouex	1.0.0+1	v24_1824	44161521	7b84fded3e6aa26a63cd4a179e49e1a9042998a4c646a58d7a1b17c07982e1d7	2026-12-01 02:41:53	PASS	out/eramaouex/eraMaouEx-1.0.0+1-7b84fded-compat.apk	Eremuera 语法 ArgCanOnlyAssignableVar（1 条切片）→ 兼容档降级后出包成功（安装包可用，该函数调用会抛「函数不可用」）
-eramegaten	eraMegaten	com.eraporter.eramegaten	-	-	0	-	2026-12-01 02:41:57	FAIL:Eremuera语法		Eremuera 专有语法：IM 102 处 / ArgSubscript 12 / #DIMS 18（13 条失败切片）
-eraocg2	eraOCG2	com.eraporter.eraocg2	1.0.0+1	snake_4981	203474253	10e5ed7141969a99569a6ca3693c00be164869dc86833306a5f1a92d3674e0a1	2026-12-01 02:22:51	PASS	out/eraocg2/eraOCG2-1.0.0+1-10e5ed71.apk	Eremuera/Emuera（2.6MB）；10k 文件 / 441M，编译与出包最慢
-eraqueenaplus	eraQueenA+	com.eraporter.eraqueena	1.0.0+1	v24_1824	44413751	6cbbbbfd5d2cc9320d3c58c06fce905cab6b17bc813e2d4dc6112a5fe2f393f0	2026-12-01 01:49:34	PASS	out/eraqueenaplus/eraQueenA+-1.0.0+1-6cbbbbfd.apk	eraQueenA+.exe（1.824cn）；目录名带 + 号
-erasqc	eraSQC	com.eraporter.erasqc	-	-	0	-	2026-12-01 02:41:57	FAIL:Eremuera语法		Emuera/Eremuera 专有语法：#DIMS VARS 等（11 条失败切片）
-eratohoreverse	eratohoReverse	com.eraporter.eratohoreverse	1.0.5+6	em_ee_1824_v22	47812348	7d0719130f18eda52a5259f2bd5739e621eb32eec6eda18cc8b39094c5c1c906	2026-12-01 02:26:50	PASS	out/eratohoreverse/eratohoReverse-1.0.0+1-7d071913.apk	Emuera1824+v1（1.824）；resources/ 齐全
-eratohoymaem	eratohoYMAEM	com.eraporter.eratohoymaem	-	-	0	-	2026-12-01 02:41:58	FAIL:TR_*+Eremuera		缺 eraTW TR_* 补齐层 + Eremuera 语法：IM 54 / TR_ 18 / #DIMS 12（46 条失败切片）
-rorona	Rorona	com.eraporter.rorona	-	-	0	-	2026-12-01 02:41:58	FAIL:Eremuera扩展		Eremuera 扩展命令缺失：STOPBGM/PLAYBGM 等 5 处 + IM 9（22 条失败切片）
+id	game_name	application_id	version	engine_profile	apk	bytes	sha256	timestamp	status
+akumamaid	eraAkumaMaid	com.eraporter.akumamaid	1.0.2+3	v24_1824	out/akumamaid/eraAkumaMaid-1.0.2+3-c635666-dirty-full-3158f4cb.apk	112254252	3158f4cb16d23cf83ede3e96a10f703b994d11b6ad12aeff94215912955c0699	2026-12-01T18:07:30+0800	PASS
+eraav	eraAV	com.eraporter.eraav	1.0.0+1	em_ee_1824_v22	out/eraav/eraAV-1.0.0+1-d5f7c595.apk	41994480	d5f7c595052b475650405b828b396e16a915a7322cdb72f27e9ae93b1b9ef9cd	2026-12-01T01:59:39	PASS
+eraawt	eraAWT	com.eraporter.eraawt		v24_1824		0			FAIL:待重出
+erafgok	eraFGOK	com.eraporter.erafgok		v24_1824		0			FAIL:A4
+erafl	eraFL	com.eraporter.erafl	1.0.0+1	snake_4981	out/erafl/eraFL-1.0.0+1-a99d680d.apk	55212500	a99d680db44d9a5fc02b2553365e76f7ee196dd33641c14725c8812a457c8120	2026-12-01T02:05:21	PASS
+erainschool	eraInSchool	com.eraporter.erainschool	1.0.0+1	em_ee_1824_v22	out/erainschool/eraInSchool-1.0.0+1-40aa4ac6.apk	51978093	40aa4ac6167942b025ae2286bd74f44cf9a51b8e271ba027bc58475f40ee916b	2026-12-01T02:10:08	PASS
+erakancolle	eraKanColle	com.eraporter.erakancolle	1.0.0+1	em_ee_1824_v22	out/erakancolle/eraKanColle-1.0.0+1-d6a2a8f0.apk	78585085	d6a2a8f0f0c26bca35a5f82878b019677e6ae28ec11512f1493a5bfe65f1f731	2026-12-01T02:13:44	PASS
+eramaouex	eraMaouEx	com.eraporter.eramaouex	1.0.0+1	v24_1824	out/eramaouex/eraMaouEx-1.0.0+1-7b84fded-compat.apk	44161521	7b84fded3e6aa26a63cd4a179e49e1a9042998a4c646a58d7a1b17c07982e1d7	2026-12-01T02:41:53	PASS
+eramegaten	eraMegaten	com.eraporter.eramegaten		v24_1824		0			FAIL:A4
+eraocg2	eraOCG2	com.eraporter.eraocg2	1.0.0+1	snake_4981	out/eraocg2/eraOCG2-1.0.0+1-10e5ed71.apk	203474253	10e5ed7141969a99569a6ca3693c00be164869dc86833306a5f1a92d3674e0a1	2026-12-01T02:22:51	PASS
+eraqueenaplus	eraQueenA+	com.eraporter.eraqueena	1.0.0+1	v24_1824	out/eraqueenaplus/eraQueenA+-1.0.0+1-6cbbbbfd.apk	44413751	6cbbbbfd5d2cc9320d3c58c06fce905cab6b17bc813e2d4dc6112a5fe2f393f0	2026-12-01T01:49:34	PASS
+erasqc	eraSQC	com.eraporter.erasqc		em_ee_1824_v22		0			FAIL:A3
+eratohoreverse	eratohoReverse	com.eraporter.eratohoreverse	1.0.5+6	em_ee_1824_v22	out/eratohoreverse/eratohoReverse-1.0.0+1-7d071913.apk	47812348	7d0719130f18eda52a5259f2bd5739e621eb32eec6eda18cc8b39094c5c1c906	2026-12-01T02:26:50	PASS
+eratohoymaem	eratohoYMAEM	com.eraporter.eratohoymaem		v24_1824		0			FAIL:A4
+rorona	Rorona	com.eraporter.rorona		v24_1824		0			FAIL:A4

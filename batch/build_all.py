@@ -15,7 +15,11 @@
    Kotera/tools/erbcc/build/engine-report.json、仓内 build/engine-compat/engine-report.json；
 2. 编语料：cwd=Kotera，跑 Kotera 自己的 gradle wrapper
    ":tools:erbcc:compileCorpus -PeratwEngineProfile=<档>"，环境变量
-   ERATW_CORPUS=<游戏根>/ERB；
+   ERATW_CORPUS=<游戏根>/ERB；有 ports/<id>/compat/ 时先把它合进构建期语料副本
+   （build/compat-staging/<id>/，junction/硬链接镜像，绝不改原语料），
+   再把 ERATW_CORPUS/ERATW_GAMEDIR 指到副本，合并清单写 out/<id>/compat.txt；
+   有 ports/<id>/parse-allowlist.tsv 时该款走 erbcc 兼容档（-PcompileMode=compat
+   -PallowParseFailures=<清单>），出包侧追加 --allow-degraded-corpus；
 3. 引擎档回退：编译失败 / 出包失败时，按 games.tsv 的 engine_try 顺序换下一档重来
    （每档日志分开写）；
 4. 出包：devtools/pack_release.py 第三方通道（--foreign-corpus --offline
@@ -61,6 +65,17 @@ DEFAULT_TRY_ORDER = ("v24_1824", "em_ee_1824_v22", "snake_4981")
 DEFAULT_GAME_ROOT_BASE = r"C:\game"
 DEFAULT_OUT_DIR_NAME = "out"
 MAX_NOTES_CHARS = 600
+
+# compat 补层（PLAN §4.2）：ports/<id>/compat/*.ERB 只合入**构建期语料副本**，绝不改原语料。
+# 副本按「目录 junction + 文件硬链接」镜像游戏根并叠加补层文件，落 build/compat-staging/<id>/；
+# 镜像根同时充当 ERATW_GAMEDIR 与 ERATW_CORPUS 的父目录，出包的「语料/数据同源」闸仍然成立。
+COMPAT_DIR_NAME = "compat"
+COMPAT_STAGING_DIR_NAME = "compat-staging"
+COMPAT_RECORD_NAME = "compat.txt"
+# 解析失败容错清单（erbcc 兼容档）：ports/<id>/parse-allowlist.tsv 在册 ⇒ 该 port 走
+# `-PcompileMode=compat -PallowParseFailures=<清单>`，出包侧追加 --allow-degraded-corpus。
+# 清单必须与当次编译的失败集合逐条相等（见 erbcc Main.kt 的 expected/actual 比对）。
+PARSE_ALLOWLIST_NAME = "parse-allowlist.tsv"
 
 # 归档名：<stem>-<versionName>+<versionCode>-<git7[-dirty]>-<kind>-<sha8>.apk
 # （devtools/pack_release.py 的 archive_apk 生成；git 段可能带 -dirty）
@@ -453,6 +468,132 @@ class SpecsBridge:
         return bool(link.is_dir()) and proc.returncode == 0
 
 
+# ------------------------------------------------------------------ compat 补层
+
+def compat_sources(repo: Path, game_id: str) -> list:
+    """ports/<id>/compat/ 下参与构建期合并的 ERB（只认 .ERB/.erb；按名排序保证可复现）。"""
+    compat_dir = repo / "ports" / game_id / COMPAT_DIR_NAME
+    if not compat_dir.is_dir():
+        return []
+    return sorted(
+        (p for p in compat_dir.iterdir()
+         if p.is_file() and p.suffix.lower() == ".erb" and not p.name.startswith(".")),
+        key=lambda p: p.name.lower(),
+    )
+
+
+def _mirror_entry(link: Path, target: Path, log: RunLog) -> bool:
+    """把一个目录/文件以最小代价挂进镜像：目录 = junction，文件 = 硬链接，失败退化复制。"""
+    try:
+        if target.is_dir():
+            if SpecsBridge._make_junction(link, target):
+                return True
+            shutil.copytree(target, link)
+            return True
+        try:
+            os.link(target, link)
+            return True
+        except OSError:
+            shutil.copy2(target, link)
+            return True
+    except OSError as exc:
+        log.write("[compat] 镜像失败 %s -> %s：%s" % (link, target, exc))
+        return False
+
+
+def stage_corpus_with_compat(repo: Path, game_id: str, game_root: Path, log: RunLog) -> Path:
+    """把游戏根镜像到 build/compat-staging/<id>/，并把 ports/<id>/compat/ 合进镜像的 ERB/。
+
+    为什么必须是副本：C:/game 只读（PLAN §2.7），补层只允许进构建期副本；也不整树复制
+    （语料可达数百 MB），junction/硬链接让副本近乎零成本，且路径对 erbcc / pack_release
+    透明 —— 它们只看见一棵普通目录树。
+
+    返回镜像根：调用方把它同时当 ERATW_GAMEDIR 与「ERATW_CORPUS 的父目录」用，
+    pack_release 的 data_source_alignment 闸因此仍然成立（两者同源）。
+    """
+    staging = repo / "build" / COMPAT_STAGING_DIR_NAME / game_id
+    _rmtree(staging)
+    staging.mkdir(parents=True, exist_ok=True)
+    for entry in sorted(game_root.iterdir(), key=lambda p: p.name.lower()):
+        if entry.name.lower() == "erb":
+            continue
+        _mirror_entry(staging / entry.name, entry, log)
+    erb_mirror = staging / "ERB"
+    erb_mirror.mkdir(parents=True, exist_ok=True)
+    compat = compat_sources(repo, game_id)
+    overridden = {p.name.lower() for p in compat}
+    for entry in sorted((game_root / "ERB").iterdir(), key=lambda p: p.name.lower()):
+        if entry.name.lower() in overridden:
+            log.write("[compat] 补层覆盖语料同名项：%s" % entry.name)
+            continue
+        _mirror_entry(erb_mirror / entry.name, entry, log)
+    for src in compat:
+        shutil.copy2(src, erb_mirror / src.name)
+    log.write("[compat] 构建期语料副本 %s（镜像 %s，叠加补层 %d 个文件）"
+              % (erb_mirror, game_root, len(compat)))
+    return staging
+
+
+def parse_allowlist(repo: Path, game_id: str) -> Path | None:
+    """ports/<id>/parse-allowlist.tsv 在册 ⇒ 返回路径（该 port 走兼容档）；否则 None = 严格档。"""
+    path = repo / "ports" / game_id / PARSE_ALLOWLIST_NAME
+    return path if path.is_file() else None
+
+
+def allowlist_entries(path: Path | None) -> list:
+    """清单里的 `文件:行号` 条目（`#` 注释与空行跳过，反斜杠归一 —— 与 erbcc 的读法同口径）。"""
+    if path is None:
+        return []
+    entries = []
+    for raw in path.read_text(encoding="utf-8").splitlines():
+        text = raw.removeprefix("\ufeff").strip()
+        if text and not text.startswith("#"):
+            entries.append(text.replace("\\", "/"))
+    return entries
+
+
+def write_compat_record(repo: Path, game_id: str, game_root: Path, staging: Path,
+                        out_dir: Path, log: RunLog,
+                        allowlist: Path | None = None) -> Path:
+    """out/<id>/compat.txt：补层合并清单 + 降级切片留痕，供出包报告引用。
+
+    记录两件事实（真源仍是随包 `assets/erbc.v1/manifest.txt` 的 compat/补丁留痕与
+    `degraded-slices` 段；本文件是构建侧的人读/机读投影）：
+      1. ports/<id>/compat/*.ERB 合进了哪个构建期副本、来源与 sha；
+      2. 容错档在册几条（= 本次编译降级了几条切片）及其 `文件:行号`。
+    """
+    compat = compat_sources(repo, game_id)
+    degraded = allowlist_entries(allowlist)
+    lines = [
+        "# compat 补层 / 降级切片清单（batch/build_all.py 生成；只进构建期副本，原语料未改）",
+        "# 生成时间：%s" % now_stamp(),
+        "# 原语料根：%s" % game_root,
+        "# 镜像根（ERATW_GAMEDIR / ERATW_CORPUS 父目录）：%s" % staging,
+        "# 合并文件：%d 个" % len(compat),
+        "# 文件名\t来源\t字节\tsha256 前 12 位",
+    ]
+    for src in compat:
+        rel = src.relative_to(repo).as_posix()
+        lines.append("%s\t%s\t%d\t%s"
+                     % (src.name, rel, src.stat().st_size, sha256_file(src)[:12]))
+    lines.append("#")
+    lines.append("# 降级切片（erbcc 兼容档 THROW 桩）：%d 条" % len(degraded))
+    if allowlist is not None:
+        lines.append("# 容错清单：%s" % allowlist.relative_to(repo).as_posix())
+        lines.append("# 原版同拒依据：原版 Emuera IdentifierDictionary.cs:389-394 "
+                     "（CheckUserPrivateVarName 对 SystemInstrument/SystemMethod 冲突判错误行）")
+        lines.append("# degraded 文件:行号（= 随包 manifest.txt degraded-slices 段的条数来源）")
+        for entry in degraded:
+            lines.append("degraded %s" % entry)
+    path = out_dir / COMPAT_RECORD_NAME
+    tmp = out_dir / (COMPAT_RECORD_NAME + ".tmp-%d" % os.getpid())
+    tmp.write_text("\n".join(lines) + "\n", encoding="utf-8", newline="\n")
+    os.replace(tmp, path)
+    log.write("[compat] 合并/降级清单 %s（compat %d 个文件，degraded %d 条）"
+              % (path, len(compat), len(degraded)))
+    return path
+
+
 # ------------------------------------------------------------------ 单款出包
 
 def clear_stale_artifacts(repo: Path, erbc_dir: Path, out_dir: Path, log: RunLog) -> None:
@@ -501,8 +642,13 @@ def clear_stale_artifacts(repo: Path, erbc_dir: Path, out_dir: Path, log: RunLog
 
 
 def compile_corpus(repo: Path, profile: str, game_root: Path, erbc_dir: Path,
-                   env: dict, log: RunLog) -> tuple:
-    """跑 :tools:erbcc:compileCorpus；返回 (exit_code, erbc program 路径或 None, tail)。"""
+                   env: dict, log: RunLog, allowlist: Path | None = None) -> tuple:
+    """跑 :tools:erbcc:compileCorpus；返回 (exit_code, erbc program 路径或 None, tail)。
+
+    [allowlist] 非空 ⇒ 该款走 **兼容档**（`-PcompileMode=compat -PallowParseFailures=<清单>`）：
+    清单内的失败切片降级为入口 THROW 桩随包，清单外的任何失败照旧拒落盘。为 None 时
+    命令行与改动前逐字一致（严格档），其它 port 零变化。
+    """
     gradlew = repo / "Kotera" / "gradlew.bat"
     if not gradlew.is_file():
         raise SetupError("缺 Kotera gradle wrapper：%s" % gradlew)
@@ -515,6 +661,12 @@ def compile_corpus(repo: Path, profile: str, game_root: Path, erbc_dir: Path,
         # （与 pack --foreign-corpus 同义，避免 eraTW 补丁目标缺席被判红）。
         "-PeratwForeignCorpus=1",
     ]
+    if allowlist is not None:
+        # 绝对路径：gradle 侧按仓根解析相对路径，这里直接钉死，避免 CWD 口径漂移。
+        cmd += [
+            "-PcompileMode=compat",
+            "-PallowParseFailures=%s" % Path(allowlist).resolve(),
+        ]
     run_env = dict(env)
     run_env["ERATW_CORPUS"] = str(game_root / "ERB")
     run_env["ERATW_GAMEDIR"] = str(game_root)
@@ -546,8 +698,8 @@ def copy_engine_report(repo: Path, log: RunLog) -> bool:
 
 
 def pack_command(repo: Path, game_row: dict, game_root: Path, profile_cfg: Path,
-                 out_dir: Path) -> list:
-    return [
+                 out_dir: Path, allow_degraded: bool = False) -> list:
+    cmd = [
         sys.executable,
         str(repo / "devtools" / "pack_release.py"),
         "--game-root", str(game_root),
@@ -559,11 +711,17 @@ def pack_command(repo: Path, game_row: dict, game_root: Path, profile_cfg: Path,
         "--allow-debug-sign",
         "--out", str(out_dir),
     ]
+    if allow_degraded:
+        # 兼容档产物随包带 degraded-slices 段；pack_release 默认拒出包，必须显式放行
+        # （见 pack_release.report_degraded_corpus）。
+        cmd.append("--allow-degraded-corpus")
+    return cmd
 
 
 def run_pack(repo: Path, game_row: dict, game_root: Path, profile_cfg: Path,
-             out_dir: Path, erbc_dir: Path, env: dict, log: RunLog) -> tuple:
-    cmd = pack_command(repo, game_row, game_root, profile_cfg, out_dir)
+             out_dir: Path, erbc_dir: Path, env: dict, log: RunLog,
+             allow_degraded: bool = False) -> tuple:
+    cmd = pack_command(repo, game_row, game_root, profile_cfg, out_dir, allow_degraded)
     run_env = dict(env)
     run_env["ERATW_CORPUS"] = str(game_root / "ERB")
     run_env["ERATW_GAMEDIR"] = str(game_root)
@@ -653,6 +811,23 @@ def build_one(repo: Path, row: dict, game_root: Path, out_dir: Path, env: dict,
     """跑一款游戏的全部档位尝试；返回结果 dict（同时写 build.log / build-result.json）。"""
     out_dir.mkdir(parents=True, exist_ok=True)
     erbc_dir = repo / "Kotera" / "tools" / "erbcc" / "build" / "erbc-out"
+    # 补层 / 容错档：两者都按 ports/<id>/ 下的文件在册情况生效，不在册 = 严格档 + 原语料根
+    # （命令与路径逐字不变，其它 port 零变化）。
+    compat = compat_sources(repo, row["id"])
+    allowlist = parse_allowlist(repo, row["id"])
+    degraded = allowlist_entries(allowlist)
+    build_root = game_root
+    if compat:
+        build_root = stage_corpus_with_compat(repo, row["id"], game_root, log)
+    else:
+        _rmtree(repo / "build" / COMPAT_STAGING_DIR_NAME / row["id"])
+        log.write("[compat] 无补层：语料根原样使用 %s" % game_root)
+    if compat or allowlist is not None:
+        write_compat_record(repo, row["id"], game_root, build_root, out_dir, log, allowlist)
+    if allowlist is not None:
+        log.write("[allowlist] 兼容档：%s 在册 %d 条 ⇒ compileCorpus "
+                  "-PcompileMode=compat -PallowParseFailures；出包追加 --allow-degraded-corpus"
+                  % (allowlist, len(degraded)))
     profiles = [p.strip() for p in row["engine_try"].split(",") if p.strip()]
     attempts = []
     chosen = ""
@@ -684,7 +859,7 @@ def build_one(repo: Path, row: dict, game_root: Path, out_dir: Path, env: dict,
                       % (profile_cfg, json.dumps(ENGINE_PROFILES[profile], ensure_ascii=False)))
 
             compile_exit, program, _tail = compile_corpus(
-                repo, profile, game_root, erbc_dir, env, log)
+                repo, profile, build_root, erbc_dir, env, log, allowlist)
             attempt["compile_exit"] = compile_exit
             if compile_exit != 0 or program is None:
                 reason = "语料编译失败（exit %s）" % compile_exit
@@ -694,8 +869,8 @@ def build_one(repo: Path, row: dict, game_root: Path, out_dir: Path, env: dict,
                 continue
 
             copy_engine_report(repo, log)
-            pack_exit, pack_tail = run_pack(repo, row, game_root, profile_cfg, out_dir,
-                                            erbc_dir, env, log)
+            pack_exit, pack_tail = run_pack(repo, row, build_root, profile_cfg, out_dir,
+                                            erbc_dir, env, log, allowlist is not None)
             attempt["pack_exit"] = pack_exit
             exit_code = pack_exit
             if pack_exit == 0:
@@ -736,6 +911,9 @@ def build_one(repo: Path, row: dict, game_root: Path, out_dir: Path, env: dict,
         "application_id": row["application_id"],
         "engine_try": profiles,
         "engine_profile": chosen,
+        "compat_files": [p.name for p in compat],
+        "parse_allowlist": allowlist.relative_to(repo).as_posix() if allowlist else "",
+        "degraded_slices": len(degraded),
         "attempts": attempts,
         "status": status,
         "reason": reason,
@@ -815,16 +993,38 @@ def dry_run(rows: list, repo: Path, base: Path, out_root: Path) -> int:
             if not path.is_file():
                 print("  [FAIL] 缺 %s" % path)
                 problems += 1
+        compat = compat_sources(repo, row["id"])
+        allowlist = parse_allowlist(repo, row["id"])
+        degraded = allowlist_entries(allowlist)
+        if compat:
+            build_root = repo / "build" / COMPAT_STAGING_DIR_NAME / row["id"]
+            print("    补层：%d 个文件合入构建期副本 %s（原语料不动）"
+                  % (len(compat), build_root))
+            for src in compat:
+                print("          %s  <-  %s" % (src.name, src.relative_to(repo).as_posix()))
+            print("          合并清单：%s" % (out_dir / COMPAT_RECORD_NAME))
+        else:
+            build_root = game_root
+            print("    补层：无（语料根原样使用）")
+        if allowlist is not None:
+            # 只在容错档在册时多打一行：无 allowlist 的 port 的 dry-run 输出与改动前逐字一致。
+            print("    容错档：%s 在册 %d 条解析失败切片 ⇒ 编译带 "
+                  "-PcompileMode=compat -PallowParseFailures，出包带 --allow-degraded-corpus"
+                  % (allowlist.relative_to(repo).as_posix(), len(degraded)))
+        corpus_root = build_root / "ERB"
+        compile_mode_flags = (" -PcompileMode=compat -PallowParseFailures=%s"
+                              % allowlist.resolve()) if allowlist is not None else ""
         for index, profile in enumerate(profiles, start=1):
             cfg = out_dir / ("engine.config.%s.json" % profile)
             print("  档位 %d/%d：%s  ->  %s" % (index, len(profiles), profile, cfg))
             print("    编译：cmd /c %s --configure-on-demand :tools:erbcc:compileCorpus "
-                  "-PeratwEngineProfile=%s -PeratwForeignCorpus=1"
-                  % (repo / "Kotera" / "gradlew.bat", profile))
+                  "-PeratwEngineProfile=%s -PeratwForeignCorpus=1%s"
+                  % (repo / "Kotera" / "gradlew.bat", profile, compile_mode_flags))
             print("          cwd=%s  ERATW_CORPUS=%s"
-                  % (repo / "Kotera", game_root / "ERB"))
+                  % (repo / "Kotera", corpus_root))
             print("    出包：%s" % subprocess.list2cmdline(
-                [str(x) for x in pack_command(repo, row, game_root, cfg, out_dir)]))
+                [str(x) for x in pack_command(repo, row, build_root, cfg, out_dir,
+                                              allowlist is not None)]))
         print("    日志：%s  /  %s" % (out_dir / "build.log", out_dir / "attempt-*.log"))
     print("-" * 70)
     print("dry-run 结论：%s"
