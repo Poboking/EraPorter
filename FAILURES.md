@@ -1,8 +1,8 @@
-# EraPorter 批量出包 FAIL 证据（2026-12-01；2026-12-01 收口订正）
+# EraPorter 批量出包 FAIL 证据（2026-12-01；2026-12-01 Wave2 收口订正）
 
 - **归因口径（收口复判）**：A1 = 语料缺 ERB 层（可补层）；A2 = 原生扩展（目标自定义引擎的 exe 原生符号，compat 补层可解）；A3 = 档位能力（命令 / 保留名 / 内建名，需 Engine Profile 按档收窄）；A4 = 未知 fork 不兼容（无锚 / 原版同拒，净不可修）；C = erbcc 编码器缺陷。
-- **分流结论**：15 款 -> **PASS 9**（既有 8 + akumamaid 1.0.2+3）/ **未成 6**（eraawt 待重出；A3×1 = erasqc；A4×4 = erafgok / eratohoymaem / eramegaten / rorona）。
-- **归因依据**：C:/DSH/compat-series/verify/a-preflight-summary.md（19 个语料根 / 44,424 文件 / 459,799 符号的定义索引 + exe 原生符号探针）、C:/DSH/compat-series/verify/ATTRIBUTION-CORRECTION.md（Eremuera / IM / 0.22 三处旧归因作废）、C:/DSH/compat-series/out/A-VERIFY.md（akumamaid 重出包 + 复验）。
+- **分流结论**：15 款 -> **PASS 10**（既有 8 包 + akumamaid 1.0.2+3 + Wave2 的 eraAWT 1.0.1+2；eraMaouEx 由 compat 旧包改为 strict 1.0.1+2）/ **未成 5**（A3×1 = erasqc；A4×4 = erafgok / eratohoymaem / eramegaten / rorona）。
+- **归因依据**：C:/DSH/compat-series/verify/a-preflight-summary.md（19 个语料根 / 44,424 文件 / 459,799 符号的定义索引 + exe 原生符号探针）、C:/DSH/compat-series/verify/ATTRIBUTION-CORRECTION.md（Eremuera / IM / 0.22 三处旧归因作废）、C:/DSH/compat-series/out/A-VERIFY.md（akumamaid 重出包 + 复验）、C:/DSH/compat-series/out/WAVE2-PACKS.md（Wave2 eraAWT / eraMaouEx 重出读数与 APK 校验）。
 - 环境：Windows / JDK 17 / Android SDK / Kotera 子模块 6be2a60f3 / Python 3.14 + PyYAML；
   出包参数固定 --foreign-corpus --offline --no-update --allow-debug-sign --no-seed-qol-db --no-require-seed-qol-db。
   引擎档按 v24_1824 -> em_ee_1824_v22 -> snake_4981 自动回退；完整证据见 out/<id>/build.log。
@@ -27,7 +27,7 @@
 归因（a-preflight）：**保留名冲突** —— VARS 是 Emuera 内建变量名（参考锚：cs Lang.cs:3682 / v24 IdentifierDictionary.cs:288-310 同样把内建变量/命令名判为用户变量非法）；#DIMS VARS 被拒后，VARS = CFLAG 等 9 行被判「变量名不能为空」。#DIMS 语法本身四棵参考树皆支持，**不是语法缺层**。
 下一步：Engine Profile 按档收窄内建变量/保留名集合（lane-05/06），或由 lead 立项裁决档位语义；不建议改原语料。
 
-## A4 未知 fork 不兼容（无锚 / 原版同拒）：4 款 + eraMaouEx 原 A4 已转 OK
+## A4 未知 fork 不兼容（无锚 / 原版同拒）：4 款 + eraMaouEx 原 A4 已 strict 重出 PASS
 
 > A4 判定依据 = **无锚 / 原版同拒**，与版本串无关（0.22.27201 是 .NET bundle assembly fileVersion，不是引擎版本；PE FileVersion：Rorona 1.824.0.0、eraMegaten 0.2.6.0）。这 4 款**不再归「Eremuera 专有语法」**。
 
@@ -73,19 +73,20 @@
 归因：A4 无法识别语法 1 处（LOCALS '= %UNICODE(0x2717)%'，調教関連/61_ABL_UP .ERB:289，**无锚**）；另 A3 保留名 LOCALF（仅 skia 树有，属档位相关内建变量）+ 命令/函数缺层 STOPBGM/PLAYBGM/SETVAR/GETVARS（v24 无、em/skia/cs 有，待 lane-05 能力表；PE FileVersion=1.824.0.0 但该构建无公开源码）。
 下一步：A4 登记 unknown-fork；A3 与命令/函数能力表并入 Engine Profile；不建议改原语料。
 
-### eraMaouEx（eraMaouEx）——原 A4，B 修复后已转 OK
+### eraMaouEx（eraMaouEx）——原 A4 误判，B 修复后已 strict 重出 PASS（1.0.1+2）
 - **原归因作废**：@FN,(ARG:0) 单形参外层括号写法在参考族被接受 —— em Emuera/Runtime/Script/Loader/ErbLoader.cs:610「先 Restructure 再判 VariableTerm」（cs :714-726 / skia :664-691 同形），Kotera LineParser 旧实现拒绝属**真 bug**（lane-06b 已补：剥外层成对括号，fail-closed）。
 - **复编读数**：exit 1->0、解析失败切片 1->0、InvalidSharp 21->0（327 文件）；lane-09 独立 A/B 直跑 2172 切片、program.erbc 25,758,182 B sha256 7bc0de07…（与 lane-06b 之后逐字节相同）。
-- **现状**：1.0.0+1 compat 包可用（allow.tsv 仅 1 条降级：侵略/GROUP_BATTLE.ERB:3）；**下波可用 strict 重出、取消降级**。
+- **Wave2 重出（2026-12-01 22:30:05→22:32:38，153 s）**：v24_1824 / **strict**（无 compat、无 allowlist，parse_allowlist="" / degraded_slices=0）：327 文件 / 2172 切片 / 失败 0 / 解析失败 0；program.erbc 25,758,182 B sha256 7bc0de07…；APK out/eramaouex/eraMaouEx-1.0.1+2-7acef60-dirty-full-4b2913e4.apk / 1.0.1+2 / 44,251,527 B / sha256 4b2913e4…；APK 内 manifest degraded-slices = 0；zip 384 条目 testzip=None；aapt2 versionCode=2 versionName=1.0.1；引擎印章 v24_1824。
+- **旧 compat 包**（1.0.0+1 / sha 7b84fded… / allow.tsv 1 条降级）已被 build_all 陈旧产物清理删除，**降级取消**。
 
-## C 编码器缺陷（已修复，待重出）：eraawt（eraAWT）
+## C 编码器缺陷（已修复并重出 PASS）：eraawt（eraAWT）
 
 - **现象/栈（原文保留）**：解析/编译全绿（0 失败切片）后，落盘阶段崩溃。
       Exception in thread "main" com.eratw.port.core.code.ErbcEncodeException: ExpressionsArgument 的类型表与项表长度不一致
       at com.eratw.port.core.code.RecordSink.writeArgument$lambda$4(ErbcWriter.kt:900)
       at com.eratw.port.core.code.RecordSink.record(ErbcWriter.kt:732)
 - **归因**：ErbcWriter / RecordSink 的 encode 不变量（ErbcWriter.kt:900 -> :732 -> :1274），非语料 / 档位问题；lane-01 修复 + lane-03 用 18 款语料×2 轮扫荡验证：encode 崩溃 1->0、OK 10->12、6 款 COMPILE_FAIL 读数零漂移；双向隔离（只换修复后 encode class -> OK，反向换回 -> 崩）锁定归因。
-- **下一步**：C 修复后可 0 失败编译，但本轮未出包 -> **下波重出**（无需再改代码）。
+- **Wave2 重出（2026-12-01 22:26:28→22:29:35，187 s）**：v24_1824 / strict（无 allowlist）一次过：2394 文件 / 5606 切片 / 失败 0 / 解析失败 0；program.erbc 31,456,216 B sha256 6f31b61f…（与 lane-02 / lane-03 修复后读数逐字节一致）；APK out/eraawt/eraAWT-1.0.1+2-7acef60-dirty-full-b01e27f6.apk / 1.0.1+2 / 47,257,504 B / sha256 b01e27f6…；APK 内 manifest degraded-slices = 0；zip 388 条目 testzip=None；aapt2 versionCode=2 versionName=1.0.1；引擎印章 v24_1824。run1 的 v24 撞 mergeReleaseAssets 重复资源→em_ee 回退包（1.0.0+1 / sha 20f89b9e…）已随 retry 清理删除。
 
 ## 三处旧归因更正（Eremuera / IM / 0.22）
 
@@ -97,15 +98,15 @@
 
 本文件原「A 类缺 TR_*」「B 类 Eremuera / Emuera 专有语法」两组标题与逐款「下一步」已按上述重写；batch/games.tsv、MANIFEST.tsv 同步订正。
 
-## 既有 8 包校验结论不受影响
+## Wave1 既有包与 Wave2 重出包校验
 
-- 既有 8 包（eraav / erafl / erainschool / erakancolle / eramaouex / eraocg2 / eraqueenaplus / eratohoreverse）的 sha256、包名、zip 完整性、AndroidManifest 校验结论**不变**：本波没有重出这 8 包，APK 字节未动；MANIFEST.tsv 重算核对 **9/9 sha256 + 字节数一致**。
-- lane-13 的 emuera.config 编码修复（严格 UTF-8 -> windows-31j 回退）影响面已核实：7 份既有 config 中**仅 akumamaid 字节变化**，其余 6 份 oldEqNew=true 零漂移；eraFL / eraInSchool 的 config 本来就是 UTF-8 BOM 正常形态 -> 既有 8 包无编码问题，不需要重出。
-- 下一波若为 eraMaouEx（取消降级）与 eraAWT（C 修复）重出，将产生新 APK，届时按新 sha256 更新 MANIFEST。
+- Wave1 既有 8 包中 7 包（eraav / erafl / erainschool / erakancolle / eraocg2 / eraqueenaplus / eratohoreverse）本波未重出，APK 字节未动，原 sha256 / 包名 / zip / AndroidManifest 校验结论**不变**。
+- eraAWT 与 eraMaouEx 已在 Wave2 重出：新 APK 均 1.0.1+2，分别为 47,257,504 B / sha256 b01e27f6…、44,251,527 B / sha256 4b2913e4…（校验读数见上两节与 C:/DSH/compat-series/out/WAVE2-PACKS.md §3/§4）。
+- MANIFEST.tsv 由 `python batch/manifest.py` 重算并复制到仓根，`--check` 通过：**15 行 / 10 PASS / 5 FAIL**，10 条 PASS 行的 sha256 + 字节数与实物逐条一致。
+- lane-13 的 emuera.config 编码修复（严格 UTF-8 -> windows-31j 回退）影响面已核实：7 份既有 config 中**仅 akumamaid 字节变化**，其余 6 份 oldEqNew=true 零漂移 -> 无编码问题。
 
 ## 下波动作
 
-1. **eraAWT 重出**（C 已修，可 0 失败编译）。
-2. **eraMaouEx strict 重出**（B 已修，取消 allow.tsv 降级）。
-3. A3（erasqc 等）交 lane-05/06 的 Engine Profile 按档收窄；A4 4 款登记 unknown-fork，不投入语义放宽。
-4. akumamaid 真机抽样（有 adb 时，命令见 A-VERIFY §7.4）。
+1. A3（erasqc）交 lane-05/06 的 Engine Profile 按档收窄内建名/保留名集；A4 4 款（erafgok / eratohoymaem / eramegaten / rorona）登记 unknown-fork，不投入语义放宽。
+2. akumamaid 真机抽样（有 adb 时，命令见 A-VERIFY §7.4）。
+3. Wave2 两包（eraAWT / eraMaouEx）已 PASS 入库；剩 5 款未成（A3×1 + A4×4）。后续 Engine Profile 若解锁 erasqc / A4 某款，按新 sha256 重刷 MANIFEST。

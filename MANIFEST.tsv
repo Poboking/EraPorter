@@ -1,12 +1,12 @@
 id	game_name	application_id	version	engine_profile	apk	bytes	sha256	timestamp	status
 akumamaid	eraAkumaMaid	com.eraporter.akumamaid	1.0.2+3	v24_1824	out/akumamaid/eraAkumaMaid-1.0.2+3-c635666-dirty-full-3158f4cb.apk	112254252	3158f4cb16d23cf83ede3e96a10f703b994d11b6ad12aeff94215912955c0699	2026-12-01T18:07:30+0800	PASS
 eraav	eraAV	com.eraporter.eraav	1.0.0+1	em_ee_1824_v22	out/eraav/eraAV-1.0.0+1-d5f7c595.apk	41994480	d5f7c595052b475650405b828b396e16a915a7322cdb72f27e9ae93b1b9ef9cd	2026-12-01T01:59:39	PASS
-eraawt	eraAWT	com.eraporter.eraawt		v24_1824		0			FAIL:待重出
+eraawt	eraAWT	com.eraporter.eraawt	1.0.1+2	v24_1824	out/eraawt/eraAWT-1.0.1+2-7acef60-dirty-full-b01e27f6.apk	47257504	b01e27f6947a43695d633b1a628cedc13a301e31b15bee44b88b3152862b446d	2026-12-01T22:29:35+0800	PASS
 erafgok	eraFGOK	com.eraporter.erafgok		v24_1824		0			FAIL:A4
 erafl	eraFL	com.eraporter.erafl	1.0.0+1	snake_4981	out/erafl/eraFL-1.0.0+1-a99d680d.apk	55212500	a99d680db44d9a5fc02b2553365e76f7ee196dd33641c14725c8812a457c8120	2026-12-01T02:05:21	PASS
 erainschool	eraInSchool	com.eraporter.erainschool	1.0.0+1	em_ee_1824_v22	out/erainschool/eraInSchool-1.0.0+1-40aa4ac6.apk	51978093	40aa4ac6167942b025ae2286bd74f44cf9a51b8e271ba027bc58475f40ee916b	2026-12-01T02:10:08	PASS
 erakancolle	eraKanColle	com.eraporter.erakancolle	1.0.0+1	em_ee_1824_v22	out/erakancolle/eraKanColle-1.0.0+1-d6a2a8f0.apk	78585085	d6a2a8f0f0c26bca35a5f82878b019677e6ae28ec11512f1493a5bfe65f1f731	2026-12-01T02:13:44	PASS
-eramaouex	eraMaouEx	com.eraporter.eramaouex	1.0.0+1	v24_1824	out/eramaouex/eraMaouEx-1.0.0+1-7b84fded-compat.apk	44161521	7b84fded3e6aa26a63cd4a179e49e1a9042998a4c646a58d7a1b17c07982e1d7	2026-12-01T02:41:53	PASS
+eramaouex	eraMaouEx	com.eraporter.eramaouex	1.0.1+2	v24_1824	out/eramaouex/eraMaouEx-1.0.1+2-7acef60-dirty-full-4b2913e4.apk	44251527	4b2913e459d703a46dbcaf8f0895c7be4f5d23e89aab14d8d8c4178547b52f96	2026-12-01T22:32:38+0800	PASS
 eramegaten	eraMegaten	com.eraporter.eramegaten		v24_1824		0			FAIL:A4
 eraocg2	eraOCG2	com.eraporter.eraocg2	1.0.0+1	snake_4981	out/eraocg2/eraOCG2-1.0.0+1-10e5ed71.apk	203474253	10e5ed7141969a99569a6ca3693c00be164869dc86833306a5f1a92d3674e0a1	2026-12-01T02:22:51	PASS
 eraqueenaplus	eraQueenA+	com.eraporter.eraqueena	1.0.0+1	v24_1824	out/eraqueenaplus/eraQueenA+-1.0.0+1-6cbbbbfd.apk	44413751	6cbbbbfd5d2cc9320d3c58c06fce905cab6b17bc813e2d4dc6112a5fe2f393f0	2026-12-01T01:49:34	PASS

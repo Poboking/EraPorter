@@ -57,7 +57,10 @@ out/MANIFEST.tsv                                                    ← 全部�
 batch/logs/<id>.log                                                 ← 日志副拷贝（gitignore）
 ```
 
-`python batch/manifest.py --check` 会核对清单里的 sha256/字节数是否与实物一致。
+`python batch/manifest.py` 只纳入 `batch/games.tsv` 登记的游戏（`out/e2e`、`out/erbc`、`out/erbc_rescue`
+等非游戏目录不进清单）；旧包没有 `build-result.json` 时从归档 APK 名 + games.tsv/ports 记录回填
+版本/引擎档，回填不出直接报错退出。`python batch/manifest.py --check` 额外核对清单里的
+sha256/字节数与实物是否一致、PASS 行是否都有 APK（不通过退出 1）。
 
 ## 引擎档（三选一，失败按 engine_try 顺序回退）
 
