@@ -1,0 +1,18 @@
+# ports/akumamaid/compat.yaml —— 唯一兼容声明（COMPAT-ARCH-CONTRACT v1 / schema 1）
+# engine.profile = 实际出包印章 v24_1824（out/akumamaid/build-result.json engine_profile、MANIFEST.tsv）；
+# engine.try = batch/games.tsv 的 engine_try 回退顺序。
+schema: 1
+id: akumamaid
+engine:
+  profile: v24_1824
+  try: [v24_1824, em_ee_1824_v22, snake_4981]
+compat:
+  # 原生扩展层：Emuera-Anchor.exe 原生表达式函数 TR_NAME 的纯 ERB 复刻（相对 compat/erb/）
+  erb: [COMPAT_TR.ERB]
+  patches: []
+allowlist:
+  # 11 条在册降级切片：SYSTEM/SYSTEM_DEBUG.ERB 的 @DEBUG_FLAG 调试面（原版 Emuera 同拒）
+  # 行数与内容见 parse-allowlist.tsv；strict 档必须为空，本款走 compat 档并记 degraded=11
+  file: parse-allowlist.tsv
+verification:
+  smoke: required

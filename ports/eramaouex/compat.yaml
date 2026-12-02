@@ -1,0 +1,14 @@
+# ports/eramaouex/compat.yaml —— 唯一兼容声明（COMPAT-ARCH-CONTRACT v1 / schema 1）
+# engine.profile = 实际出包印章 v24_1824（out/eramaouex/build-result.json engine_profile、MANIFEST.tsv）；
+# engine.try = batch/games.tsv 的 engine_try 回退顺序。
+# strict：无 compat/erb、无 patches、无 allowlist（1.0.1+2 在 v24_1824 严格档 0 失败、degraded=0）。
+schema: 1
+id: eramaouex
+engine:
+  profile: v24_1824
+  try: [v24_1824, em_ee_1824_v22, snake_4981]
+compat:
+  erb: []
+  patches: []
+verification:
+  smoke: required

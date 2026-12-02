@@ -1,0 +1,21 @@
+# ports/rorona/compat.yaml —— 唯一兼容声明（COMPAT-ARCH-CONTRACT v1 / schema 1）
+# engine.profile = em_ee_1824_v22：三档实测 em_ee 档解析失败仅 2 条（v24=51 / snake=8），
+#   且这 2 条全部由本补丁的根因行引起；原 MANIFEST.tsv 印章仍是 v24_1824（FAIL 包未重出），
+#   重出包后由印章覆盖此声明（validate_port inv1 会报陈旧 WARN，待组长接线）。
+# strict：无 compat/erb、无 allowlist；补丁把 LOCALS '= %UNICODE(...)% 的 RHS 改为表达式形态。
+schema: 1
+id: rorona
+engine:
+  profile: em_ee_1824_v22
+  try: [v24_1824, em_ee_1824_v22, snake_4981]
+compat:
+  erb: []
+  patches:
+    - path: rorona-locals-unicode.patch
+      reason: "5 处 LOCALS '= %UNICODE(0x2717)% 把 %…% 字符串洞放在 AssignmentStr RHS；原版 RHS 按表达式解析，%…% 非法（语料笔误）。去掉 % 后 strict@em_ee 解析失败由 2 降为 0。"
+      anchor: "reference/emuera-em/Emuera/Runtime/Script/Statements/ArgumentBuilder.cs:1161-1188"
+      files: ["調教関連/61_ABL_UP .ERB"]
+      scope: mixed
+      expected_removed_failures: 2
+verification:
+  smoke: required

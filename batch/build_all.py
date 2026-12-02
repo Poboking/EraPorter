@@ -1,42 +1,47 @@
 #!/usr/bin/env python3
-"""批量出包驱动：读 batch/games.tsv，逐游戏「清 erbc → 编语料 → 出 APK → 收产物」。
+"""批量出包驱动：读 batch/games.tsv，逐游戏按固定流水线「兼容处理 -> 编语料 -> 出 APK -> 验证」。
 
 一条命令把 C:/game 下的十几款 era 游戏批量出成安卓包::
 
     python batch/build_all.py                     # 全量（按 games.tsv 顺序，串行）
     python batch/build_all.py --only eraav,rorona # 只出几款
     python batch/build_all.py --resume            # 断点续跑：跳过已 PASS 的
-    python batch/build_all.py --dry-run           # 只打印将要跑的编译/出包命令
+    python batch/build_all.py --dry-run           # 只打印流水线每一步与实际命令
     python batch/build_all.py --doctor            # 环境体检（不编译、不出包）
+    python batch/build_all.py --require-smoke-harness   # verify 段：缺 lane-24 冒烟工具即判红
 
-每款游戏的流程（与 eratw-pocket 既有出包链一致，本工具只做编排，不改 app/platform 源码）：
+每款游戏走同一条固定流水线（契约 §3；兼容差异全部来自 ports/<id>/compat.yaml，脚本里
+没有按游戏 id 的分支）::
 
-1. 清产物：删 Kotera/tools/erbcc/build/erbc-out（避免上一款游戏的 erbc 串味）、
-   Kotera/tools/erbcc/build/engine-report.json、仓内 build/engine-compat/engine-report.json；
-2. 编语料：cwd=Kotera，跑 Kotera 自己的 gradle wrapper
-   ":tools:erbcc:compileCorpus -PeratwEngineProfile=<档>"，环境变量
-   ERATW_CORPUS=<游戏根>/ERB；有 ports/<id>/compat/ 时先把它合进构建期语料副本
-   （build/compat-staging/<id>/，junction/硬链接镜像，绝不改原语料），
-   再把 ERATW_CORPUS/ERATW_GAMEDIR 指到副本，合并清单写 out/<id>/compat.txt；
-   有 ports/<id>/parse-allowlist.tsv 时该款走 erbcc 兼容档（-PcompileMode=compat
-   -PallowParseFailures=<清单>），出包侧追加 --allow-degraded-corpus；
-3. 引擎档回退：编译失败 / 出包失败时，按 games.tsv 的 engine_try 顺序换下一档重来
-   （每档日志分开写）；
-4. 出包：devtools/pack_release.py 第三方通道（--foreign-corpus --offline
-   --no-update --allow-debug-sign），APK 与 .sha256.txt 直接归档到 out/<id>/；
-5. 落账：写 out/<id>/build-result.json（机器可读）、out/<id>/build.log（全程日志）、
-   out/MANIFEST.tsv（manifest.py 生成），并回写 games.tsv 的 status/notes。
+    1) stage    镜像原语料到 build/compat-staging/<id>/（junction + 硬链接；原语料只读）
+    2) erb      compat/erb/*.ERB 覆盖/追加进镜像的 ERB/
+    3) patches  按 compat.yaml 顺序应用 compat/patches/*.patch（fuzz=0，失败即停）
+    4) compile  :tools:erbcc:compileCorpus（allowlist 在册 => compat 档 + degraded 留痕）
+    5) pack     devtools/pack_release.py 第三方通道（--foreign-corpus --offline ...）
+    6) verify   sha/bytes/aapt2/zip 由 pack 体检兜底；vmdbg 冒烟 = 预留钩子
+                （devtools/verify_apk_smoke.py，lane-24 实现；缺工具默认记 unavailable 不红，
+                加 --require-smoke-harness 才 fail-closed）
 
-失败不中断：某一款 FAIL 后继续下一款；FAIL 原因写 games.tsv 的 notes 与 build-result.json。
-断点续跑看 games.tsv 的 status（PASS 且产物仍在才跳过）。
+前 3 段只在 port 真有 payload（erb 补层/补丁）时执行（payload-gated staging，lead
+2026-12-01 裁定）：无 payload 的 port 直接拿原语料根编译/出包，路径与命令跟改造前逐字
+一致，10 个既有 PASS 包零回归。缺 compat.yaml 的 port 走 batch/compat_model.py 的默认空
+manifest（旧布局 compat/*.ERB 仍兼容但打 warning）。
 
-本脚本只用 Python 标准库；出包本体（gradle / pack_release.py）由子进程拉起。
-出包期间不要同机并行其它 Gradle 构建（1 GiB 资源链与全量编译会互相拖到十几分钟）。
+引擎档：compat.yaml 的 engine.try 优先，缺省沿用 games.tsv 的 engine_try；编译失败/出包
+失败按顺序换下一档重来（每档日志分开写）；补丁/补层失败属确定性失败，不换档。
+
+落账：out/<id>/build-result.json（含源语料哈希/补丁/补层/降级/verify 段）、
+out/<id>/build.log、out/<id>/compat.txt（有兼容 payload 时）、out/MANIFEST.tsv，并回写
+games.tsv 的 status/notes。失败不中断；断点续跑看 games.tsv 的 status。
+
+本脚本只做编排；compat.yaml 的解析/应用在 batch/compat_model.py（PyYAML 只在真的解析
+compat.yaml 时才需要），独立校验器是 batch/validate_port.py。出包期间不要同机并行其它
+Gradle 构建（1 GiB 资源链与全量编译会互相拖到十几分钟）。
 """
+
 from __future__ import annotations
 
 import argparse
-import hashlib
 import json
 import os
 import re
@@ -45,37 +50,34 @@ import subprocess
 import sys
 import threading
 import time
+from dataclasses import dataclass, field
 from pathlib import Path
+
+sys.path.insert(0, str(Path(__file__).resolve().parent))
+
+import compat_model as cm  # noqa: E402  同目录：兼容声明（compat.yaml）唯一语义层
 
 SCHEMA_VERSION = 1
 
-TSV_COLUMNS = ("id", "game_root", "app_label", "application_id", "engine_try", "status", "notes")
-TSV_HEADER = "\t".join(TSV_COLUMNS)
+TSV_COLUMNS = cm.TSV_COLUMNS
+TSV_HEADER = cm.TSV_HEADER
 
-# 三个引擎档的唯一出处 = Kotera/specs/engine-profiles.input.yaml 的 targets 段
-# （profile -> engine + stamp_version）。这里只做「档位 id -> 配置三键」的投影，
-# 不另造事实：新增档位要先改 specs，再同步本表。
-ENGINE_PROFILES = {
-    "v24_1824": {"schema": 1, "engine": "v24", "version": "1824+v24"},
-    "em_ee_1824_v22": {"schema": 1, "engine": "em_ee", "version": "1824+v22+EMv18+EEv57"},
-    "snake_4981": {"schema": 1, "engine": "snake", "version": "4.981"},
-}
-DEFAULT_TRY_ORDER = ("v24_1824", "em_ee_1824_v22", "snake_4981")
+# 引擎档位投影 / compat 目录名都只有一份真源（batch/compat_model.py）；这里保留别名，
+# 让既有调用点与日志文案不用改。
+ENGINE_PROFILES = cm.ENGINE_PROFILES
+DEFAULT_TRY_ORDER = cm.DEFAULT_TRY_ORDER
+PARSE_ALLOWLIST_NAME = cm.PARSE_ALLOWLIST_NAME
+COMPAT_DIR_NAME = cm.COMPAT_DIR_NAME
+COMPAT_STAGING_DIR_NAME = cm.COMPAT_STAGING_DIR_NAME
+COMPAT_RECORD_NAME = cm.COMPAT_RECORD_NAME
 
 DEFAULT_GAME_ROOT_BASE = r"C:\game"
 DEFAULT_OUT_DIR_NAME = "out"
 MAX_NOTES_CHARS = 600
 
-# compat 补层（PLAN §4.2）：ports/<id>/compat/*.ERB 只合入**构建期语料副本**，绝不改原语料。
-# 副本按「目录 junction + 文件硬链接」镜像游戏根并叠加补层文件，落 build/compat-staging/<id>/；
-# 镜像根同时充当 ERATW_GAMEDIR 与 ERATW_CORPUS 的父目录，出包的「语料/数据同源」闸仍然成立。
-COMPAT_DIR_NAME = "compat"
-COMPAT_STAGING_DIR_NAME = "compat-staging"
-COMPAT_RECORD_NAME = "compat.txt"
-# 解析失败容错清单（erbcc 兼容档）：ports/<id>/parse-allowlist.tsv 在册 ⇒ 该 port 走
-# `-PcompileMode=compat -PallowParseFailures=<清单>`，出包侧追加 --allow-degraded-corpus。
-# 清单必须与当次编译的失败集合逐条相等（见 erbcc Main.kt 的 expected/actual 比对）。
-PARSE_ALLOWLIST_NAME = "parse-allowlist.tsv"
+# 通用文件工具也收在 compat_model（指纹/删除/哈希只留一份实现）。
+sha256_file = cm.sha256_file
+_rmtree = cm.remove_tree
 
 # 归档名：<stem>-<versionName>+<versionCode>-<git7[-dirty]>-<kind>-<sha8>.apk
 # （devtools/pack_release.py 的 archive_apk 生成；git 段可能带 -dirty）
@@ -101,14 +103,6 @@ def now_stamp() -> str:
     return time.strftime("%Y-%m-%dT%H:%M:%S%z")
 
 
-def sha256_file(path: Path) -> str:
-    digest = hashlib.sha256()
-    with open(path, "rb") as fh:
-        for chunk in iter(lambda: fh.read(1 << 20), b""):
-            digest.update(chunk)
-    return digest.hexdigest()
-
-
 def human_bytes(num: int) -> str:
     value = float(num)
     for unit in ("B", "KiB", "MiB", "GiB", "TiB"):
@@ -124,20 +118,6 @@ def _one_line(text: str, limit: int = 160) -> str:
     if len(flat) > limit:
         flat = flat[: limit - 1] + "…"
     return flat
-
-
-def _rmtree(path: Path) -> bool:
-    """尽力删目录；不存在算成功。"""
-    if not path.exists():
-        return True
-    try:
-        shutil.rmtree(path, ignore_errors=False)
-        return True
-    except FileNotFoundError:
-        return True
-    except OSError:
-        shutil.rmtree(path, ignore_errors=True)
-        return not path.exists()
 
 
 # ------------------------------------------------------------------ 日志
@@ -326,10 +306,10 @@ def note_run(notes: str, status: str, profile: str, reason: str) -> str:
 # ------------------------------------------------------------------ 引擎档 / 配置
 
 def engine_config_for(profile: str) -> dict:
-    cfg = ENGINE_PROFILES.get(profile)
-    if cfg is None:
-        raise SetupError("未知引擎档：%r" % profile)
-    return dict(cfg)
+    try:
+        return cm.engine_config_for(profile)
+    except cm.CompatError as exc:
+        raise SetupError(str(exc))
 
 
 def write_engine_config(path: Path, profile: str) -> Path:
@@ -468,114 +448,64 @@ class SpecsBridge:
         return bool(link.is_dir()) and proc.returncode == 0
 
 
-# ------------------------------------------------------------------ compat 补层
+# ------------------------------------------------------------------ 兼容声明（compat.yaml）
 
-def compat_sources(repo: Path, game_id: str) -> list:
-    """ports/<id>/compat/ 下参与构建期合并的 ERB（只认 .ERB/.erb；按名排序保证可复现）。"""
-    compat_dir = repo / "ports" / game_id / COMPAT_DIR_NAME
-    if not compat_dir.is_dir():
-        return []
-    return sorted(
-        (p for p in compat_dir.iterdir()
-         if p.is_file() and p.suffix.lower() == ".erb" and not p.name.startswith(".")),
-        key=lambda p: p.name.lower(),
-    )
+def load_manifest(repo: Path, game_id: str, log: RunLog | None = None) -> cm.PortManifest:
+    """读 ports/<id>/compat.yaml（缺文件 = 默认空 manifest，向后兼容）；warning 逐条上屏。
 
-
-def _mirror_entry(link: Path, target: Path, log: RunLog) -> bool:
-    """把一个目录/文件以最小代价挂进镜像：目录 = junction，文件 = 硬链接，失败退化复制。"""
-    try:
-        if target.is_dir():
-            if SpecsBridge._make_junction(link, target):
-                return True
-            shutil.copytree(target, link)
-            return True
-        try:
-            os.link(target, link)
-            return True
-        except OSError:
-            shutil.copy2(target, link)
-            return True
-    except OSError as exc:
-        log.write("[compat] 镜像失败 %s -> %s：%s" % (link, target, exc))
-        return False
-
-
-def stage_corpus_with_compat(repo: Path, game_id: str, game_root: Path, log: RunLog) -> Path:
-    """把游戏根镜像到 build/compat-staging/<id>/，并把 ports/<id>/compat/ 合进镜像的 ERB/。
-
-    为什么必须是副本：C:/game 只读（PLAN §2.7），补层只允许进构建期副本；也不整树复制
-    （语料可达数百 MB），junction/硬链接让副本近乎零成本，且路径对 erbcc / pack_release
-    透明 —— 它们只看见一棵普通目录树。
-
-    返回镜像根：调用方把它同时当 ERATW_GAMEDIR 与「ERATW_CORPUS 的父目录」用，
-    pack_release 的 data_source_alignment 闸因此仍然成立（两者同源）。
+    legacy 默认 manifest 的 warning（旧目录布局、缺 compat.yaml 的目录扫描等）不是错误：
+    它们只说明这个 port 还没迁到契约目标态，构建行为与该 port 迁移前一致。
     """
-    staging = repo / "build" / COMPAT_STAGING_DIR_NAME / game_id
-    _rmtree(staging)
-    staging.mkdir(parents=True, exist_ok=True)
-    for entry in sorted(game_root.iterdir(), key=lambda p: p.name.lower()):
-        if entry.name.lower() == "erb":
-            continue
-        _mirror_entry(staging / entry.name, entry, log)
-    erb_mirror = staging / "ERB"
-    erb_mirror.mkdir(parents=True, exist_ok=True)
-    compat = compat_sources(repo, game_id)
-    overridden = {p.name.lower() for p in compat}
-    for entry in sorted((game_root / "ERB").iterdir(), key=lambda p: p.name.lower()):
-        if entry.name.lower() in overridden:
-            log.write("[compat] 补层覆盖语料同名项：%s" % entry.name)
-            continue
-        _mirror_entry(erb_mirror / entry.name, entry, log)
-    for src in compat:
-        shutil.copy2(src, erb_mirror / src.name)
-    log.write("[compat] 构建期语料副本 %s（镜像 %s，叠加补层 %d 个文件）"
-              % (erb_mirror, game_root, len(compat)))
-    return staging
-
-
-def parse_allowlist(repo: Path, game_id: str) -> Path | None:
-    """ports/<id>/parse-allowlist.tsv 在册 ⇒ 返回路径（该 port 走兼容档）；否则 None = 严格档。"""
-    path = repo / "ports" / game_id / PARSE_ALLOWLIST_NAME
-    return path if path.is_file() else None
+    manifest = cm.load_port_manifest(repo, game_id)
+    if log is not None:
+        for warning in manifest.warnings:
+            log.write("[compat] WARN %s" % warning)
+    return manifest
 
 
 def allowlist_entries(path: Path | None) -> list:
-    """清单里的 `文件:行号` 条目（`#` 注释与空行跳过，反斜杠归一 —— 与 erbcc 的读法同口径）。"""
-    if path is None:
-        return []
-    entries = []
-    for raw in path.read_text(encoding="utf-8").splitlines():
-        text = raw.removeprefix("\ufeff").strip()
-        if text and not text.startswith("#"):
-            entries.append(text.replace("\\", "/"))
-    return entries
+    """降级切片清单条目（口径收在 compat_model：去 BOM、跳注释、反斜杠归一）。"""
+    return cm.allowlist_entries(path)
 
 
-def write_compat_record(repo: Path, game_id: str, game_root: Path, staging: Path,
-                        out_dir: Path, log: RunLog,
-                        allowlist: Path | None = None) -> Path:
-    """out/<id>/compat.txt：补层合并清单 + 降级切片留痕，供出包报告引用。
+def write_compat_record(repo: Path, manifest: cm.PortManifest, game_root: Path,
+                        build_root: Path, out_dir: Path, log: RunLog,
+                        allowlist: Path | None, applied_patches: list,
+                        digest: cm.CorpusDigest | None) -> Path:
+    """out/<id>/compat.txt：补层 / 补丁 / 降级切片 / 原语料哈希的构建侧留痕（契约 §3.7）。
 
-    记录两件事实（真源仍是随包 `assets/erbc.v1/manifest.txt` 的 compat/补丁留痕与
-    `degraded-slices` 段；本文件是构建侧的人读/机读投影）：
-      1. ports/<id>/compat/*.ERB 合进了哪个构建期副本、来源与 sha；
-      2. 容错档在册几条（= 本次编译降级了几条切片）及其 `文件:行号`。
+    真源仍是随包 assets/erbc.v1/manifest.txt（degraded-slices 段）与 build-result.json；
+    本文件是给人看、给报告引用的投影，不参与任何闸门判定。
     """
-    compat = compat_sources(repo, game_id)
     degraded = allowlist_entries(allowlist)
+    if digest is not None:
+        hash_line = ("# 原语料哈希（ERB 树）：sha256 %s / %d 文件 / %d 字节"
+                     % (digest.sha256, digest.files, digest.bytes))
+    else:
+        hash_line = "# 原语料哈希：未采样"
     lines = [
-        "# compat 补层 / 降级切片清单（batch/build_all.py 生成；只进构建期副本，原语料未改）",
+        "# compat 补层 / 补丁 / 降级切片清单（batch/build_all.py 生成；只进构建期副本，原语料未改）",
         "# 生成时间：%s" % now_stamp(),
         "# 原语料根：%s" % game_root,
-        "# 镜像根（ERATW_GAMEDIR / ERATW_CORPUS 父目录）：%s" % staging,
-        "# 合并文件：%d 个" % len(compat),
+        hash_line,
+        "# 兼容声明：%s" % (
+            manifest.manifest_path.relative_to(repo).as_posix() if manifest.manifest_path
+            else "缺 compat.yaml => 默认空 manifest（向后兼容）"),
+        "# 镜像根（ERATW_GAMEDIR / ERATW_CORPUS 父目录）：%s" % build_root,
+        "# 补层文件：%d 个" % len(manifest.erb.names),
         "# 文件名\t来源\t字节\tsha256 前 12 位",
     ]
-    for src in compat:
-        rel = src.relative_to(repo).as_posix()
+    for name, source in zip(manifest.erb.names, manifest.erb.sources):
+        rel = source.relative_to(repo).as_posix()
         lines.append("%s\t%s\t%d\t%s"
-                     % (src.name, rel, src.stat().st_size, sha256_file(src)[:12]))
+                     % (name, rel, source.stat().st_size, sha256_file(source)[:12]))
+    lines.append("#")
+    lines.append("# 补丁：%d 个（fuzz=0，只改 compat.yaml 声明的 files）" % len(applied_patches))
+    lines.append("# 文件名\tsha256 前 12 位\tscope\t触碰语料文件")
+    for patch in applied_patches:
+        lines.append("%s\t%s\t%s\t%s"
+                     % (patch["name"], patch["sha256"][:12], patch["scope"],
+                        ",".join(patch["files"])))
     lines.append("#")
     lines.append("# 降级切片（erbcc 兼容档 THROW 桩）：%d 条" % len(degraded))
     if allowlist is not None:
@@ -589,9 +519,287 @@ def write_compat_record(repo: Path, game_id: str, game_root: Path, staging: Path
     tmp = out_dir / (COMPAT_RECORD_NAME + ".tmp-%d" % os.getpid())
     tmp.write_text("\n".join(lines) + "\n", encoding="utf-8", newline="\n")
     os.replace(tmp, path)
-    log.write("[compat] 合并/降级清单 %s（compat %d 个文件，degraded %d 条）"
-              % (path, len(compat), len(degraded)))
+    log.write("[compat] 合并/补丁/降级清单 %s（补层 %d / 补丁 %d / degraded %d）"
+              % (path, len(manifest.erb.names), len(applied_patches), len(degraded)))
     return path
+
+
+# ------------------------------------------------------------------ 固定流水线（契约 §3）
+
+@dataclass
+class Stage:
+    """流水线的一段：dry-run 只打印 notes/commands，真跑调 run()。
+
+    两边消费同一个对象 => 打印出来的命令就是真跑的那条，不会漂移。
+    """
+
+    key: str
+    title: str
+    notes: list = field(default_factory=list)
+    commands: list = field(default_factory=list)  # 每条 = list[str]（未拼成一行）
+    skipped: str = ""
+    run: object = None
+
+
+class PortPipeline:
+    """每 port 一条固定流水线：stage -> erb overlay -> patches -> compile -> pack -> verify。
+
+    - 前 3 段（语料处理）只在 port 有 payload（erb 补层或补丁）时执行；无 payload 直接拿
+      原语料根进 compile/pack（payload-gated staging，lead 2026-12-01 裁定：10 包零回归）。
+    - 前 3 段每 port 只跑一次（补丁与档位无关，失败即停，不换档重试）；compile/pack/verify
+      是每档一次的尝试段。
+    - 兼容差异全部来自 manifest（compat.yaml 数据），这里没有任何按游戏 id 的分支。
+    """
+
+    def __init__(self, repo: Path, row: dict, game_root: Path, out_dir: Path, env: dict,
+                 log: RunLog, manifest: cm.PortManifest, allowlist: Path | None,
+                 config: dict | None = None) -> None:
+        self.repo = repo
+        self.row = row
+        self.game_root = game_root
+        self.out_dir = out_dir
+        self.env = env
+        self.log = log
+        self.manifest = manifest
+        self.allowlist = allowlist
+        self.config = dict(config or {})
+        self.erbc_dir = repo / "Kotera" / "tools" / "erbcc" / "build" / "erbc-out"
+        # 镜像根是确定性路径（dry-run 与真跑同一个），无 payload 时就是原语料根。
+        self.build_root = (cm.staging_root(repo, manifest.id) if manifest.has_payload
+                           else game_root)
+        self.staging = None
+        self.digest_before: cm.CorpusDigest | None = None
+        self.digest_after: cm.CorpusDigest | None = None
+        self.applied_patches: list = []
+        self.compile_exit: int | None = None
+        self.pack_exit: int | None = None
+        self.pack_tail: list = []
+        self.apk = None
+        self.sha = ""
+        self.verify: dict = {}
+        self.stage_log: list = []
+
+    # ---- 语料指纹（invariant 5：原语料前后哈希不变）
+    def sample_pristine(self) -> None:
+        corpus_root = self.game_root / "ERB"
+        if corpus_root.is_dir():
+            self.digest_before = cm.corpus_digest(corpus_root)
+        if not self.manifest.has_payload:
+            # 无 payload = 没有任何写路径，前 3 段全跳过；后哈希直接等于前哈希。
+            self.digest_after = self.digest_before
+
+    def sample_digest_after(self) -> None:
+        corpus_root = self.game_root / "ERB"
+        if corpus_root.is_dir():
+            self.digest_after = cm.corpus_digest(corpus_root)
+
+    # ---- plan：前 3 段（每 port 一次）
+    def plan_port_stages(self) -> list:
+        payload = self.manifest.has_payload
+        stage_notes = []
+        if payload:
+            stage_notes.append("镜像 %s -> %s（junction + 硬链接；原语料只读）"
+                               % (self.game_root, self.build_root))
+        else:
+            stage_notes.append("语料根原样使用 %s（不镜像）" % self.game_root)
+        return [
+            Stage(key="stage", title="1/6 stage：语料镜像",
+                  notes=stage_notes,
+                  skipped="" if payload else "无兼容 payload（无 erb 补层/补丁）",
+                  run=self._run_stage),
+            Stage(key="erb", title="2/6 erb overlay：补层",
+                  notes=(["erb: [%s]" % ", ".join(self.manifest.erb.names)]
+                         if self.manifest.erb.names else []),
+                  skipped="" if self.manifest.erb.names else "compat.erb 为空（无补层）",
+                  run=self._run_erb),
+            Stage(key="patches", title="3/6 patches：语料补丁",
+                  notes=["%s（scope=%s，files=%s）"
+                         % (spec.name, spec.scope, ",".join(spec.files))
+                         for spec in self.manifest.patches],
+                  skipped="" if self.manifest.patches else "compat.patches 为空（无补丁）",
+                  run=self._run_patches),
+        ]
+
+    # ---- plan：后 3 段（每档一次）
+    def plan_attempt_stages(self, profile: str, index: int, total: int,
+                            profile_cfg: Path) -> list:
+        compile_cmd = compile_command(self.repo, profile, self.allowlist)
+        pack_cmd = self._pack_argv(profile_cfg)
+        verify_notes = []
+        verify_commands = []
+        script = cm.verifier_script(self.repo)
+        if script is not None:
+            verify_notes.append("vmdbg 冒烟（lane-24 统一验证接口）：%s" % script)
+            verify_notes.append(
+                "以出包后的真实 APK 路径替换占位 <APK>；证据落 %s"
+                % (self.out_dir / "verify-smoke.json"))
+            verify_commands.append([
+                sys.executable, str(script), "--apk", "<APK>",
+                "--json-out", str(self.out_dir / "verify-smoke.json")])
+        else:
+            verify_notes.append(
+                "vmdbg 冒烟 = 预留钩子：缺 %s（lane-24 未落地）"
+                % cm.VERIFIER_SCRIPT_REL.as_posix())
+            verify_notes.append(
+                "smoke=%s => 记 unavailable 不阻断%s"
+                % (self.manifest.verification.smoke,
+                   "（--require-smoke-harness 时判红）"
+                   if self.config.get("require_smoke_harness") else ""))
+        return [
+            Stage(key="compile",
+                  title="4/6 compile：编语料（档位 %d/%d %s）" % (index, total, profile),
+                  notes=["ERATW_CORPUS=%s  ERATW_GAMEDIR=%s"
+                         % (self.build_root / "ERB", self.build_root)],
+                  commands=[compile_cmd],
+                  run=lambda: self._run_compile(profile)),
+            Stage(key="pack", title="5/6 pack：出 APK（档位 %s）" % profile,
+                  notes=[],
+                  commands=[pack_cmd],
+                  run=lambda: self._run_pack(profile_cfg)),
+            Stage(key="verify", title="6/6 verify：出包体检 + vmdbg 冒烟",
+                  notes=verify_notes,
+                  commands=verify_commands,
+                  run=self._run_verify),
+        ]
+
+    # ---- 执行
+    def execute(self, stages: list) -> tuple:
+        for stage in stages:
+            if stage.skipped:
+                self.stage_log.append(
+                    {"key": stage.key, "status": "skipped", "detail": stage.skipped})
+                self.log.write("[%s] %s —— 跳过：%s"
+                               % (self.row["id"], stage.title, stage.skipped))
+                continue
+            self.log.write("[%s] %s" % (self.row["id"], stage.title))
+            for note in stage.notes:
+                self.log.write("  " + note)
+            try:
+                ok, detail = stage.run() if stage.run is not None else (True, "")
+            except (cm.CompatError, SetupError, OSError) as exc:
+                self.stage_log.append(
+                    {"key": stage.key, "status": "fail", "detail": str(exc)})
+                return False, "%s 失败：%s" % (stage.title, exc)
+            self.stage_log.append(
+                {"key": stage.key, "status": "pass" if ok else "fail", "detail": detail})
+            if detail:
+                self.log.write("  " + detail)
+            if not ok:
+                return False, detail or ("%s 失败" % stage.title)
+        return True, ""
+
+    # ---- 语料处理三段
+    def _run_stage(self) -> tuple:
+        self.staging = cm.stage_corpus(self.repo, self.manifest, self.game_root, self.log.write)
+        self.build_root = self.staging
+        return True, "镜像根 %s" % self.staging
+
+    def _run_erb(self) -> tuple:
+        if self.staging is None:
+            raise cm.CompatError("erb overlay 缺 stage 镜像（流水线顺序错）")
+        overlaid = cm.overlay_erb(self.manifest, self.staging, self.log.write)
+        return True, "补层 %d 个文件 -> %s/ERB" % (len(overlaid), self.staging)
+
+    def _run_patches(self) -> tuple:
+        if self.staging is None:
+            raise cm.CompatError("patches 缺 stage 镜像（流水线顺序错）")
+        applied = []
+        for spec in self.manifest.patches:
+            try:
+                rels = cm.apply_patch_to_tree(self.staging / "ERB", spec.path, self.log.write)
+            except cm.PatchError as exc:
+                return False, ("补丁 %s 应用失败（fuzz 必须 0，失败即停）：%s"
+                               % (spec.name, exc))
+            applied.append({"name": spec.name, "sha256": sha256_file(spec.path),
+                            "scope": spec.scope, "files": list(rels)})
+        self.applied_patches = applied
+        corpus_root = self.game_root / "ERB"
+        if corpus_root.is_dir():
+            self.digest_after = cm.corpus_digest(corpus_root)
+            if (self.digest_before is not None
+                    and self.digest_after.sha256 != self.digest_before.sha256):
+                return False, ("原语料在应用补丁后哈希改变（%s -> %s）：补丁写到了原语料"
+                               "而不是构建期副本"
+                               % (self.digest_before.sha256[:12],
+                                  self.digest_after.sha256[:12]))
+        return True, "已应用补丁 %d 个" % len(applied)
+
+    # ---- 每档三段
+    def _run_compile(self, profile: str) -> tuple:
+        compile_exit, program, _tail = compile_corpus(
+            self.repo, profile, self.build_root, self.erbc_dir, self.env, self.log,
+            self.allowlist)
+        self.compile_exit = compile_exit
+        if compile_exit != 0 or program is None:
+            return False, "语料编译失败（exit %s）" % compile_exit
+        return True, "program.erbc %s（%s）" % (program, human_bytes(program.stat().st_size))
+
+    def _run_pack(self, profile_cfg: Path) -> tuple:
+        copy_engine_report(self.repo, self.log)
+        pack_exit, pack_tail = run_pack(self.repo, self.row, self.build_root, profile_cfg,
+                                        self.out_dir, self.erbc_dir, self.env, self.log,
+                                        self.allowlist is not None)
+        self.pack_exit = pack_exit
+        self.pack_tail = pack_tail
+        if pack_exit != 0:
+            _retry, fail_reason = classify_pack_failure(pack_exit, pack_tail)
+            return False, fail_reason
+        return True, "出包 exit 0"
+
+    def _run_verify(self) -> tuple:
+        """verify 段：收 APK（沿用既有 harvest 口径）+ vmdbg 冒烟（预留钩子）。
+
+        - 冒烟器存在：跑它，证据落 out/<id>/verify-smoke.json；required 且失败 = fail-closed。
+        - 冒烟器不存在（lane-24 未落地）：记 verify.status=unavailable **不阻断**；
+          只有显式 --require-smoke-harness 才按 required fail-closed 判红（lead 2026-12-01
+          裁定：无证据=WARN、有证据且失败=FAIL）。
+        """
+        self.apk, self.sha = harvest_apk(self.repo, self.out_dir, self.log,
+                                         allow_gradle_copy=False)
+        required = self.manifest.verification.smoke == "required"
+        script = cm.verifier_script(self.repo)
+        if script is None:
+            self.verify = {"status": "unavailable", "required": required,
+                           "detail": "缺 %s（lane-24 预留钩子未落地）"
+                                     % cm.VERIFIER_SCRIPT_REL.as_posix()}
+            if required and self.config.get("require_smoke_harness"):
+                return False, ("冒烟不可执行：smoke=required 且 --require-smoke-harness 开启，"
+                               "缺 %s" % cm.VERIFIER_SCRIPT_REL.as_posix())
+            self.log.write("[verify] WARN 预留钩子未落地（smoke=%s）=> 记 unavailable，不阻断"
+                           % self.manifest.verification.smoke)
+            return True, "verify: unavailable（预留钩子）"
+        if self.apk is None:
+            self.verify = {"status": "unavailable", "required": required,
+                           "detail": "无 APK 可冒烟"}
+            return (False if required else True), "verify: 无 APK 可冒烟"
+        json_out = self.out_dir / "verify-smoke.json"
+        command = [sys.executable, str(script), "--apk", str(self.apk),
+                   "--json-out", str(json_out)]
+        code, _tail = run_streaming(command, self.repo, self.env, self.log)
+        if code == 2:
+            # 契约 §4：exit 2 = 用法/环境错误（APK 打不开、vmdbg 未构建、Java 缺失），
+            # 不是包的问题 => 记 unavailable（与「冒烟器未落地」同档），不按 fail-closed 判红。
+            self.verify = {"status": "unavailable", "required": required, "exit": code,
+                           "json": str(json_out),
+                           "detail": "冒烟器退出 2（环境/用法错误，不是包缺陷）"}
+            if required and self.config.get("require_smoke_harness"):
+                return False, ("冒烟不可执行（exit 2 环境错误）且 --require-smoke-harness 开启；见 %s"
+                               % json_out)
+            self.log.write("[verify] WARN 冒烟器退出 2（环境/用法错误，不是包缺陷）=> 记 unavailable")
+            return True, "verify: unavailable（环境错误 exit 2）"
+        self.verify = {"status": "pass" if code == 0 else "fail", "required": required,
+                       "exit": code, "json": str(json_out)}
+        if code != 0:
+            if required:
+                return False, ("vmdbg 冒烟失败（exit %d，smoke=required fail-closed；见 %s）"
+                               % (code, json_out))
+            self.log.write("[verify] 警告：冒烟失败（exit %d）但 smoke=optional，不阻断" % code)
+            return True, "verify: 冒烟失败（optional）"
+        return True, "verify: 冒烟 pass（%s）" % json_out
+
+    def _pack_argv(self, profile_cfg: Path) -> list:
+        return pack_command(self.repo, self.row, self.build_root, profile_cfg,
+                            self.out_dir, self.allowlist is not None)
 
 
 # ------------------------------------------------------------------ 单款出包
@@ -641,14 +849,8 @@ def clear_stale_artifacts(repo: Path, erbc_dir: Path, out_dir: Path, log: RunLog
             pass
 
 
-def compile_corpus(repo: Path, profile: str, game_root: Path, erbc_dir: Path,
-                   env: dict, log: RunLog, allowlist: Path | None = None) -> tuple:
-    """跑 :tools:erbcc:compileCorpus；返回 (exit_code, erbc program 路径或 None, tail)。
-
-    [allowlist] 非空 ⇒ 该款走 **兼容档**（`-PcompileMode=compat -PallowParseFailures=<清单>`）：
-    清单内的失败切片降级为入口 THROW 桩随包，清单外的任何失败照旧拒落盘。为 None 时
-    命令行与改动前逐字一致（严格档），其它 port 零变化。
-    """
+def compile_command(repo: Path, profile: str, allowlist: Path | None = None) -> list:
+    """compileCorpus 的命令行（只此一份：dry-run 打印与真跑共用同一条）。"""
     gradlew = repo / "Kotera" / "gradlew.bat"
     if not gradlew.is_file():
         raise SetupError("缺 Kotera gradle wrapper：%s" % gradlew)
@@ -656,6 +858,10 @@ def compile_corpus(repo: Path, profile: str, game_root: Path, erbc_dir: Path,
         "cmd", "/c", str(gradlew),
         "--configure-on-demand",
         ":tools:erbcc:compileCorpus",
+        # 2026-12-03 全局修复：同一 worktree 多次不同 profile 编译时，gradle 会从旧的
+        # inputs 快照恢复 task 结果（实测 em_ee 参数下 engine-report 仍是 snake）。
+        # 强制重跑该任务，确保 -PeratwEngineProfile 真进入编译。
+        "--rerun-tasks",
         "-PeratwEngineProfile=%s" % profile,
         # 第三方语料根不是 eraTW 补丁表的根：显式声明，编译面整表不适用
         # （与 pack --foreign-corpus 同义，避免 eraTW 补丁目标缺席被判红）。
@@ -667,10 +873,27 @@ def compile_corpus(repo: Path, profile: str, game_root: Path, erbc_dir: Path,
             "-PcompileMode=compat",
             "-PallowParseFailures=%s" % Path(allowlist).resolve(),
         ]
+    return cmd
+
+
+def corpus_env(env: dict, build_root: Path) -> dict:
+    """语料/游戏根同源环境（ERATW_CORPUS 是 ERATW_GAMEDIR 的 ERB 子目录）。"""
     run_env = dict(env)
-    run_env["ERATW_CORPUS"] = str(game_root / "ERB")
-    run_env["ERATW_GAMEDIR"] = str(game_root)
-    code, tail = run_streaming(cmd, repo / "Kotera", run_env, log)
+    run_env["ERATW_CORPUS"] = str(build_root / "ERB")
+    run_env["ERATW_GAMEDIR"] = str(build_root)
+    return run_env
+
+
+def compile_corpus(repo: Path, profile: str, build_root: Path, erbc_dir: Path,
+                   env: dict, log: RunLog, allowlist: Path | None = None) -> tuple:
+    """跑 :tools:erbcc:compileCorpus；返回 (exit_code, erbc program 路径或 None, tail)。
+
+    [allowlist] 非空 => 该款走 **兼容档**（-PcompileMode=compat -PallowParseFailures=<清单>）：
+    清单内的失败切片降级为入口 THROW 桩随包，清单外的任何失败照旧拒落盘。为 None 时
+    命令行与改动前逐字一致（严格档），其它 port 零变化。
+    """
+    cmd = compile_command(repo, profile, allowlist)
+    code, tail = run_streaming(cmd, repo / "Kotera", corpus_env(env, build_root), log)
     program = erbc_dir / "erbc.v1" / "program.erbc"
     manifest = erbc_dir / "erbc.v1" / "manifest.txt"
     if code == 0 and not (program.is_file() and manifest.is_file()):
@@ -806,37 +1029,122 @@ def classify_pack_failure(code: int, tail: list) -> tuple:
     return True, "构建失败（exit %d）" % code
 
 
-def build_one(repo: Path, row: dict, game_root: Path, out_dir: Path, env: dict,
-              log: RunLog) -> dict:
-    """跑一款游戏的全部档位尝试；返回结果 dict（同时写 build.log / build-result.json）。"""
+def _base_result(repo: Path, row: dict, game_root: Path, started: str,
+                 manifest: cm.PortManifest | None, pipeline: PortPipeline | None,
+                 profiles: list, degraded: list) -> dict:
+    """build-result.json 的公共段（既有字段一个不改，只增兼容/哈希/流水线留痕字段）。"""
+    digest = pipeline.digest_before if pipeline is not None else None
+    after = pipeline.digest_after if pipeline is not None else None
+    unchanged = bool(digest and after and digest.sha256 == after.sha256)
+    return {
+        "schema": SCHEMA_VERSION,
+        "id": row["id"],
+        "game_root": str(game_root),
+        "game_name": row["app_label"],
+        "application_id": row["application_id"],
+        "engine_try": list(profiles),
+        "engine_profile": "",
+        "compat_manifest": (manifest.manifest_path.relative_to(repo).as_posix()
+                            if manifest is not None and manifest.manifest_path
+                            else ""),
+        "compat_payload": bool(manifest.has_payload) if manifest is not None else False,
+        "compat_files": ([Path(name).name for name in manifest.erb.names]
+                         if manifest is not None else []),
+        "patches": list(pipeline.applied_patches) if pipeline is not None else [],
+        "parse_allowlist": (manifest.allowlist.path.relative_to(repo).as_posix()
+                            if manifest is not None and manifest.allowlist.path else ""),
+        "degraded_slices": len(degraded),
+        "source_corpus_sha256": digest.sha256 if digest else "",
+        "source_corpus_files": digest.files if digest else 0,
+        "source_corpus_bytes": digest.bytes if digest else 0,
+        "source_corpus_sha256_after_pack": after.sha256 if after else "",
+        "source_corpus_unchanged": unchanged,
+        "verify": dict(pipeline.verify) if pipeline is not None else {},
+        "pipeline": list(pipeline.stage_log) if pipeline is not None else [],
+        "attempts": [],
+        "status": "FAIL",
+        "reason": "",
+        "apk": "",
+        "apk_bytes": 0,
+        "sha256": "",
+        "version": "",
+        "version_code": None,
+        "started_at": started,
+        "finished_at": now_stamp(),
+        "log": "build.log",
+    }
+
+
+def _fail_early(repo: Path, row: dict, game_root: Path, out_dir: Path, log: RunLog,
+                started: str, reason: str) -> dict:
+    """声明/前置级失败也要落 build-result.json（此处还没有 manifest/pipeline 可写）。"""
     out_dir.mkdir(parents=True, exist_ok=True)
-    erbc_dir = repo / "Kotera" / "tools" / "erbcc" / "build" / "erbc-out"
-    # 补层 / 容错档：两者都按 ports/<id>/ 下的文件在册情况生效，不在册 = 严格档 + 原语料根
-    # （命令与路径逐字不变，其它 port 零变化）。
-    compat = compat_sources(repo, row["id"])
-    allowlist = parse_allowlist(repo, row["id"])
+    result = _base_result(repo, row, game_root, started, None, None,
+                          [p.strip() for p in row["engine_try"].split(",") if p.strip()], [])
+    result["reason"] = reason
+    write_build_result(out_dir, result)
+    log.write("[%s] %s，判 FAIL" % (row["id"], reason))
+    return result
+
+
+def build_one(repo: Path, row: dict, game_root: Path, out_dir: Path, env: dict,
+              log: RunLog, config: dict | None = None) -> dict:
+    """跑一款游戏的固定流水线；返回结果 dict（同时写 build.log / build-result.json）。"""
+    config = dict(config or {})
+    out_dir.mkdir(parents=True, exist_ok=True)
+    started = now_stamp()
+    games_try = [p.strip() for p in row["engine_try"].split(",") if p.strip()]
+    # 兼容声明是唯一差异源：解析/结构不合法 = 该 port 的确定性失败（不猜着继续跑）。
+    try:
+        manifest = load_manifest(repo, row["id"], log)
+    except cm.CompatError as exc:
+        return _fail_early(repo, row, game_root, out_dir, log, started,
+                           "compat.yaml 不合法：%s" % exc)
+    problems = cm.check_manifest_structure(manifest, repo)
+    if problems:
+        return _fail_early(repo, row, game_root, out_dir, log, started,
+                           "compat 声明结构不合法：%s" % "；".join(problems))
+    try:
+        profiles = cm.resolve_try_profiles(manifest, games_try)
+    except cm.CompatError as exc:
+        return _fail_early(repo, row, game_root, out_dir, log, started, str(exc))
+    allowlist = manifest.allowlist.path
     degraded = allowlist_entries(allowlist)
-    build_root = game_root
-    if compat:
-        build_root = stage_corpus_with_compat(repo, row["id"], game_root, log)
-    else:
-        _rmtree(repo / "build" / COMPAT_STAGING_DIR_NAME / row["id"])
-        log.write("[compat] 无补层：语料根原样使用 %s" % game_root)
-    if compat or allowlist is not None:
-        write_compat_record(repo, row["id"], game_root, build_root, out_dir, log, allowlist)
+    log.write("[compat] 兼容声明：%s"
+              % (manifest.manifest_path.relative_to(repo).as_posix()
+                 if manifest.manifest_path else "缺 compat.yaml => 默认空 manifest（向后兼容）"))
+    log.write("[compat] 补层 %d / 补丁 %d / allowlist %s / smoke=%s"
+              % (len(manifest.erb.names), len(manifest.patches),
+                 allowlist.relative_to(repo).as_posix() if allowlist else "<strict>",
+                 manifest.verification.smoke))
     if allowlist is not None:
-        log.write("[allowlist] 兼容档：%s 在册 %d 条 ⇒ compileCorpus "
+        log.write("[allowlist] 兼容档：%s 在册 %d 条 => compileCorpus "
                   "-PcompileMode=compat -PallowParseFailures；出包追加 --allow-degraded-corpus"
                   % (allowlist, len(degraded)))
-    profiles = [p.strip() for p in row["engine_try"].split(",") if p.strip()]
+    pipeline = PortPipeline(repo, row, game_root, out_dir, env, log, manifest, allowlist,
+                            config)
+    pipeline.sample_pristine()
+    payload = manifest.has_payload or allowlist is not None
+    # 前 3 段（stage -> erb -> patches）每 port 只跑一次：补丁/补层与档位无关，失败即停。
+    ok, reason = pipeline.execute(pipeline.plan_port_stages())
+    if pipeline.digest_after is None:
+        pipeline.sample_digest_after()
+    if payload and ok:
+        write_compat_record(repo, manifest, game_root, pipeline.build_root, out_dir, log,
+                            allowlist, pipeline.applied_patches, pipeline.digest_before)
+    if not ok:
+        result = _base_result(repo, row, game_root, started, manifest, pipeline, profiles,
+                              degraded)
+        result["reason"] = reason
+        write_build_result(out_dir, result)
+        log.write("[%s] 结论：FAIL（语料处理阶段失败）：%s" % (row["id"], reason))
+        return result
     attempts = []
     chosen = ""
+    exit_code = None
     apk = None
     sha = ""
-    exit_code = None
     reason = ""
-    started = now_stamp()
-
     for index, profile in enumerate(profiles, start=1):
         log.section("[%s] 档位尝试 %d/%d：%s" % (row["id"], index, len(profiles), profile))
         attempt_log = out_dir / ("attempt-%d-%s.log" % (index, profile))
@@ -852,39 +1160,42 @@ def build_one(repo: Path, row: dict, game_root: Path, out_dir: Path, env: dict,
         attempts.append(attempt)
         log.attach_attempt(attempt_log)
         try:
-            clear_stale_artifacts(repo, erbc_dir, out_dir, log)
-            profile_cfg = write_engine_config(out_dir / ("engine.config.%s.json" % profile),
-                                              profile)
+            clear_stale_artifacts(repo, pipeline.erbc_dir, out_dir, log)
+            profile_cfg = write_engine_config(
+                out_dir / ("engine.config.%s.json" % profile), profile)
             log.write("[config] 引擎配置 %s：%s"
                       % (profile_cfg, json.dumps(ENGINE_PROFILES[profile], ensure_ascii=False)))
-
-            compile_exit, program, _tail = compile_corpus(
-                repo, profile, build_root, erbc_dir, env, log, allowlist)
-            attempt["compile_exit"] = compile_exit
-            if compile_exit != 0 or program is None:
-                reason = "语料编译失败（exit %s）" % compile_exit
-                attempt["status"] = "COMPILE_FAIL"
-                attempt["reason"] = reason
-                log.write("[%s] %s，换下一档" % (row["id"], reason))
-                continue
-
-            copy_engine_report(repo, log)
-            pack_exit, pack_tail = run_pack(repo, row, build_root, profile_cfg, out_dir,
-                                            erbc_dir, env, log, allowlist is not None)
-            attempt["pack_exit"] = pack_exit
-            exit_code = pack_exit
-            if pack_exit == 0:
+            ok, reason = pipeline.execute(
+                pipeline.plan_attempt_stages(profile, index, len(profiles), profile_cfg))
+            attempt["compile_exit"] = pipeline.compile_exit
+            attempt["pack_exit"] = pipeline.pack_exit
+            attempt["verify"] = dict(pipeline.verify)
+            exit_code = pipeline.pack_exit
+            if ok:
                 attempt["status"] = "PASS"
                 attempt["reason"] = ""
                 chosen = profile
                 reason = ""
-                apk, sha = harvest_apk(repo, out_dir, log, allow_gradle_copy=False)
+                apk, sha = pipeline.apk, pipeline.sha
                 log.write("[%s] 档位 %s 出包成功：%s（%s）"
                           % (row["id"], profile, apk,
                              human_bytes(apk.stat().st_size) if apk else "无产物"))
                 break
-
-            retry, fail_reason = classify_pack_failure(pack_exit, pack_tail)
+            if pipeline.compile_exit not in (0, None):
+                attempt["status"] = "COMPILE_FAIL"
+                attempt["reason"] = reason
+                log.write("[%s] %s，换下一档" % (row["id"], reason))
+                continue
+            if pipeline.verify.get("status") == "fail":
+                # 冒烟失败与档位无关：verify 段已按 required fail-closed 判定，不再换档。
+                attempt["status"] = "VERIFY_FAIL"
+                attempt["reason"] = reason
+                chosen = profile
+                apk, sha = pipeline.apk, pipeline.sha
+                log.write("[%s] %s（确定性失败，不再换档）" % (row["id"], reason))
+                break
+            retry, fail_reason = classify_pack_failure(pipeline.pack_exit or 1,
+                                                       pipeline.pack_tail)
             attempt["status"] = "PACK_FAIL"
             attempt["reason"] = fail_reason
             reason = fail_reason
@@ -901,31 +1212,17 @@ def build_one(repo: Path, row: dict, game_root: Path, out_dir: Path, env: dict,
     else:
         if not reason:
             reason = "全部档位尝试完毕仍失败"
-
     status = "PASS" if chosen and exit_code == 0 else "FAIL"
-    result = {
-        "schema": SCHEMA_VERSION,
-        "id": row["id"],
-        "game_root": str(game_root),
-        "game_name": row["app_label"],
-        "application_id": row["application_id"],
-        "engine_try": profiles,
-        "engine_profile": chosen,
-        "compat_files": [p.name for p in compat],
-        "parse_allowlist": allowlist.relative_to(repo).as_posix() if allowlist else "",
-        "degraded_slices": len(degraded),
+    result = _base_result(repo, row, game_root, started, manifest, pipeline, profiles, degraded)
+    result.update({
         "attempts": attempts,
         "status": status,
         "reason": reason,
+        "engine_profile": chosen,
         "apk": str(apk) if apk else "",
         "apk_bytes": apk.stat().st_size if apk else 0,
         "sha256": sha,
-        "version": "",
-        "version_code": None,
-        "started_at": started,
-        "finished_at": now_stamp(),
-        "log": "build.log",
-    }
+    })
     if apk is not None:
         info = parse_apk_name(apk.name)
         if info:
@@ -969,10 +1266,24 @@ def should_skip_resume(row: dict, out_dir: Path) -> tuple:
     return True, "已 PASS 且产物在"
 
 
+def print_dry_stages(stages: list, indent: str = "  ") -> None:
+    """把一段流水线打成可读文本（dry-run 专用；命令就是真跑会用的那条）。"""
+    for stage in stages:
+        if stage.skipped:
+            print("%s%s —— 跳过：%s" % (indent, stage.title, stage.skipped))
+            continue
+        print("%s%s" % (indent, stage.title))
+        for note in stage.notes:
+            print("%s  - %s" % (indent, note))
+        for command in stage.commands:
+            print("%s  [cmd] %s"
+                  % (indent, subprocess.list2cmdline([str(x) for x in command])))
+
+
 def dry_run(rows: list, repo: Path, base: Path, out_root: Path) -> int:
-    """只打印命令与前置检查，绝不执行 gradle/pack、绝不写盘。"""
+    """只打印固定流水线每一步与实际命令，绝不执行 gradle/pack、绝不写盘。"""
     problems = 0
-    print("== dry-run：只打印将要执行的命令（不编译、不出包、不写盘）==")
+    print("== dry-run：固定流水线 stage -> erb -> patches -> compile -> pack -> verify ==")
     print("仓根：%s" % repo)
     print("游戏根基址：%s" % base)
     print("产物目录：%s" % out_root)
@@ -980,52 +1291,60 @@ def dry_run(rows: list, repo: Path, base: Path, out_root: Path) -> int:
     for row in rows:
         game_root = resolve_game_root(base, row["game_root"])
         out_dir = out_root / row["id"]
-        profiles = [p.strip() for p in row["engine_try"].split(",") if p.strip()]
         print("-" * 70)
         print("[%s] %s" % (row["id"], game_root))
         if not game_root.is_dir():
             print("  [FAIL] 游戏根不存在")
             problems += 1
             continue
-        profile_json = repo / "ports" / row["id"] / "profile.json"
-        engine_json = repo / "ports" / row["id"] / "engine.config.json"
-        for path in (profile_json, engine_json):
+        for path in (repo / "ports" / row["id"] / "profile.json",
+                     repo / "ports" / row["id"] / "engine.config.json"):
             if not path.is_file():
                 print("  [FAIL] 缺 %s" % path)
                 problems += 1
-        compat = compat_sources(repo, row["id"])
-        allowlist = parse_allowlist(repo, row["id"])
-        degraded = allowlist_entries(allowlist)
-        if compat:
-            build_root = repo / "build" / COMPAT_STAGING_DIR_NAME / row["id"]
-            print("    补层：%d 个文件合入构建期副本 %s（原语料不动）"
-                  % (len(compat), build_root))
-            for src in compat:
-                print("          %s  <-  %s" % (src.name, src.relative_to(repo).as_posix()))
-            print("          合并清单：%s" % (out_dir / COMPAT_RECORD_NAME))
+        try:
+            manifest = cm.load_port_manifest(repo, row["id"])
+        except cm.CompatError as exc:
+            print("  [FAIL] compat.yaml：%s" % exc)
+            problems += 1
+            continue
+        if manifest.manifest_path is not None:
+            print("  兼容声明：%s（schema %d）"
+                  % (manifest.manifest_path.relative_to(repo).as_posix(), manifest.schema))
         else:
-            build_root = game_root
-            print("    补层：无（语料根原样使用）")
-        if allowlist is not None:
-            # 只在容错档在册时多打一行：无 allowlist 的 port 的 dry-run 输出与改动前逐字一致。
-            print("    容错档：%s 在册 %d 条解析失败切片 ⇒ 编译带 "
-                  "-PcompileMode=compat -PallowParseFailures，出包带 --allow-degraded-corpus"
-                  % (allowlist.relative_to(repo).as_posix(), len(degraded)))
-        corpus_root = build_root / "ERB"
-        compile_mode_flags = (" -PcompileMode=compat -PallowParseFailures=%s"
-                              % allowlist.resolve()) if allowlist is not None else ""
+            print("  兼容声明：缺 compat.yaml => 默认空 manifest（向后兼容）")
+        games_try = [p.strip() for p in row["engine_try"].split(",") if p.strip()]
+        try:
+            profiles = cm.resolve_try_profiles(manifest, games_try)
+        except cm.CompatError as exc:
+            print("  [FAIL] %s" % exc)
+            problems += 1
+            continue
+        print("  引擎档：profile=%s；尝试顺序=%s"
+              % (manifest.engine.profile or "<未声明>", ", ".join(profiles)))
+        print("  erb: [%s]" % ", ".join(manifest.erb.names))
+        print("  补丁: [%s]" % ", ".join(spec.name for spec in manifest.patches))
+        print("  allowlist：%s；smoke=%s"
+              % (manifest.allowlist.file or "<strict>", manifest.verification.smoke))
+        for warning in manifest.warnings:
+            print("    [WARN] %s" % warning)
+        for problem in cm.check_manifest_structure(manifest, repo):
+            print("  [FAIL] %s" % problem)
+            problems += 1
+        pipeline = PortPipeline(repo, row, game_root, out_dir, {}, RunLog(None),
+                                manifest, manifest.allowlist.path, {})
+        if manifest.has_payload:
+            print("  镜像根：%s（原语料不动）" % pipeline.build_root)
+        else:
+            print("  语料根：%s（无 payload，原样使用）" % pipeline.build_root)
+        print_dry_stages(pipeline.plan_port_stages())
         for index, profile in enumerate(profiles, start=1):
             cfg = out_dir / ("engine.config.%s.json" % profile)
-            print("  档位 %d/%d：%s  ->  %s" % (index, len(profiles), profile, cfg))
-            print("    编译：cmd /c %s --configure-on-demand :tools:erbcc:compileCorpus "
-                  "-PeratwEngineProfile=%s -PeratwForeignCorpus=1%s"
-                  % (repo / "Kotera" / "gradlew.bat", profile, compile_mode_flags))
-            print("          cwd=%s  ERATW_CORPUS=%s"
-                  % (repo / "Kotera", corpus_root))
-            print("    出包：%s" % subprocess.list2cmdline(
-                [str(x) for x in pack_command(repo, row, build_root, cfg, out_dir,
-                                              allowlist is not None)]))
-        print("    日志：%s  /  %s" % (out_dir / "build.log", out_dir / "attempt-*.log"))
+            print("  --- 档位 %d/%d：%s -> %s" % (index, len(profiles), profile, cfg))
+            print_dry_stages(
+                pipeline.plan_attempt_stages(profile, index, len(profiles), cfg),
+                indent="    ")
+        print("  日志：%s  /  %s" % (out_dir / "build.log", out_dir / "attempt-*.log"))
     print("-" * 70)
     print("dry-run 结论：%s"
           % ("前置检查全过（命令形状如上）" if problems == 0 else "%d 个前置问题" % problems))
@@ -1133,6 +1452,32 @@ def doctor(repo: Path, rows: list, base: Path) -> int:
     except ImportError as exc:
         bad("ports profiles", "导入 devtools/shell_profile 失败：%s" % exc)
 
+    # 兼容声明（compat.yaml schema v1）：用与出包相同的解析器体检，避免 dry-run 才发现红。
+    manifest_problems = []
+    manifest_warnings = []
+    for row in rows:
+        try:
+            manifest = cm.load_port_manifest(repo, row["id"])
+        except cm.CompatError as exc:
+            manifest_problems.append("%s: %s" % (row["id"], exc))
+            continue
+        manifest_problems.extend("%s: %s" % (row["id"], problem)
+                                 for problem in cm.check_manifest_structure(manifest, repo))
+        manifest_warnings.extend("%s: %s" % (row["id"], warning)
+                                 for warning in manifest.warnings)
+    declared = 0
+    for row in rows:
+        path = repo / "ports" / row["id"] / cm.COMPAT_YAML_NAME
+        if path.is_file():
+            declared += 1
+    if manifest_problems:
+        bad("compat 声明", "；".join(manifest_problems))
+    elif manifest_warnings:
+        warn("compat 声明", "%d/%d 款有 compat.yaml；%d 条 WARN（首条：%s）"
+             % (declared, len(rows), len(manifest_warnings), manifest_warnings[0]))
+    else:
+        ok("compat 声明", "%d/%d 款有 compat.yaml，声明全部合法" % (declared, len(rows)))
+
     out_root = repo / DEFAULT_OUT_DIR_NAME
     try:
         usage = shutil.disk_usage(str(out_root if out_root.exists() else repo))
@@ -1206,13 +1551,17 @@ def main(argv=None) -> int:
     parser.add_argument("--resume", action="store_true",
                         help="断点续跑：跳过 games.tsv 里已 PASS 且产物仍在的游戏")
     parser.add_argument("--dry-run", action="store_true",
-                        help="只打印每款的编译/出包命令与前置检查，不执行任何构建、不写盘")
+                        help="只打印固定流水线每一步与实际命令（stage/erb/patches/compile/pack/"
+                             "verify），不执行任何构建、不写盘")
     parser.add_argument("--doctor", action="store_true",
                         help="只做环境体检（仓布局/工具链/子模块/游戏根/profiles/出包脚本可导入性）")
     parser.add_argument("--repo-root", default="", metavar="DIR",
                         help="仓根覆盖（缺省取本脚本的上级目录）")
     parser.add_argument("--no-specs-bridge", action="store_true",
                         help="不建临时 specs/ 桥（仓里已人工放好 specs/ 时用）")
+    parser.add_argument("--require-smoke-harness", action="store_true",
+                        help="verify 段 fail-closed：smoke=required 且缺 "
+                             "devtools/verify_apk_smoke.py 时判红（默认缺工具只记 unavailable）")
     args = parser.parse_args(argv)
 
     repo = Path(args.repo_root).resolve() if args.repo_root else repo_root()
@@ -1260,7 +1609,9 @@ def main(argv=None) -> int:
                     log.section("[build_all] %s  开始 %s" % (row["id"], now_stamp()))
                     log.write("[build_all] 游戏根 %s" % game_root)
                     log.write("[build_all] 档位顺序 %s" % row["engine_try"])
-                    result = build_one(repo, row, game_root, out_dir, base_env, log)
+                    result = build_one(
+                        repo, row, game_root, out_dir, base_env, log,
+                        {"require_smoke_harness": args.require_smoke_harness})
                 except KeyboardInterrupt:
                     raise
                 except SetupError as exc:

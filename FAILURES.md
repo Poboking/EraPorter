@@ -1,7 +1,7 @@
 # EraPorter 批量出包 FAIL 证据（2026-12-01；2026-12-01 Wave2 收口订正）
 
 - **归因口径（收口复判）**：A1 = 语料缺 ERB 层（可补层）；A2 = 原生扩展（目标自定义引擎的 exe 原生符号，compat 补层可解）；A3 = 档位能力（命令 / 保留名 / 内建名，需 Engine Profile 按档收窄）；A4 = 未知 fork 不兼容（无锚 / 原版同拒，净不可修）；C = erbcc 编码器缺陷。
-- **分流结论**：15 款 -> **PASS 10**（既有 8 包 + akumamaid 1.0.2+3 + Wave2 的 eraAWT 1.0.1+2；eraMaouEx 由 compat 旧包改为 strict 1.0.1+2）/ **未成 5**（A3×1 = erasqc；A4×4 = erafgok / eratohoymaem / eramegaten / rorona）。
+- **分流结论**：15 款 -> **PASS 11**（既有 8 包 + akumamaid 1.0.2+3 + Wave2 的 eraAWT 1.0.1+2；eraMaouEx 由 compat 旧包改为 strict 1.0.1+2）/ **未成 4**（A3×1 = erasqc；A4×3 = erafgok / eratohoymaem / eramegaten；rorona 已由声明式补丁转 PASS em_ee_1824_v22）。
 - **归因依据**：C:/DSH/compat-series/verify/a-preflight-summary.md（19 个语料根 / 44,424 文件 / 459,799 符号的定义索引 + exe 原生符号探针）、C:/DSH/compat-series/verify/ATTRIBUTION-CORRECTION.md（Eremuera / IM / 0.22 三处旧归因作废）、C:/DSH/compat-series/out/A-VERIFY.md（akumamaid 重出包 + 复验）、C:/DSH/compat-series/out/WAVE2-PACKS.md（Wave2 eraAWT / eraMaouEx 重出读数与 APK 校验）。
 - 环境：Windows / JDK 17 / Android SDK / Kotera 子模块 6be2a60f3 / Python 3.14 + PyYAML；
   出包参数固定 --foreign-corpus --offline --no-update --allow-debug-sign --no-seed-qol-db --no-require-seed-qol-db。

@@ -1,6 +1,6 @@
 # EraPorter 首批出包报告（2026-12-01；2026-12-01 Wave2 收口订正版）
 
-- 候选 15 款 -> **可安装 10 款**（既有 8 包 + akumamaid 1.0.2+3 + Wave2 的 eraAWT 1.0.1+2；eraMaouEx 由 compat 旧包改为 strict 1.0.1+2）/ **未成 5 款**（A3×1 = erasqc；A4×4 = erafgok / eratohoymaem / eramegaten / rorona）。
+- 候选 15 款 -> **可安装 11 款**（既有 8 包 + akumamaid 1.0.2+3 + Wave2 的 eraAWT 1.0.1+2；eraMaouEx 由 compat 旧包改为 strict 1.0.1+2）/ **未成 4 款**（A3×1 = erasqc；A4×3 = erafgok / eratohoymaem / eramegaten；rorona 已由声明式补丁转 PASS em_ee_1824_v22）。
 - APK 归档：out/<id>/（不入公开仓）；清单：MANIFEST.tsv / out/MANIFEST.tsv
 - 公开仓：https://github.com/Poboking/EraPorter（main@7acef60，Wave2 出包基线）
 - 校验方法：sha256 重算、zipfile.testzip()、aapt2 dump badging 回读包名、ports/<id>/profile.json 对账
@@ -21,7 +21,7 @@
 | eraqueenaplus | eraQueenA+ | com.eraporter.eraqueena | v24_1824 | 1.0.0+1 | 42.4 MB | 6cbbbbfd5d2c | PASS |
 | eratohoreverse | eratohoReverse | com.eraporter.eratohoreverse | em_ee_1824_v22 | 1.0.5+6 | 45.6 MB | 7d0719130f18 | PASS |
 
-校验结论：**10/10 条全部一致**（sha256、包名、zip、AndroidManifest 均通过）。
+校验结论：**11/11 条全部一致**（sha256、包名、zip、AndroidManifest 均通过）。
 akumamaid 为 A 组新增：1.0.2+3 / 112,254,252 B / sha256 3158f4cb16d2…；aapt2 回读 versionCode=3 versionName=1.0.2；zip 1848 条目、testzip=None；degraded-slices 11 与 allowlist 逐条对应；引擎印章 {"schema":1,"profile":"v24_1824","engine":"v24","version":"1824+v24"}；APK 内 emuera.config 3,735 B 严格 UTF-8 / 0 个 U+FFFD；桌面 VM 用 APK 内 config 复验 TR_NAME 全绿。完整复验见 C:/DSH/compat-series/out/A-VERIFY.md。
 eraAWT 为 Wave2 新增（C 修复）：1.0.1+2 / 47,257,504 B / sha256 b01e27f6…；v24_1824 strict、编译 2394 文件 / 5606 切片 / 失败 0 / 解析失败 0；zip 388 条目、testzip=None；manifest degraded-slices 0；aapt2 versionCode=2 versionName=1.0.1；引擎印章 v24_1824。
 eraMaouEx 为 Wave2 重出（B 修复、取消降级）：1.0.1+2 / 44,251,527 B / sha256 4b2913e4…；v24_1824 strict、编译 327 文件 / 2172 切片 / 失败 0 / 解析失败 0；zip 384 条目、testzip=None；manifest degraded-slices 0；aapt2 versionCode=2 versionName=1.0.1；引擎印章 v24_1824；旧 1.0.0+1 compat 包（sha 7b84fded…）已删。

@@ -13,4 +13,4 @@ eraqueenaplus	eraQueenA+	com.eraporter.eraqueena	1.0.0+1	v24_1824	out/eraqueenap
 erasqc	eraSQC	com.eraporter.erasqc		em_ee_1824_v22		0			FAIL:A3
 eratohoreverse	eratohoReverse	com.eraporter.eratohoreverse	1.0.5+6	em_ee_1824_v22	out/eratohoreverse/eratohoReverse-1.0.0+1-7d071913.apk	47812348	7d0719130f18eda52a5259f2bd5739e621eb32eec6eda18cc8b39094c5c1c906	2026-12-01T02:26:50	PASS
 eratohoymaem	eratohoYMAEM	com.eraporter.eratohoymaem		v24_1824		0			FAIL:A4
-rorona	Rorona	com.eraporter.rorona		v24_1824		0			FAIL:A4
+rorona	Rorona	com.eraporter.rorona	1.0.0+1	em_ee_1824_v22	out/rorona/Rorona-1.0.0+1-6382739-dirty-full-a9b66bf5.apk	208231359	a9b66bf5f7994503563b24c71aa06a65518d5ea9002d7183cafddc74858f2224	2026-12-03T01:10:53+0800	PASS

@@ -17,8 +17,9 @@
 - 语料侧用量（只读扫描，`C:\game\eraAkumaMaid\ERB`）：
   138 处调用 / 55 个文件；族分布 `ABL` 87、`PALAM` 27、`ITEM` 14、`MARK` 4、
   `EXP` 4、字符串 `"EX"` 2。三档引擎同型（`out/akumamaid/build.log` 历史记录 191 条失败切片）。
-- 补法：`ports/akumamaid/compat/COMPAT_TR.ERB` 纯 ERB 复刻，构建期合入语料副本
-  （`batch/build_all.py`），**原语料一字节不动**。
+- 补法：`ports/akumamaid/compat/erb/COMPAT_TR.ERB` 纯 ERB 复刻，构建期按
+  `ports/akumamaid/compat.yaml` 的 `compat.erb` 声明合入语料副本（`batch/build_all.py`），
+  **原语料一字节不动**。
 
 ## 2. 语义证据（反编译锚）
 
@@ -39,7 +40,7 @@
   ERB 侧另有同源表 `ERB/TRANSLATION/ABL_TR.ERB`、`EXP_TR.ERB`、`ITEM_TR.ERB`、
   `STRINGS_TR.ERB`（`@MARK_TR` :706、`@PALAM_TR_FULL` :1456、`@BASE_TR` :1044 等）。
 
-## 3. 本层实现（`compat/COMPAT_TR.ERB`）
+## 3. 本层实现（`compat/erb/COMPAT_TR.ERB`，由 `compat.yaml` 的 `compat.erb` 引入）
 
 入口 `@TR_NAME(ARGS, ARGS:1)`：
 
@@ -129,16 +130,17 @@
 
 ## 6. 构建接线（`batch/build_all.py`）
 
-- `ports/<id>/compat/` 存在时：把游戏根镜像到 `build/compat-staging/<id>/`
-  （目录 junction / 文件硬链接，失败退化复制），把 `compat/*.ERB` 合进镜像的 `ERB/`，
+- `ports/<id>/compat.yaml` 的 `compat.erb` 非空时：把游戏根镜像到 `build/compat-staging/<id>/`
+  （目录 junction / 文件硬链接，失败退化复制），把 `compat/erb/*.ERB` 合进镜像的 `ERB/`，
   再把 `ERATW_CORPUS` / `ERATW_GAMEDIR` / `pack_release --game-root` 全指镜像；
   清单写 `out/<id>/compat.txt`（文件、来源、字节、sha256 前 12）。
-- `ports/<id>/parse-allowlist.tsv` 存在时（本款 11 条）：该款编译走兼容档
+- `ports/<id>/compat.yaml` 的 `allowlist.file` 在册时（本款 `parse-allowlist.tsv`，11 条）：该款编译走兼容档
   （`-PcompileMode=compat -PallowParseFailures=<清单>`），出包命令追加
   `--allow-degraded-corpus`；见 §5。
-- 既无 `compat/` 也无 `parse-allowlist.tsv` 的 port：编译/出包命令与路径**逐字不变**
+- 既无 `compat.erb`/`compat.patches` 也无 `allowlist.file` 的 port（本款外其余 9 个 PASS port
+  的 `compat.yaml` 就是空声明）：编译/出包命令与路径**逐字不变**
   （2026-12-01 用 `--dry-run --only erafgok,eraav,rorona,eraqueenaplus` 与改动前输出做过
-  byte-for-byte 对拍）。
+  byte-for-byte 对拍；迁移到 `compat.yaml` 后由 lane-21 的新流水线按空列表走原路径）。
 - `C:\game` 只读、原语料未改：镜像只用 junction/硬链接 + 复制补层文件。
 
 ## 7. 验收（本 lane 已跑）
