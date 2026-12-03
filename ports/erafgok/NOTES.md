@@ -1,31 +1,39 @@
-# erafgok（eraFGOK）移植备注（分诊修正，未实现补层）
+# erafgok（eraFGOK）移植备注 —— 补层 + 降级 allowlist
 
-## 分诊修正：**不是 A 类 TR_* 缺层**
+## 落点：6 → 4（strict）→ 0（compat，4 条降级桩）
 
-- 只读扫描 `C:\game\eraFGOK\ERB`（2319 个 `.ERB/.ERH`）：**`TR_*` 前缀标识符 0 个**，
-  也没有任何 `TR_NAME` 调用 ⇒ `ports/erafgok/compat/` 无意义，本款**不需要**补层。
-- 旧的批量记录把三款 eraTW 系语料一起写成「缺 TR_* 补齐层」，对本款是误判：
-  `batch/games.tsv` 的 notes 已自证「非 TR_NAME」，`FAILURES.md` §A/erafgok 的
-  「下一步」段是模板化文字的复制，与证据不符（`FAILURES.md:27`）。
+- **原生扩展层**：`compat/erb/SYSTEM/EVENT_DAILY/VARIABLE_DAILY.ERH`（完整原 ERH + 新增一行
+  `#DIM CONST デイリー_ジャンル_その他 = 5`）。值/类型取自跨语料同款定义
+  `C:/game/eraFL/ERB/SYSTEM/EVENT_DAILY/VARIABLE_DAILY.ERH:55`。修掉
+  `口上/107 ガレス/DAILY/_KOJO_DAILY_K107_厨房下働きの正体.ERB:42` 的「未定义标识符」
+  + `:39` 切片头 ⇒ strict 失败 6 → 4。
+- **不可修（原版同拒，调试面）**：`DEBUG.ERB:239/263/267 + :228 切片头`，
+  `{} 内的表达式不是数值型`（`{CSTR:ARG:...}` 字符串变量进数值 `{}`）。
+  四树硬锚：emuera-cs `MinorShift.Emuera.Runtime.Script.Data/StrForm.cs:310-315`
+  （`CurlyBraceSubWord` 的 operand 必须 `typeof(long)`，否则 `IsNotNumericBrace`）；
+  emuera-em / skia-4.981 同 `StrForm.cs:143`。原版也拒 ⇒ 语料缺陷且属未使用调试面，
+  按 akumamaid 先例走 degraded allowlist（`parse-allowlist.tsv` 4 条，整切片 THROW 桩）。
 
-## 实际失败（3 条切片，三档引擎同型）
+## 验证（staging 副本，无 gradle / 不占 build slot）
 
-依据 `FAILURES.md` §A/erafgok（`FAILURES.md:23-25`，未在本 lane 重编）：
+- staging：`out/lane-33/staging3/ERB`（镜像原语料 + 覆盖补层 ERH）。
+- `erbcc compile --mode strict --engine-profile em_ee_1824_v22 ...`：
+  **2319 文件 / 16208 切片 / 解析失败 4**（仅 DEBUG.ERB 四条，kojo 常量错已消）。
+- `erbcc compile --mode compat --allow-parse-failures ports/erafgok/parse-allowlist.tsv ...`：
+  stderr 报「依据容错清单 4 条预期内失败，切片降级为入口 THROW 桩」，
+  清单外失败 0（日志 `out/lane-33/verify-compat.log`）；该次进程因机器内存不足 G1 OOM
+  在收尾退出 1，但编译段与降级留痕已出。
+- `validate_port --port erafgok`：inv0/inv1/inv2/inv3 PASS；inv4 FAIL（需 build_all 重出
+  build.log 写 compat 档读数）；inv5/inv6 WARN（旧包无源哈希/冒烟）。
 
-```
-DEBUG.ERB:239  PRINTFORMLC [{LOCAL,4,RIGHT}] %CSTRNAME:LOCAL%：{CSTR:ARG:LOCAL}
-              → { } 内的表达式不是数值型
-DEBUG.ERB:263  PRINTFORML %CSTRNAME:(LOCAL:2)%当前数值为：{CSTR:ARG:(LOCAL:2)}
-DEBUG.ERB:267  PRINTFORMW 修改完毕，%EXNAME:(LOCAL:2)%当前数值为：{CSTR:ARG:(LOCAL:2)}
-```
+## 出包结果（2026-12-03 重出，lead 收口）
 
-- 报错点不是缺符号：`CSTRNAME`/`EXNAME` 都是 Emuera 内建名字数组（合法）；
-  真正的问题是 **`{ }` 里放了字符串变量**（`{}` 只接受数值表达式，字符串位置要用 `%…%`）。
-- 归类：**方言/写法（B 类）**，不是 A 类缺层；处置归 lane-06（方言）或引擎侧裁决，
-  不属于 `ports/<id>/compat` 纯 ERB 补层能修的面（补层只能加定义，不能改调用方写法）。
-
-## TODO(verify)
-
-- 本 lane 未重编本款（读数引自 `FAILURES.md`）；若 lane-06 需要新的失败切片清单，
-  用 `erbcc compile --engine-profile v24_1824 --foreign-corpus --mode strict` 直跑即可
-  （不经 gradle，命令形状见 `ports/akumamaid/NOTES.md` §7）。
+- `python batch/build_all.py --only erafgok` → **PASS**（档位 v24_1824）：
+  `eraFGOK-1.0.0+1-3b72846-dirty-full-e1c79457.apk` / 82,476,651 B /
+  sha256 `e1c794576e33ea985f0a2f98ae2bc7a9f88cfa8f116c6be1053e8ed9207c99ae`。
+- 编译：compat 档，依据容错清单 4 条降级为入口 THROW 桩，**清单外失败 0**；
+  补层 `VARIABLE_DAILY.ERH` 已覆盖进 staging（compat_files=[VARIABLE_DAILY.ERH]）。
+- 冒烟 `out/erafgok/verify-smoke.json`：load/config/probe 全 pass、errors=[]。
+- `validate_port --port erafgok`：**inv0–inv6 全 PASS、0 WARN**（inv5 源哈希一致
+  c29213f812df…：2,360 文件 / 18,571,164 字节）。
+- 原语料一字节未改（补层与 allowlist 只作用 staging）。

@@ -1,0 +1,42 @@
+# erasqc（eraSQC）解析失败容错清单（erbcc `--allow-parse-failures`）
+#
+# 11 条全在 ERB/SYSTEM_DEBUG.ERB 的 @DEBUG_FLAG（隐藏调试入口；正常玩法不经过）。
+# 与 akumamaid 已 allowlist 的 11 条 VARS 调试切片完全同型：
+#   #DIMS VARS 与 Emuera 内建调试命令 VARS 同名；VARS = CFLAG/ABL/... 九处
+#   因此被按命令解析成「变量名不能为空」。
+# 原版同拒：GameData/IdentifierDictionary.cs:389-394（CheckUserPrivateVarName 对
+#           SystemInstrument/SystemMethod 冲突给 warnLevel 2 = 错误行）
+#           ⇒ 原版里 @DEBUG_FLAG 本来就是「该函数不可用」，不是移植回归。
+# 处置：语料不许改源 + 原版同拒 + 属调试面 ⇒ 登记 degraded allowlist，切片降级为
+#       入口 THROW 桩（调用时抛原版 CalledFailedFunc 文案，不静默返回默认值）。
+# 玩家感知：仅该隐藏调试命令不可用；正常玩法无影响。
+#
+# 格式：`文件:行号`（相对语料根 ERB/ 的路径；行号 = 0 基行索引 = 源文件 1 基行号 − 1）；
+#       `#` 开头为注释、空行忽略。清单须与编译失败集合逐条相等。
+# 数值来源：2026-12-03 compile.log（C:/DSH/compat-series/out/lane-28/erasqc/em_ee_1824_v22/compile.log），
+#           源文件 C:/game/eraSQC/ERB/SYSTEM_DEBUG.ERB 核对一致（三档读数相同）。
+
+# ---- 整切片：@DEBUG_FLAG（源文件 1 基第 276 行；含失败行 ⇒ 整切片降级为入口 THROW 桩）
+SYSTEM_DEBUG.ERB:275
+
+# ---- 函数体内 10 处失败行（源文件 1 基行号见右注）
+# 283: #DIMS VARS —— 变量名与调试命令同名
+SYSTEM_DEBUG.ERB:282
+# 296: VARS = CFLAG
+SYSTEM_DEBUG.ERB:295
+# 299: VARS = ABL
+SYSTEM_DEBUG.ERB:298
+# 327: VARS = EXP
+SYSTEM_DEBUG.ERB:326
+# 348: VARS = MARK
+SYSTEM_DEBUG.ERB:347
+# 369: VARS = TALENT
+SYSTEM_DEBUG.ERB:368
+# 412: VARS = BASE
+SYSTEM_DEBUG.ERB:411
+# 447: VARS = JUEL
+SYSTEM_DEBUG.ERB:446
+# 473: VARS = FLAG
+SYSTEM_DEBUG.ERB:472
+# 476: VARS = ITEM
+SYSTEM_DEBUG.ERB:475

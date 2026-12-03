@@ -1,0 +1,18 @@
+# ports/erafgok/compat.yaml —— 唯一兼容声明（COMPAT-ARCH-CONTRACT v1 / schema 1）
+schema: 1
+id: erafgok
+engine:
+  profile: v24_1824
+  try: [v24_1824, em_ee_1824_v22, snake_4981]
+compat:
+  # 原生扩展层：跨语料同款常量（eraFL VARIABLE_DAILY.ERH:55 = 5）补 ERH 定义
+  erb:
+    - SYSTEM/EVENT_DAILY/VARIABLE_DAILY.ERH
+  patches: []
+allowlist:
+  # 4 条在册降级切片：DEBUG.ERB @CSTR_DEBUG 调试面（{} 放字符串变量，原版同拒）
+  # 原版四树锚：emuera-cs StrForm.cs:310-315 / em:143 / skia:143
+  #            （CurlyBraceSubWord 要求 operand typeof(long)，否则 IsNotNumericBrace）
+  file: parse-allowlist.tsv
+verification:
+  smoke: required

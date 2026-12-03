@@ -1,6 +1,6 @@
 # EraPorter 首批出包报告（2026-12-01；2026-12-01 Wave2 收口订正版）
 
-- 候选 15 款 -> **可安装 11 款**（既有 8 包 + akumamaid 1.0.2+3 + Wave2 的 eraAWT 1.0.1+2；eraMaouEx 由 compat 旧包改为 strict 1.0.1+2）/ **未成 4 款**（A3×1 = erasqc；A4×3 = erafgok / eratohoymaem / eramegaten；rorona 已由声明式补丁转 PASS em_ee_1824_v22）。
+- 候选 15 款 -> **可安装 13 款**（既有 8 包 + akumamaid 1.0.2+3 + Wave2 eraAWT/eraMaouEx strict + Wave3 rorona + Wave4 erafgok/erasqc）/ **未成 2 款**（A4×2 = eramegaten / eratohoymaem）。
 - APK 归档：out/<id>/（不入公开仓）；清单：MANIFEST.tsv / out/MANIFEST.tsv
 - 公开仓：https://github.com/Poboking/EraPorter（main@7acef60，Wave2 出包基线）
 - 校验方法：sha256 重算、zipfile.testzip()、aapt2 dump badging 回读包名、ports/<id>/profile.json 对账

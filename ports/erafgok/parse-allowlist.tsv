@@ -1,0 +1,17 @@
+# erafgok 解析失败容错清单（erbcc --allow-parse-failures）
+#
+# 4 条全部在 ERB/DEBUG.ERB 的隐藏调试函数 @CSTR_DEBUG（玩家主玩法不经过）。
+# 缺陷面：{CSTR:ARG:LOCAL} 把字符串变量放进只接受数值的 {} 内，三档同型。
+# 原版同拒：四树 C# 均要求 curly brace operand typeof(long)，否则抛
+#   IsNotNumericBrace（emuera-cs MinorShift.Emuera.Runtime.Script.Data/StrForm.cs:310-315；
+#   emuera-em/skia-4.981 StrForm.cs:143）。
+# 处置：语料不许改源 + 原版同拒 + 属调试面 ⇒ degraded allowlist，整切片降级为
+#       入口 THROW 桩（调用时抛原版 CalledFailedFunc 文案，不静默返回默认值）。
+# 行号口径 = erbcc 失败清单原文的 文件:行号（0 基 = 源文件 1 基 - 1）。
+# 清单必须与当次失败集合逐条相等；行号漂移时重跑兼容档更新。
+
+# ---- 整切片 @CSTR_DEBUG（源文件 1 基第 229 行；含失败行 240/264/268）
+DEBUG.ERB:228
+DEBUG.ERB:239
+DEBUG.ERB:263
+DEBUG.ERB:267
