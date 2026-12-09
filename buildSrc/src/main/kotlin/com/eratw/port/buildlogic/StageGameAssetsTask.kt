@@ -7,6 +7,8 @@ import java.nio.ByteBuffer
 import java.nio.charset.Charset
 import java.nio.charset.CodingErrorAction
 import java.nio.file.Files
+import java.nio.file.LinkOption
+import java.nio.file.attribute.BasicFileAttributes
 import java.security.MessageDigest
 import java.util.concurrent.Callable
 import java.util.concurrent.Executors
@@ -73,6 +75,21 @@ abstract class StageGameAssetsTask : DefaultTask() {
     /** staging 输出根（`assets.srcDir` 指它）。 */
     @get:OutputDirectory
     abstract val outRoot: DirectoryProperty
+
+    /**
+     * 「大块只读资产」的第二输出根（`-PeratwFatApk`；上游 12-08 PERF-PACK-SPEED R3）。
+     *
+     * 给了值 ⇒ 可整目录链接的随包目录（[dataDirs] 里没有补丁目标、也不接收叠加写入的那些，
+     * 典型是 `resources` / `sound` / `bad`）落在这里的目录 junction，**不进** [outRoot]；
+     * 于是 AGP 只打包小件（CSV/plugins/erbc.v1/配置），大块素材由 `devtools/apk_fat.py`
+     * 一次流式追加进 APK —— 省掉 AGP 把上万件文件在 merge / compress / package 三段里
+     * 各复制一遍。
+     *
+     * 缺省不给 ⇒ 全部落 [outRoot]，与引入本开关前逐字节相同（AGP 单链出包）。
+     */
+    @get:Optional
+    @get:OutputDirectory
+    abstract val bigRoot: DirectoryProperty
 
     /** erbc 产物目录（program.erbc / program.meta / manifest.txt…）；未随包 erbc 时不给值。 */
     @get:Optional
@@ -466,6 +483,24 @@ abstract class StageGameAssetsTask : DefaultTask() {
         val stagedDirs = LinkedHashMap<String, Pair<Int, Long>>()
         val workers = stageWorkers.get().coerceAtLeast(1)
         if (gameRoot != null) {
+            // --- 2a-0. 落盘形态：干净大目录走目录 junction，其余实体化 -----------------
+            // 单文件创建在本机约 4-5 ms（与体积无关）：上万条硬链接一轮几十秒，而
+            // resources/sound/bad 这类树既没有补丁目标、也不接收任何叠加写入 —— 整目录
+            // junction 过去落盘成本归零。判据是「后面有没有人往里写」：CSV 有 root=game
+            // 补丁（删链接后写字节）、plugins 有预置 qol_data.db 叠加，这两个必须实体化。
+            val patchTopDirs = gameRootPatches.keys.mapTo(HashSet()) { it.substringBefore('/') }
+            // 只在双根形态（给了 bigRoot）下走 junction：单根形态保持逐件硬链接的旧行为，
+            // 免得上游/下游任何 `rmtree` 式清理顺着 junction 删掉共享根语料。
+            val junctionDirs = if (bigRoot.orNull == null) {
+                emptySet()
+            } else {
+                dataDirs.filter { it !in patchTopDirs && it !in OVERLAY_DATA_DIRS }.toSet()
+            }
+            val junctionCounts = LinkedHashMap<String, Pair<Int, Long>>()
+            if (junctionDirs.isNotEmpty()) {
+                logger.lifecycle("stageGameAssets: 目录 junction（零落盘）：${junctionDirs.joinToString(",")}")
+            }
+
             // --- 2a. 先只做目录遍历、收集待同步件（单线程，不碰 I/O）------------------
             val items = mutableListOf<StageItem>()
             dataDirs.forEach { name ->
@@ -473,6 +508,25 @@ abstract class StageGameAssetsTask : DefaultTask() {
                 if (!src.isDirectory) {
                     logger.warn("stageGameAssets: 游戏根缺 $name/（$src）：该类条目不随包")
                     stagedDirs[name] = 0 to 0L
+                    return@forEach
+                }
+                // 整目录 junction：不进 AGP 的 assets.srcDir（给了 bigRoot 时）或原样挂在
+                // outRoot 下（单根形态）；计数仍真走一遍，`entries-`/`bytes-` 两列口径不变。
+                if (name in junctionDirs) {
+                    val junctionRoot = bigRoot.orNull?.asFile ?: outRoot
+                    if (junctionRoot != outRoot) clearStagedPath(File(outRoot, name))
+                    ensureJunction(File(junctionRoot, name), src)
+                    var count = 0
+                    var bytes = 0L
+                    var noExt = 0
+                    src.walkTopDown().filter { it.isFile }.forEach { f ->
+                        count++
+                        bytes += f.length()
+                        if (!f.name.contains('.')) noExt++
+                    }
+                    junctionCounts[name] = count to bytes
+                    linked += count
+                    extensionless += noExt
                     return@forEach
                 }
                 src.walkTopDown().filter { it.isFile }.forEach { f ->
@@ -484,6 +538,8 @@ abstract class StageGameAssetsTask : DefaultTask() {
             }
             // --- 2b. 差量清理：源里已删的件不许留在 staged 里混进包 ------------------
             dataDirs.forEach { name ->
+                // junction 目录整棵由 ensureJunction 重挂，绝不递归进去 prune（递归 = 删语料）
+                if (name in junctionDirs) return@forEach
                 val expected = items.filter { it.group == name }.mapTo(HashSet()) { it.rel }
                 pruneStaged(File(outRoot, name), expected)
             }
@@ -497,14 +553,23 @@ abstract class StageGameAssetsTask : DefaultTask() {
             dataDirs.forEach { name ->
                 // 缺目录的形状与旧版逐字一致：stagedDirs 记 0，但不往 report 写这两列
                 if (!File(gameRoot, name).isDirectory) return@forEach
-                val rs = byGroup[name].orEmpty()
-                val count = rs.size
-                val bytes = rs.sumOf { it.bytes }
+                val junctionStats = junctionCounts[name]
+                val count: Int
+                val bytes: Long
+                if (junctionStats != null) {
+                    count = junctionStats.first
+                    bytes = junctionStats.second
+                } else {
+                    val rs = byGroup[name].orEmpty()
+                    count = rs.size
+                    bytes = rs.sumOf { it.bytes }
+                }
                 stagedDirs[name] = count to bytes
                 report["entries-$name"] = count.toString()
                 report["bytes-$name"] = bytes.toString()
                 logger.lifecycle(
-                    "stageGameAssets: $name $count 个文件 ${mb(bytes)}（${bytes} B）",
+                    "stageGameAssets: $name $count 个文件 ${mb(bytes)}（${bytes} B）" +
+                        if (junctionStats != null) "，目录 junction" else "",
                 )
             }
             logger.lifecycle(
@@ -1092,6 +1157,60 @@ internal fun pruneStaged(dir: File, expected: Set<String>) {
     dir.walkTopDown().filter { it.isFile }.forEach { f ->
         val rel = f.toRelativeString(dir).replace('\\', '/')
         if (rel !in expected) f.delete()
+    }
+}
+
+/** 会接收叠加写入的随包目录：必须实体化（CSV 有 root=game 补丁、plugins 有预置 qol_data.db）。 */
+internal val OVERLAY_DATA_DIRS: Set<String> = setOf("plugins", "CSV")
+
+/**
+ * 目录链接判据：`NOFOLLOW_LINKS` 下 `isOther = true`（或 `isSymbolicLink = true`）。
+ *
+ * Windows junction 在 Java 眼里**不是** symbolic link（`Files.isSymbolicLink` 回 false），
+ * 只有 `BasicFileAttributes.isOther` 能把它与实体目录区分开。这是「清理时绝不递归进链接」
+ * 的唯一保险 —— 递归进 junction 就是删共享根的语料（AGENTS 第 1 节）。
+ */
+internal fun isLinkedDir(p: File): Boolean = try {
+    val attrs = Files.readAttributes(p.toPath(), BasicFileAttributes::class.java, LinkOption.NOFOLLOW_LINKS)
+    attrs.isOther || attrs.isSymbolicLink
+} catch (_: Throwable) {
+    false
+}
+
+/** 安全清除：链接只摘链接本身（`Files.delete` 不动目标），实体目录才递归删。 */
+internal fun clearStagedPath(p: File) {
+    if (!p.exists()) return
+    if (isLinkedDir(p)) {
+        Files.delete(p.toPath())
+        return
+    }
+    p.deleteRecursively()
+}
+
+/**
+ * 把 [dst] 变成指向 [src] 的目录链接（已指向同一目标则幂等跳过）。
+ *
+ * Windows 走 `mklink /J`（junction 免管理员，symlink 要开发者模式）；其余平台走
+ * `Files.createSymbolicLink`。链接对文件 API 透明（Gradle 目录快照、AGP 资产合并照常
+ * 读到全部条目），但清理必须走 [clearStagedPath]。
+ */
+internal fun ensureJunction(dst: File, src: File) {
+    val sameTarget = dst.exists() && isLinkedDir(dst) &&
+        runCatching { dst.toPath().toRealPath() == src.toPath().toRealPath() }.getOrDefault(false)
+    if (sameTarget) return
+    clearStagedPath(dst)
+    dst.parentFile?.mkdirs()
+    if (System.getProperty("os.name").orEmpty().lowercase().contains("win")) {
+        val proc = ProcessBuilder("cmd", "/c", "mklink", "/J", dst.absolutePath, src.absolutePath)
+            .redirectErrorStream(true)
+            .start()
+        val output = proc.inputStream.readBytes().toString(Charsets.UTF_8)
+        val code = proc.waitFor()
+        check(code == 0 && dst.isDirectory) {
+            "建目录 junction 失败（exit=$code）：$dst -> $src；输出：${output.trim()}"
+        }
+    } else {
+        Files.createSymbolicLink(dst.toPath(), src.toPath())
     }
 }
 

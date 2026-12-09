@@ -553,7 +553,7 @@ class PortPipeline:
 
     def __init__(self, repo: Path, row: dict, game_root: Path, out_dir: Path, env: dict,
                  log: RunLog, manifest: cm.PortManifest, allowlist: Path | None,
-                 config: dict | None = None) -> None:
+                 config: dict | None = None, fat_apk: bool = False) -> None:
         self.repo = repo
         self.row = row
         self.game_root = game_root
@@ -563,6 +563,8 @@ class PortPipeline:
         self.manifest = manifest
         self.allowlist = allowlist
         self.config = dict(config or {})
+        # PERF-PACK-SPEED R3：大块素材后置追加（-PeratwFatApk + pack_release --fat-apk）。
+        self.fat_apk = fat_apk
         self.erbc_dir = repo / "Kotera" / "tools" / "erbcc" / "build" / "erbc-out"
         # 镜像根是确定性路径（dry-run 与真跑同一个），无 payload 时就是原语料根。
         self.build_root = (cm.staging_root(repo, manifest.id) if manifest.has_payload
@@ -738,7 +740,7 @@ class PortPipeline:
         copy_engine_report(self.repo, self.log)
         pack_exit, pack_tail = run_pack(self.repo, self.row, self.build_root, profile_cfg,
                                         self.out_dir, self.erbc_dir, self.env, self.log,
-                                        self.allowlist is not None)
+                                        self.allowlist is not None, self.fat_apk)
         self.pack_exit = pack_exit
         self.pack_tail = pack_tail
         if pack_exit != 0:
@@ -799,7 +801,8 @@ class PortPipeline:
 
     def _pack_argv(self, profile_cfg: Path) -> list:
         return pack_command(self.repo, self.row, self.build_root, profile_cfg,
-                            self.out_dir, self.allowlist is not None)
+                            self.out_dir, self.allowlist is not None,
+                            getattr(self, "fat_apk", False))
 
 
 # ------------------------------------------------------------------ 单款出包
@@ -921,7 +924,8 @@ def copy_engine_report(repo: Path, log: RunLog) -> bool:
 
 
 def pack_command(repo: Path, game_row: dict, game_root: Path, profile_cfg: Path,
-                 out_dir: Path, allow_degraded: bool = False) -> list:
+                 out_dir: Path, allow_degraded: bool = False,
+                 fat_apk: bool = False) -> list:
     cmd = [
         sys.executable,
         str(repo / "devtools" / "pack_release.py"),
@@ -938,7 +942,36 @@ def pack_command(repo: Path, game_row: dict, game_root: Path, profile_cfg: Path,
         # 兼容档产物随包带 degraded-slices 段；pack_release 默认拒出包，必须显式放行
         # （见 pack_release.report_degraded_corpus）。
         cmd.append("--allow-degraded-corpus")
+    if fat_apk:
+        # PERF-PACK-SPEED R3：AGP 只打小件，大块素材由 :app:fatApk 后置追加并重签；
+        # pack_release 随之改读 app-release-fat.apk 并给 gradle 传 -PeratwFatApk=1。
+        cmd.append("--fat-apk")
     return cmd
+
+
+def safe_rmtree(path: Path) -> None:
+    """删目录时只摘链接、绝不递归进链接。
+
+    `-PeratwFatApk` 的 `generated/gameAssetsBig` 里放的是**指向共享语料的目录 junction**；
+    `shutil.rmtree` 会顺着 junction 把语料本体删光。这里先自顶向下摘掉 junction / symlink，
+    再对剩下的实体目录做正常 rmtree。
+    """
+    if not path.exists():
+        return
+    for root, dirs, _files in os.walk(path, topdown=True):
+        for name in list(dirs):
+            sub = Path(root) / name
+            try:
+                is_junction = os.path.isjunction(sub)
+            except (AttributeError, OSError):
+                is_junction = False
+            if is_junction or sub.is_symlink():
+                try:
+                    os.rmdir(sub) if is_junction else os.unlink(sub)
+                except OSError:
+                    pass
+                dirs.remove(name)
+    shutil.rmtree(path, ignore_errors=False)
 
 
 def clean_stale_assets(repo: Path, log: RunLog) -> list:
@@ -959,6 +992,9 @@ def clean_stale_assets(repo: Path, log: RunLog) -> list:
     """
     targets = [
         repo / "app" / "build" / "generated" / "gameAssets",
+        # -PeratwFatApk 的大块素材根：里面是**指向语料的目录 junction**，
+        # 必须按 junction 安全删（递归进去 = 删共享根语料，AGENTS 第 1 节）。
+        repo / "app" / "build" / "generated" / "gameAssetsBig",
         repo / "app" / "build" / "intermediates" / "assets",
         repo / "app" / "build" / "intermediates" / "merged_assets",
     ]
@@ -967,7 +1003,7 @@ def clean_stale_assets(repo: Path, log: RunLog) -> list:
         if not path.exists():
             continue
         try:
-            shutil.rmtree(path)
+            safe_rmtree(path)
             removed.append(path)
         except OSError as exc:  # 删不掉不阻断：让构建自己判红，日志留证
             log.write("[clean] 清残留失败 %s：%s（继续）" % (path, exc))
@@ -979,9 +1015,9 @@ def clean_stale_assets(repo: Path, log: RunLog) -> list:
 
 def run_pack(repo: Path, game_row: dict, game_root: Path, profile_cfg: Path,
              out_dir: Path, erbc_dir: Path, env: dict, log: RunLog,
-             allow_degraded: bool = False) -> tuple:
+             allow_degraded: bool = False, fat_apk: bool = False) -> tuple:
     clean_stale_assets(repo, log)
-    cmd = pack_command(repo, game_row, game_root, profile_cfg, out_dir, allow_degraded)
+    cmd = pack_command(repo, game_row, game_root, profile_cfg, out_dir, allow_degraded, fat_apk)
     run_env = dict(env)
     run_env["ERATW_CORPUS"] = str(game_root / "ERB")
     run_env["ERATW_GAMEDIR"] = str(game_root)
@@ -1159,7 +1195,7 @@ def build_one(repo: Path, row: dict, game_root: Path, out_dir: Path, env: dict,
                   "-PcompileMode=compat -PallowParseFailures；出包追加 --allow-degraded-corpus"
                   % (allowlist, len(degraded)))
     pipeline = PortPipeline(repo, row, game_root, out_dir, env, log, manifest, allowlist,
-                            config)
+                            config, fat_apk=bool(config.get('fat_apk')))
     pipeline.sample_pristine()
     payload = manifest.has_payload or allowlist is not None
     # 前 3 段（stage -> erb -> patches）每 port 只跑一次：补丁/补层与档位无关，失败即停。
@@ -1596,6 +1632,9 @@ def main(argv=None) -> int:
                         help="仓根覆盖（缺省取本脚本的上级目录）")
     parser.add_argument("--no-specs-bridge", action="store_true",
                         help="不建临时 specs/ 桥（仓里已人工放好 specs/ 时用）")
+    parser.add_argument("--fat-apk", action="store_true",
+                        help="PERF-PACK-SPEED R3：大块素材（resources/sound/bad）改由 :app:fatApk "
+                             "后置追加进薄 APK（AGP 只打小件），产物取 app-release-fat.apk")
     parser.add_argument("--require-smoke-harness", action="store_true",
                         help="verify 段 fail-closed：smoke=required 且缺 "
                              "devtools/verify_apk_smoke.py 时判红（默认缺工具只记 unavailable）")
@@ -1648,7 +1687,8 @@ def main(argv=None) -> int:
                     log.write("[build_all] 档位顺序 %s" % row["engine_try"])
                     result = build_one(
                         repo, row, game_root, out_dir, base_env, log,
-                        {"require_smoke_harness": args.require_smoke_harness})
+                        {"require_smoke_harness": args.require_smoke_harness,
+                         "fat_apk": args.fat_apk})
                 except KeyboardInterrupt:
                     raise
                 except SetupError as exc:

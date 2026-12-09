@@ -753,6 +753,15 @@ tasks.register<ConvertArtProfileTask>("convertArtProfile") {
 
 val gameAssetsRoot = layout.buildDirectory.dir("generated/gameAssets")
 
+// 上游 12-08 PERF-PACK-SPEED R3：「大块只读资产」的第二根。
+// 开了 `-PeratwFatApk` 时 resources/sound/bad 落在这里的目录 junction，不进 AGP 的
+// assets.srcDir —— AGP 于是只打包约 257 个小件，大块素材由 `:app:fatApk` 调
+// `devtools/apk_fat.py` 一次流式追加进 APK，省掉 merge/compress/package 三段各复制一遍。
+// 缺省关闭：`assembleRelease` 的语义保持「一个开关都不用给就是完整包」。
+val fatApkEnabled = providers.gradleProperty("eratwFatApk").orNull
+    ?.trim()?.lowercase() in setOf("1", "true")
+val bigAssetsRoot = layout.buildDirectory.dir("generated/gameAssetsBig")
+
 // `-PeratwAllowStaleErbc` 是 fixture 口子，`-PeratwRequireComplete` 是正式包闸：两者同给
 // = 自相矛盾（要求完整却放行无法证明新鲜的产物），配置期直接拒（同 skipAssets 那条的精神）。
 if (allowStaleErbc && requireComplete) {
@@ -818,6 +827,7 @@ if (bundlingEnabled) {
         cfgEngineStampFile?.let { engineStampFile.set(File(it)) }
         cfgSeedQolDb?.let { seedQolDb.set(it) }
         outRoot.set(gameAssetsRoot)
+        if (fatApkEnabled) bigRoot.set(bigAssetsRoot)
         // 输入指纹（与旧 inputs.dir/file 逐条同义）：erbcDir 已在上面 set（@Optional @InputDirectory），
         // 这里补语料目录/配置文件；语料是 335 MB，Gradle 每次要 xxhash 一遍（实测几十秒内）；
         // 不改这条的代价是「改了 CSV 却命中 UP-TO-DATE」出旧包，不能省。
@@ -837,6 +847,87 @@ if (bundlingEnabled) {
 
     android.sourceSets.getByName("main").assets.srcDir(gameAssetsRoot)
     tasks.named("preBuild").configure { dependsOn(stageGameAssets) }
+
+    // ---------------------------------------------------------------------------
+    // 上游 12-08 PERF-PACK-SPEED R3：大块资产后置追加（`-PeratwFatApk=1` 才开）。
+    //
+    // 本机单文件创建固定 ~4-5 ms（与体积无关）：上万件素材在 AGP 的 merge / compress /
+    // package 三段各写一遍，成本几乎全在文件元数据。这一支让 AGP 只打小件（约 257 件），
+    // 大块素材由 `devtools/apk_fat.py` 一次流式追加进 zip（薄 APK 的条目原样搬运、不解压
+    // 不重压），再用 build-tools 的 zipalign + apksigner 重签。
+    //
+    // 签名口径与本工程 `signingConfigs.releaseLocal` 逐项同源（同一组 -PeratwRelease*），
+    // 所以追加后的包与 AGP 直接产出的包签名一致、可覆盖升级。
+    // ---------------------------------------------------------------------------
+    if (fatApkEnabled) {
+        fun resolveBuildTools(): File? {
+            val sdk = providers.environmentVariable("ANDROID_HOME").orNull
+                ?: providers.environmentVariable("ANDROID_SDK_ROOT").orNull
+                ?: return null
+            val root = File(sdk, "build-tools")
+            if (!root.isDirectory) return null
+            return root.listFiles { f -> f.isDirectory }
+                ?.maxByOrNull { it.name.split('.').mapNotNull(String::toIntOrNull).fold(0L) { a, x -> a * 1000 + x } }
+        }
+
+        val isWindows = System.getProperty("os.name").orEmpty().lowercase().contains("win")
+        val buildTools = resolveBuildTools()
+        val zipalign = buildTools?.let { File(it, if (isWindows) "zipalign.exe" else "zipalign") }
+        val apksignerJar = buildTools?.let { File(it, "lib/apksigner.jar") }
+        val javaExe = File(System.getProperty("java.home"), if (isWindows) "bin/java.exe" else "bin/java")
+        val py = providers.environmentVariable("ERATW_PYTHON").orNull?.takeIf { it.isNotBlank() } ?: "python"
+
+        val thinApk = layout.buildDirectory.file("outputs/apk/release/app-release.apk")
+        val fatApk = layout.buildDirectory.file("outputs/apk/release/app-release-fat.apk")
+        val ksFile = providers.gradleProperty("eratwReleaseStoreFile").orNull
+            ?: (System.getProperty("user.home") + "/.android/debug.keystore")
+        val ksAlias = providers.gradleProperty("eratwReleaseKeyAlias").orNull ?: "androiddebugkey"
+        val ksStorePass = providers.gradleProperty("eratwReleaseStorePassword").orNull ?: "android"
+        val ksKeyPass = providers.gradleProperty("eratwReleaseKeyPassword").orNull ?: "android"
+
+        val fatApkTask = tasks.register<Exec>("fatApk") {
+            group = "eratw"
+            description = "把 resources/sound/bad 追加进薄 APK 并重签（R3：绕开 AGP 资产三连复制）"
+            dependsOn("packageRelease")
+            inputs.file(thinApk)
+            inputs.dir(bigAssetsRoot)
+            inputs.file(rootProject.file("devtools/apk_fat.py"))
+            inputs.property("ksAlias", ksAlias)
+            if (File(ksFile).isFile) inputs.file(File(ksFile))
+            outputs.file(fatApk)
+            executable = py
+            workingDir = rootProject.projectDir
+            val argv = mutableListOf(
+                "devtools/apk_fat.py",
+                "--thin", thinApk.get().asFile.absolutePath,
+                "--assets", bigAssetsRoot.get().asFile.absolutePath,
+                "--dirs", "resources,sound,bad",
+                "--out", fatApk.get().asFile.absolutePath,
+                "--workers", Runtime.getRuntime().availableProcessors().toString(),
+            )
+            if (zipalign != null && zipalign.isFile) argv += listOf("--zipalign", zipalign.absolutePath)
+            if (apksignerJar != null && apksignerJar.isFile) {
+                argv += listOf("--apksigner-jar", apksignerJar.absolutePath, "--java", javaExe.absolutePath)
+            }
+            if (File(ksFile).isFile) {
+                argv += listOf("--keystore", File(ksFile).absolutePath, "--key-alias", ksAlias)
+                // 口令走环境变量：Gradle --info 会打印命令行，口令不能落在构建日志里。
+                environment("ERATW_KS_PASS", ksStorePass)
+                environment("ERATW_KEY_PASS", ksKeyPass)
+            } else {
+                argv += "--unsigned-only"
+                logger.lifecycle("eratw: fatApk 没找到 keystore（$ksFile）⇒ 只追加素材、不签名（自测档）")
+            }
+            args = argv
+        }
+        // `assembleRelease` 由 AGP 在脚本之后创建（`--configure-on-demand` 下更晚），
+        // 所以用 matching 规则挂依赖，不能用 tasks.named 硬取。
+        tasks.matching { it.name == "assembleRelease" }.configureEach { dependsOn(fatApkTask) }
+        logger.lifecycle(
+            "eratw: -PeratwFatApk ⇒ AGP 只打包小件，resources/sound/bad 由 :app:fatApk 后置追加" +
+                "（build-tools=${buildTools?.name ?: "未定位"}）",
+        )
+    }
 } else if (skipBundledAssets) {
     // 两个开关同时给 = 自相矛盾：随包全关时 `stageGameAssets` 根本没注册，
     // 「缺任一类条目就挡住」那条闸没人执行，结果是一个自称「要求完整」却只有 4 MiB 的包。

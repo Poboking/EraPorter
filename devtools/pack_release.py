@@ -109,6 +109,9 @@ import shell_profile  # noqa: E402 同目录：壳层品牌配置单源（SHELL-
 import game_versions  # noqa: E402 同目录：每款游戏各自的版本账本（GAME-VERSION）
 
 APK_PATH = os.path.join(APP_ROOT, "app", "build", "outputs", "apk", "release", "app-release.apk")
+# PERF-PACK-SPEED R3：`--fat-apk` 时的成品（薄包 + apk_fat 追加的大块素材并重签）
+FAT_APK_PATH = os.path.join(APP_ROOT, "app", "build", "outputs", "apk", "release",
+                           "app-release-fat.apk")
 RES_VALUES = os.path.join(
     APP_ROOT, "app", "build", "generated", "res", "resValues", "release", "values",
     "gradleResValues.xml",
@@ -974,7 +977,7 @@ def run_build_streaming(cmd: list[str], env: dict) -> tuple[int, str]:
 def run_build(endpoint: str, token: str, skip_assets: bool, dry_run: bool = False,
               game_root: str = "", mirrors: str = "", erbc_stored: bool = False,
               engine_config=None, foreign_corpus: bool = False,
-              seed_qol_db: str = "", shell_config=None) -> int:
+              seed_qol_db: str = "", shell_config=None, fat_apk: bool = False) -> int:
     tasks = ["--configure-on-demand", ":app:assembleRelease"]
     # 优化开关再给一次命令行写法：GRADLE_OPTS 里的 -Dorg.gradle.parallel/caching 取决于
     # 调用方是否 source 过优化环境，出包入口自带这两个开关谁调都一样；8.10.2 下实测与
@@ -1004,6 +1007,10 @@ def run_build(endpoint: str, token: str, skip_assets: bool, dry_run: bool = Fals
         tasks.append("-PeratwSkipAssets=1")
     elif game_root:
         tasks.append(f"-PeratwGameRoot={game_root}")
+    # PERF-PACK-SPEED R3：大块素材后置追加（AGP 只打小件，:app:fatApk 调 apk_fat.py 追加）。
+    # 薄包在 app-release.apk，成品在 app-release-fat.apk —— APK_PATH 由 main() 同步切换。
+    if fat_apk and not skip_assets:
+        tasks.append("-PeratwFatApk=1")
     if endpoint:
         tasks.append(f"-PeratwReportEndpoint={endpoint}")
     if token:
@@ -2580,6 +2587,9 @@ def main(argv=None) -> int:
                         help="放行「随包 erbc 不是当前编译器/当前语料产物」的包（内测专用）")
     parser.add_argument("--allow-degraded-corpus", action="store_true",
                         help="放行「随包 erbc 含降级切片（死函数）」的包（仅限不许改源的第三方口上）")
+    parser.add_argument("--fat-apk", dest="fat_apk", action="store_true",
+                        help="PERF-PACK-SPEED R3：大块素材（resources/sound/bad）改由 :app:fatApk "
+                             "后置追加进薄 APK，APK 取 app-release-fat.apk")
     parser.add_argument("--allow-retired-corpus", action="store_true",
                         help=f"放行「游戏根指向已退役语料（{' / '.join(RETIRED_CORPUS_DIRS)}）」的包"
                              f"（回归对拍内测专用；正式包语料必须是 {CURRENT_CORPUS_DIR}）")
@@ -2591,6 +2601,11 @@ def main(argv=None) -> int:
                         help=f"只打印现行语料的 root_dir（{CURRENT_CORPUS_DIR}）后退出 0："
                              "devtools/pack_one 取语料根名的单源通道（不构建、不写盘）")
     args = parser.parse_args(argv)
+    if getattr(args, "fat_apk", False) and not getattr(args, "skip_assets", False):
+        # --fat-apk：成品是 app-release-fat.apk（薄包由 AGP 产出后追加素材并重签）。
+        # APK_PATH 是模块级单源，所有体检/归档/上报都读它，这里整体切换即可。
+        global APK_PATH
+        APK_PATH = FAT_APK_PATH
 
     # 语料根名单源读口（devtools/pack_one 的唯一用例）：**在任何构建/写盘之前**早退，
     # 只吐一行 root_dir，使「工具与出包脚本各记一份 4.981 目录名」这条暗通道没有存在余地。
@@ -2767,7 +2782,7 @@ def main(argv=None) -> int:
         run_build(endpoint, token, args.skip_assets, True, args.game_root, mirrors,
                   erbc_stored=args.erbc_stored, engine_config=engine_cfg,
                   foreign_corpus=args.foreign_corpus, seed_qol_db=seed_qol_db_arg,
-                  shell_config=shell_cfg)
+                  shell_config=shell_cfg, fat_apk=args.fat_apk)
         if not token and not args.offline:
             print(f"[pack] 注：令牌来源={origin.split(' / ')[-1]}，真出包会在这一步 exit 2（dry-run 放行）")
         return 0
@@ -2827,7 +2842,7 @@ def main(argv=None) -> int:
         code = run_build(endpoint, token, args.skip_assets, False, args.game_root, mirrors,
                          erbc_stored=args.erbc_stored, engine_config=engine_cfg,
                          foreign_corpus=args.foreign_corpus, seed_qol_db=seed_qol_db_arg,
-                         shell_config=shell_cfg)
+                         shell_config=shell_cfg, fat_apk=args.fat_apk)
         if code != 0:
             print("[pack] 构建失败，没有可发的包。", file=sys.stderr)
             return 1

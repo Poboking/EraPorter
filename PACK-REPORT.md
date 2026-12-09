@@ -11,7 +11,7 @@
 
 | id | 游戏 | 包名 | 引擎档 | 版本 | 大小 | sha256 前 12 | 校验 |
 |---|---|---|---|---|---|---|---|
-| akumamaid | eraAkumaMaid | com.eraporter.akumamaid | v24_1824 | 1.0.3+4 | 107.2 MB | 579922fe8d52 | PASS |
+| akumamaid | eraAkumaMaid | com.eraporter.akumamaid | v24_1824 | 1.0.6+7 | 107.2 MB | 942f21d18c3d | PASS |
 | eraav | eraAV | com.eraporter.eraav | v24_1824 | 1.0.1+2 | 40.2 MB | c98f73cbd0e7 | PASS |
 | eraawt | eraAWT | com.eraporter.eraawt | v24_1824 | 1.0.2+3 | 45.1 MB | 5011fd968416 | PASS |
 | erafgok | eraFGOK | com.eraporter.erafgok | v24_1824 | 1.0.1+2 | 78.7 MB | 54f4dc68a942 | PASS |

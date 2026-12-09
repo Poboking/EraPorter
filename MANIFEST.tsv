@@ -1,5 +1,5 @@
 id	game_name	application_id	version	engine_profile	apk	bytes	sha256	timestamp	status
-akumamaid	eraAkumaMaid	com.eraporter.akumamaid	1.0.3+4	v24_1824	out/akumamaid/eraAkumaMaid-1.0.3+4-b53a038-dirty-full-579922fe.apk	112414151	579922fe8d52433ca2f1b7bb5f7cc42a07041754e75e5ce8a50fce9898fcfbfd	2026-12-09T11:34:52+0800	PASS
+akumamaid	eraAkumaMaid	com.eraporter.akumamaid	1.0.6+7	v24_1824	out/akumamaid/eraAkumaMaid-1.0.6+7-ff28e83-dirty-full-942f21d1.apk	112412856	942f21d18c3d9e7b1fd15f3ba87e3815a754bfbc942a4c808853e7c117e126ed	2026-12-09T15:46:25+0800	PASS
 eraav	eraAV	com.eraporter.eraav	1.0.1+2	v24_1824	out/eraav/eraAV-1.0.1+2-b53a038-dirty-full-c98f73cb.apk	42154207	c98f73cbd0e73c39a3d853a161aa1fdf7b9d2d882b4659e2b1bf62334b9ab22f	2026-12-09T11:37:33+0800	PASS
 eraawt	eraAWT	com.eraporter.eraawt	1.0.2+3	v24_1824	out/eraawt/eraAWT-1.0.2+3-b53a038-dirty-full-5011fd96.apk	47327075	5011fd968416fe1725e36c6362c9f50701d872bc9135e5a358c040031fd5b800	2026-12-09T11:40:29+0800	PASS
 erafgok	eraFGOK	com.eraporter.erafgok	1.0.1+2	v24_1824	out/erafgok/eraFGOK-1.0.1+2-b53a038-dirty-full-54f4dc68.apk	82545470	54f4dc68a9429332ab952fa54ce7ee1186b9855cba3d7ec975dbc3630730fe62	2026-12-09T11:43:32+0800	PASS
