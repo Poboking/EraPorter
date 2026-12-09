@@ -53,6 +53,10 @@
     "eratohoReverse": {
       "versionName": "1.0.7",
       "versionCode": 8
+    },
+    "eratohoYMAEM": {
+      "versionName": "1.0.1",
+      "versionCode": 2
     }
   }
 }

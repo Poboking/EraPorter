@@ -12,5 +12,5 @@ eraocg2	eraOCG2	com.eraporter.eraocg2	1.0.1+2	em_ee_1824_v22	out/eraocg2/eraOCG2
 eraqueenaplus	eraQueenA+	com.eraporter.eraqueenaplus	1.0.1+2	v24_1824	out/eraqueenaplus/eraQueenA+-1.0.1+2-b53a038-dirty-full-76ead602.apk	44573738	76ead6026260d3e15030623a28e70abacad86bce36d31a84ee53d9e7dcd4a3bf	2026-12-09T12:10:04+0800	PASS
 erasqc	eraSQC	com.eraporter.erasqc	1.0.1+2	em_ee_1824_v22	out/erasqc/eraSQC-1.0.1+2-b53a038-dirty-full-5e66382f.apk	173799432	5e66382f33fbeb2a7e58518a5ca3e47639f438d9687891f99a10e7cb004fa91b	2026-12-09T12:15:00+0800	PASS
 eratohoreverse	eratohoReverse	com.eraporter.eratohoreverse	1.0.6+7	v24_1824	out/eratohoreverse/eratohoReverse-1.0.6+7-b53a038-dirty-full-65a56afb.apk	47971907	65a56afbf4caee6a631e764c79bc818145f9238909060a46d2c2bdf12e49c46b	2026-12-09T12:19:08+0800	PASS
-eratohoymaem	eratohoYMAEM	com.eraporter.eratohoymaem		v24_1824		0			FAIL:A4
+eratohoymaem	eratohoYMAEM	com.eraporter.eratohoymaem	1.0.0+1	em_ee_1824_v22	out/eratohoymaem/eratohoYMAEM-1.0.0+1-55f9f6d-dirty-full-d4267e77.apk	75044447	d4267e7756a9061049cb5e1a6bbc5d47d0d8db807695f2f3f3992f35a4711482	2026-12-09T14:31:35+0800	PASS
 rorona	Rorona	com.eraporter.rorona	1.0.1+2	em_ee_1824_v22	out/rorona/Rorona-1.0.1+2-b53a038-dirty-full-6cf83365.apk	208300210	6cf83365a4e3df7f7678884b2248710e9d3cfd7b0a7696fde952e6777b64183d	2026-12-09T12:24:29+0800	PASS

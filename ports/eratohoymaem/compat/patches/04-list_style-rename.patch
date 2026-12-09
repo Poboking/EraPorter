@@ -1,0 +1,47 @@
+--- a/MAIN/list_style.ERB
++++ b/MAIN/list_style.ERB
+@@ -434,14 +434,14 @@
+ ;-------------------------------------------------
+ ;chara data list for choosing target 用于搜索的角色列表选择
+ ;-------------------------------------------------
+-@charadata_list_search(chara, item)
++@charadata_list_search(chara, item_)
+ #DIM chara
+-#DIM item
++#DIM item_
+ 
+ SIF CFLAG:chara:4 == 1 || CFLAG:chara:4 == 8192
+ 	RETURN 0
+ 
+-CALL ARRANGE_SEARCH_LIST, chara, item
++CALL ARRANGE_SEARCH_LIST, chara, item_
+ 
+ IF chara == 0
+ 	PRINTFORM 　[ 0]
+@@ -450,7 +450,7 @@
+ 	CALL charadata_list_general(chara)
+ ENDIF
+ 
+-IF (FLAG:10 & 8) && (TFLAG:0 == 3 && ((item == 0 && CFLAG:chara:11 & 1) || (item == 1 && CFLAG:chara:11 & 2) || (item == 50 && CFLAG:chara:11 & 4) || (item == 12 && EXP:chara:item > 999 && TALENT:MASTER:男性 && CFLAG:chara:18 == 0) || (item == 13 && EXP:chara:item > 999 && TALENT:MASTER:男性 == 0 && CFLAG:chara:18 == 0)))
++IF (FLAG:10 & 8) && (TFLAG:0 == 3 && ((item_ == 0 && CFLAG:chara:11 & 1) || (item_ == 1 && CFLAG:chara:11 & 2) || (item_ == 50 && CFLAG:chara:11 & 4) || (item_ == 12 && EXP:chara:item_ > 999 && TALENT:MASTER:男性 && CFLAG:chara:18 == 0) || (item_ == 13 && EXP:chara:item_ > 999 && TALENT:MASTER:男性 == 0 && CFLAG:chara:18 == 0)))
+ 	FONTBOLD
+ 	PRINTFORML  %STR:3%
+ 	FONTREGULAR
+@@ -533,7 +533,7 @@
+ ;-------------------------------------------------
+ @charadata_list_craft(chara)
+ #DIM chara
+-#DIM item
++#DIM item_
+ 
+ IF CFLAG:chara:1000
+ 	PRINT ✚
+@@ -607,7 +607,7 @@
+ ;-------------------------------------------------
+ @charadata_list_cure_whore(chara)
+ #DIM chara
+-#DIM item
++#DIM item_
+ 
+ IF CFLAG:chara:1000
+ 	PRINT ✚

@@ -1,0 +1,81 @@
+--- a/common/common_utils/uitls_base64.erb
++++ b/common/common_utils/uitls_base64.erb
+@@ -11,21 +11,21 @@
+ @base64_encode(input_str)
+ #DIMS DYNAMIC input_str
+ #FUNCTIONS
+-    #DIM DYNAMIC i
++    #DIM DYNAMIC i_
+     #DIM DYNAMIC _unicode_index
+     #DIMS DYNAMIC _bin_str
+     #DIM DYNAMIC _valid_bin_len
+     #DIMS DYNAMIC _base64_str
+-    FOR i, 0, STRLENSU(input_str)
+-        _unicode_index = ENCODETOUNI(input_str, i)
++    FOR i_, 0, STRLENSU(input_str)
++        _unicode_index = ENCODETOUNI(input_str, i_)
+         _bin_str += unicode_index_to_bytes(_unicode_index)
+     NEXT
+     _valid_bin_len = STRLENSU(_bin_str)
+     IF _valid_bin_len % 24 != 0
+         _bin_str += "0" * (24 - _valid_bin_len % 24)  ; 补上后置 0, 对齐 8 和 6 的 最小公倍数 24 位
+     ENDIF
+-    FOR i, 0, STRLENSU(_bin_str), 6
+-        _base64_str += i < _valid_bin_len ? ENUM_BASE64:(TOINT(@"0b%SUBSTRINGU(_bin_str, i, 6)%")) # "="
++    FOR i_, 0, STRLENSU(_bin_str), 6
++        _base64_str += i_ < _valid_bin_len ? ENUM_BASE64:(TOINT(@"0b%SUBSTRINGU(_bin_str, i_, 6)%")) # "="
+     NEXT
+     RETURNF REPLACE(REPLACE(_base64_str, "-", "+"), "_", "/")  ; 最后采用标准的 "+/" Base64 格式
+ 
+@@ -37,15 +37,15 @@
+ @base64_decode(input_str)
+ #DIMS DYNAMIC input_str
+ #FUNCTIONS
+-    #DIM DYNAMIC i
++    #DIM DYNAMIC i_
+     #DIMS DYNAMIC _base64_char
+     #DIMS DYNAMIC _base64_index
+     #DIMS DYNAMIC _bin_str
+     #DIMS DYNAMIC _unicode_bytes
+     #DIMS DYNAMIC _plaintext
+     input_str '= REPLACE(REPLACE(input_str, "\\+", "-"), "/", "_")  ; 兼容 "+/" & "-_" 两种格式的 Base64 字符串
+-    FOR i, 0, STRLENSU(input_str)
+-        _base64_char '= SUBSTRINGU(input_str, i, 1)  ; 按逐个字符处理字符串
++    FOR i_, 0, STRLENSU(input_str)
++        _base64_char '= SUBSTRINGU(input_str, i_, 1)  ; 按逐个字符处理字符串
+         SIF _base64_char == "="
+             BREAK
+         _base64_index '= bin(FINDELEMENT(ENUM_BASE64, _base64_char, 0, , 1))
+@@ -53,26 +53,26 @@
+         _bin_str += _base64_index
+     NEXT
+     _bin_str '= SUBSTRINGU(_bin_str, 0, STRLENSU(_bin_str) - STRLENSU(_bin_str) % 8)  ; 截掉编码时补的 0
+-    FOR i, 0, STRLENSU(_bin_str), 8
+-        _unicode_bytes '= SUBSTRINGU(_bin_str, i, 8)
++    FOR i_, 0, STRLENSU(_bin_str), 8
++        _unicode_bytes '= SUBSTRINGU(_bin_str, i_, 8)
+         IF SUBSTRINGU(_unicode_bytes, 0, 1) == "0"
+             _plaintext += UNICODE(TOINT(@"0b%_unicode_bytes%"))  ; 0xxxxxxx
+         ELSEIF SUBSTRINGU(_unicode_bytes, 0, 3) == "110"
+             ; 110xxxxx 10xxxxxx
+         {
+             _plaintext += UNICODE(TOINT("0b" +
+-                SUBSTRINGU(_unicode_bytes, 3, 5) + SUBSTRINGU(_bin_str, i + 10, 6)
++                SUBSTRINGU(_unicode_bytes, 3, 5) + SUBSTRINGU(_bin_str, i_ + 10, 6)
+             ))
+         }
+-            i += 8
++            i_ += 8
+         ELSEIF SUBSTRINGU(_unicode_bytes, 0, 4) == "1110"
+             ; 1110xxxx 10xxxxxx 10xxxxxx
+         {
+             _plaintext += UNICODE(TOINT("0b" +
+-                SUBSTRINGU(_unicode_bytes, 4) + SUBSTRINGU(_bin_str, i + 10, 6) + SUBSTRINGU(_bin_str, i + 18, 6)
++                SUBSTRINGU(_unicode_bytes, 4) + SUBSTRINGU(_bin_str, i_ + 10, 6) + SUBSTRINGU(_bin_str, i_ + 18, 6)
+             ))
+         }
+-            i += 16
++            i_ += 16
+         ELSE
+             THROW 目前没有兼容对 3 字节以上的字符进行 Base64 解码
+         ENDIF

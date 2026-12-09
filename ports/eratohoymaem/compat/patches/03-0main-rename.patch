@@ -1,0 +1,54 @@
+--- a/MAIN/SHOP/0MAIN.ERB
++++ b/MAIN/SHOP/0MAIN.ERB
+@@ -1676,33 +1676,33 @@
+ RESTART
+ 
+ ;picking out the character who satisfies specific condition in some mode 在特定模式下，挑选出满足特定条件的角色
+-@search_satisfied(chara, mode, item)
++@search_satisfied(chara, mode, item_)
+ #DIM chara
+ #DIM mode
+-#DIM item
++#DIM item_
+ 
+ SIF CFLAG:chara:4 == 1 || CFLAG:chara:4 == 8192
+ 	RETURN 0
+ IF mode == 1
+-	SIF ABL:chara:item == 0
++	SIF ABL:chara:item_ == 0
+ 		RETURN 0
+ ELSEIF mode == 2
+-	SIF !has_talent(chara, item)
++	SIF !has_talent(chara, item_)
+ 		RETURN 0
+ ELSEIF mode == 3
+-	SIF EXP:chara:item == 0
++	SIF EXP:chara:item_ == 0
+ 		RETURN 0
+ ELSEIF mode == 4
+-	SIF MARK:chara:item == 0
++	SIF MARK:chara:item_ == 0
+ 		RETURN 0
+ ELSEIF mode == 5
+-	SIF JUEL:chara:item == 0
++	SIF JUEL:chara:item_ == 0
+ 		RETURN 0
+ ELSEIF mode == 6
+-	SIF CFLAG:chara:(item+3110) == 0
++	SIF CFLAG:chara:(item_+3110) == 0
+ 		RETURN 0
+ ELSEIF mode == 8 || mode == 10
+-	SIF CFLAG:chara:item == 0
++	SIF CFLAG:chara:item_ == 0
+ 		RETURN 0
+ ELSEIF mode == 9 && TSTR:0 == "称号"
+ 	STRLENS NICKNAME:chara
+@@ -1713,7 +1713,7 @@
+ 	SIF RESULT <= 0
+ 		RETURN 0
+ ELSEIF mode == 11
+-	STRLENS CSTR:chara:item
++	STRLENS CSTR:chara:item_
+ 	SIF RESULT <= 0
+ 		RETURN 0
+ ENDIF

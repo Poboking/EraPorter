@@ -1,0 +1,21 @@
+--- a/common/common_utils/utils_color.erb
++++ b/common/common_utils/utils_color.erb
+@@ -13,7 +13,7 @@
+ #DIM DYNAMIC end
+ #DIM DYNAMIC step
+ #FUNCTION
+-    #DIM DYNAMIC i
++    #DIM DYNAMIC i_
+     #DIM DYNAMIC _start_color, 4  ; 分离 Alpha / R / G / B 四个通道
+     #DIM DYNAMIC _end_color, 4
+     #DIM DYNAMIC _middle_color
+@@ -26,7 +26,7 @@
+     _end_color:1 = end >> 16 & 0xff
+     _end_color:2 = end >> 8 & 0xff
+     _end_color:3 = end & 0xff
+-    FOR i, 0, 4
+-        _middle_color += ((_end_color:i - _start_color:i) * step / 100 + _start_color:i) << (24 - i * 8)
++    FOR i_, 0, 4
++        _middle_color += ((_end_color:i_ - _start_color:i_) * step / 100 + _start_color:i_) << (24 - i_ * 8)
+     NEXT
+     RETURNF _middle_color

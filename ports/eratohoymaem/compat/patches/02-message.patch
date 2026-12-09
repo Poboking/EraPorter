@@ -1,0 +1,11 @@
+--- a/MESSAGE/MESSAGE.ERB
++++ b/MESSAGE/MESSAGE.ERB
+@@ -1683,7 +1683,7 @@
+ 	IF FLAG:19 & 4
+ 		PRINTBUTTON @"[{401 + button}]%custom_button_name:button%", (401 + button)
+ 		PRINT   
+-		TFLAG:40 = STRLENS(%custom_button_name:button%)
++		TFLAG:40 = STRLENS(custom_button_name:button)
+ 	ELSE
+ 		PRINTFORMLC [{401 + button}] - %custom_button_name:button%
+ 	ENDIF

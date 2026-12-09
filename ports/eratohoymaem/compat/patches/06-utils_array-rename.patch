@@ -1,0 +1,195 @@
+--- a/common/common_utils/utils_array.erb
++++ b/common/common_utils/utils_array.erb
+@@ -13,15 +13,15 @@
+ ;;;@param (ref int)array 数组变量
+ ;;;@param (int)input 新的尾部元素
+ ;;;@return (int) 新的数组长度
+-@int_array_push(array, input)
++@int_array_push(array, input_)
+ #DIM REF array
+-#DIM DYNAMIC input
++#DIM DYNAMIC input_
+ #FUNCTION
+-    #DIM DYNAMIC i
+-    FOR i, 0, VARSIZE("array")
+-        IF array:i == 0
+-            array:i = input
+-            RETURNF i + 1
++    #DIM DYNAMIC i_
++    FOR i_, 0, VARSIZE("array")
++        IF array:i_ == 0
++            array:i_ = input_
++            RETURNF i_ + 1
+         ENDIF
+     NEXT
+     RETURNF -1
+@@ -33,13 +33,13 @@
+ @int_array_pop(array)
+ #DIM REF array
+ #FUNCTION
+-    #DIM DYNAMIC i
++    #DIM DYNAMIC i_
+     #DIM DYNAMIC _output
+     _output = -1
+-    FOR i, 0, VARSIZE("array")
+-        IF array:i == 0
+-            _output = array:(i - 1)
+-            array:(i - 1) = 0
++    FOR i_, 0, VARSIZE("array")
++        IF array:i_ == 0
++            _output = array:(i_ - 1)
++            array:(i_ - 1) = 0
+             BREAK
+         ENDIF
+     NEXT
+@@ -50,16 +50,16 @@
+ ;;;@param (ref int)array 数组变量
+ ;;;@param (int)input 新的头部元素
+ ;;;@return (int) 新的数组长度
+-@int_array_shift(array, input)
++@int_array_shift(array, input_)
+ #DIM REF array
+-#DIM DYNAMIC input
++#DIM DYNAMIC input_
+ #FUNCTION
+-    #DIM DYNAMIC i
++    #DIM DYNAMIC i_
+     ARRAYSHIFT array, 1, 0
+-    array:0 = input
+-    FOR i, 0, VARSIZE("array")
+-        SIF array:i == 0
+-            RETURNF i
++    array:0 = input_
++    FOR i_, 0, VARSIZE("array")
++        SIF array:i_ == 0
++            RETURNF i_
+     NEXT
+     RETURNF -1
+ 
+@@ -83,11 +83,11 @@
+ #DIM REF array
+ #FUNCTION
+     #DIM DYNAMIC _array_max_len
+-    #DIM DYNAMIC i
++    #DIM DYNAMIC i_
+     _array_max_len = VARSIZE("array")
+-    FOR i, 0, _array_max_len
+-        SIF array:i == 0
+-            RETURNF i
++    FOR i_, 0, _array_max_len
++        SIF array:i_ == 0
++            RETURNF i_
+     NEXT
+     RETURNF _array_max_len
+ 
+@@ -96,15 +96,15 @@
+ ;;;@param (ref str)array 数组变量
+ ;;;@param (str)input 新的尾部元素
+ ;;;@return (int) 新的数组长度
+-@str_array_push(array, input)
++@str_array_push(array, input_)
+ #DIMS REF array
+-#DIMS DYNAMIC input
++#DIMS DYNAMIC input_
+ #FUNCTION
+-    #DIM DYNAMIC i
+-    FOR i, 0, VARSIZE("array")
+-        IF array:i == ""
+-            array:i '= input
+-            RETURNF i + 1
++    #DIM DYNAMIC i_
++    FOR i_, 0, VARSIZE("array")
++        IF array:i_ == ""
++            array:i_ '= input_
++            RETURNF i_ + 1
+         ENDIF
+     NEXT
+     RETURNF -1
+@@ -116,12 +116,12 @@
+ @str_array_pop(array)
+ #DIMS REF array
+ #FUNCTIONS
+-    #DIM DYNAMIC i
++    #DIM DYNAMIC i_
+     #DIMS DYNAMIC _output
+-    FOR i, 0, VARSIZE("array")
+-        IF array:i == ""
+-            _output '= array:(i - 1)
+-            array:(i - 1) '= ""
++    FOR i_, 0, VARSIZE("array")
++        IF array:i_ == ""
++            _output '= array:(i_ - 1)
++            array:(i_ - 1) '= ""
+             BREAK
+         ENDIF
+     NEXT
+@@ -132,22 +132,22 @@
+ ;;;@param (ref str)array 数组变量
+ ;;;@param (str)input 新的头部元素
+ ;;;@return (int) 新的数组长度
+-@str_array_shift(array, input)
++@str_array_shift(array, input_)
+ #DIMS REF array
+-#DIMS DYNAMIC input
++#DIMS DYNAMIC input_
+ #FUNCTION
+-    #DIM DYNAMIC i
++    #DIM DYNAMIC i_
+     #DIM DYNAMIC _end_index
+-    FOR i, 0, VARSIZE("array")
+-        IF array:i == ""
+-            _end_index = i
++    FOR i_, 0, VARSIZE("array")
++        IF array:i_ == ""
++            _end_index = i_
+             BREAK
+         ENDIF
+     NEXT
+-    FOR i, _end_index, 0, -1
+-        array:i '= array:(i - 1)
++    FOR i_, _end_index, 0, -1
++        array:i_ '= array:(i_ - 1)
+     NEXT
+-    array:0 '= input
++    array:0 '= input_
+     RETURNF _end_index + 1
+ 
+ 
+@@ -157,16 +157,16 @@
+ @str_array_unshift(array)
+ #DIMS REF array
+ #FUNCTIONS
+-    #DIM DYNAMIC i
++    #DIM DYNAMIC i_
+     #DIM DYNAMIC _max_len_limit
+     #DIMS DYNAMIC _output
+     _output '= array:0
+     _max_len_limit = VARSIZE("array")
+-    FOR i, 0, _max_len_limit
+-        SIF array:i == ""
++    FOR i_, 0, _max_len_limit
++        SIF array:i_ == ""
+             BREAK
+-        SIF i + 1 < _max_len_limit
+-            array:i '= array:(i + 1)
++        SIF i_ + 1 < _max_len_limit
++            array:i_ '= array:(i_ + 1)
+     NEXT
+     RETURNF _output
+ 
+@@ -177,11 +177,11 @@
+ @str_array_len(array)
+ #DIMS REF array
+ #FUNCTION
+-    #DIM DYNAMIC i
++    #DIM DYNAMIC i_
+     #DIM DYNAMIC _array_max_len
+     _array_max_len = VARSIZE("array")
+-    FOR i, 0, _array_max_len
+-        SIF array:i == ""
+-            RETURNF i
++    FOR i_, 0, _array_max_len
++        SIF array:i_ == ""
++            RETURNF i_
+     NEXT
+     RETURNF _array_max_len
