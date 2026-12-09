@@ -941,9 +941,46 @@ def pack_command(repo: Path, game_row: dict, game_root: Path, profile_cfg: Path,
     return cmd
 
 
+def clean_stale_assets(repo: Path, log: RunLog) -> list:
+    """清掉上一款/上一档遗留的「随包语料资产」中间产物。
+
+    为什么需要：`pack_release.py` 走 `:app:assembleRelease`，而上游 AGP 的
+    `mergeReleaseAssets` 会把 `app/build/generated/gameAssets` 里的**旧游戏资产**一起合并；
+    连续出包（尤其换游戏/换档重试）时同一路径被登记两次，构建直接判红：
+
+        Execution failed for task ':app:mergeReleaseAssets'.
+        > [CSV/Cstr.csv] ...: Error: Duplicate resources
+
+    这不是语料问题、也不是档位问题，是构建目录串味（2026-12-01 Wave2 的 eraAWT 首次踩到，
+    手工清 `generated/gameAssets` + `intermediates/assets` 后 v24 一次过）。批量连跑必须
+    自动清，否则第 2 款起就开始随机失败、还会被误判成「引擎档不兼容」。
+
+    @return 被删除的目录列表（仅用于日志留痕；不存在的目录跳过）。
+    """
+    targets = [
+        repo / "app" / "build" / "generated" / "gameAssets",
+        repo / "app" / "build" / "intermediates" / "assets",
+        repo / "app" / "build" / "intermediates" / "merged_assets",
+    ]
+    removed = []
+    for path in targets:
+        if not path.exists():
+            continue
+        try:
+            shutil.rmtree(path)
+            removed.append(path)
+        except OSError as exc:  # 删不掉不阻断：让构建自己判红，日志留证
+            log.write("[clean] 清残留失败 %s：%s（继续）" % (path, exc))
+    if removed:
+        log.write("[clean] 清残留资产目录 %d 个：%s"
+                  % (len(removed), ", ".join(str(p.relative_to(repo)) for p in removed)))
+    return removed
+
+
 def run_pack(repo: Path, game_row: dict, game_root: Path, profile_cfg: Path,
              out_dir: Path, erbc_dir: Path, env: dict, log: RunLog,
              allow_degraded: bool = False) -> tuple:
+    clean_stale_assets(repo, log)
     cmd = pack_command(repo, game_row, game_root, profile_cfg, out_dir, allow_degraded)
     run_env = dict(env)
     run_env["ERATW_CORPUS"] = str(game_root / "ERB")

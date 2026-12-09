@@ -1684,16 +1684,20 @@ DEMO_MODULE_BUILD_FILE = _engine_path(
     "modgen", "DemoModuleBuild.kt",
 )
 FAMILY_DECLARATIONS_FILE = _engine_path(
-    "mod-family", "src", "main", "kotlin", "com", "eratw", "port",
+    "samples", "family", "src", "main", "kotlin", "com", "eratw", "port",
     "modfamily", "FamilyDeclarations.kt",
 )
 MEMORY_DECLARATIONS_FILE = _engine_path(
-    "mod-memory", "src", "main", "kotlin", "com", "eratw", "port",
+    "samples", "memory", "src", "main", "kotlin", "com", "eratw", "port",
     "modmemory", "MemoryDeclarations.kt",
 )
-# M10-1：Living World Demo 四包声明真源（eratw.lw.*，全部在 :mod-livingworld 一个模块里）。
+# M10-1：Living World Demo 四包声明真源（eratw.lw.*，全部在 :samples:livingworld 一个模块里）。
+#
+# 2026-12-08 引擎同步后布局改名：mod-family/mod-memory/mod-livingworld → samples:*
+# （Kotera settings 里 :mod-registry 不再参与构建）。EraPorter 是裁剪档、不装内置载体，
+# 这些真源在本地通常不存在——判据在函数入口按「裁剪档缺席」整体跳过（见下）。
 LW_DECLARATIONS_DIR = _engine_path(
-    "mod-livingworld", "src", "main", "kotlin", "com", "eratw", "port",
+    "samples", "livingworld", "src", "main", "kotlin", "com", "eratw", "port",
     "modlivingworld",
 )
 LW_CHARACTER_DECLARATIONS_FILE = os.path.join(LW_DECLARATIONS_DIR, "CharacterDeclarations.kt")
@@ -1731,6 +1735,12 @@ def declared_rt2_package_ids() -> tuple:
     ModCarrierRegistry 声明事务），它走 .erbm 容器链，对账面是 rt2_erbm_problems。
     """
     problems = []
+    # EraPorter 裁剪档豁免（2026-12-08 引擎同步后）：本档不装配任何内置 Kotlin 载体
+    # （Kotera 把载体下放成 :samples:* 示例，:mod-registry 工程不再参与构建，设备侧
+    # ModCarrierRegistry 也返回空表）。此时声明真源整体缺席，本判据不适用——
+    # 返回空表而不是判红，否则每款出包都会以 exit 3 索赔「包型不符」。
+    if not os.path.exists(FAMILY_DECLARATIONS_FILE):
+        return [], []
     try:
         with open(FAMILY_DECLARATIONS_FILE, encoding="utf-8") as fh:
             source = fh.read()

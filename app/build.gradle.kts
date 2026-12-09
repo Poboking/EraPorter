@@ -630,10 +630,9 @@ dependencies {
     // Wave 2A：Mod 领域的纯 JVM 宿主机层（ModStore / 文案表 / zip 闸 / 诊断面），
     // 经 :platform 的 api 也已可见，这里显式声明是为了让 app 自己直接吃到的面有据可查。
     implementation(project(":mod-host"))
-    // RT2-B②：Kotlin mod 载体注册表的组合根。2026-11-16 起名单由 :mod-registry 构建期
-    // 扫 @ModCarrier 生成（ModRegistry.carriers），不再在 app 里逐个点名载体模块；
-    // 各载体模块仍只 api :mod-api（F1 判据），core-vm 不从它们漏进宿主。
-    implementation("com.eratw.port:mod-registry")
+    // RT2-B②：Kotlin mod 载体注册表的组合根。2026-12-08 上游同步后 :mod-registry 不再作为
+    // 独立工程参与构建（Kotera 侧把载体下放成 :samples:* 示例）；EraPorter 是裁剪档，
+    // 不装配内置载体，故此处不再依赖注册表。若将来要恢复载体，改用 himera-runtime 口径接入。
     coreLibraryDesugaring(libs.desugar.jdk.libs.nio)
     // 壳层 Compose：只用于输入条 / 右侧选项栏 / 覆盖层 / 设置入口；游戏画面仍是
     // CanvasConsoleView（经 AndroidView 嵌入），渲染与命中路径零改动。
@@ -655,11 +654,11 @@ dependencies {
     // :tools:erbcc 的 ErbModuleCompiler / SignatureExport。test-only，不进 APK。
     testImplementation("com.eratw.port:erbcc")
     // 载体白盒集成测试（ModCarrierRegistryTest / ModHeirWireTest / ModArbitrationRoundWireTest
-    // 等直读 FamilyMod / CharacterMod 的实例面）：:mod-registry 的载体依赖已改 implementation
-    // 做生产面编译期隔断，测试源集要自己点名。test-only：不进 APK，也不进生产编译面。
-    testImplementation("com.eratw.port:mod-family")
-    testImplementation("com.eratw.port:mod-memory")
-    testImplementation("com.eratw.port:mod-livingworld")
+    // 等直读 FamilyMod / CharacterMod 的实例面）：test-only，不进 APK，也不进生产编译面。
+    // 2026-12-08 上游同步后坐标改名：mod-family/memory/livingworld → samples-*。
+    testImplementation("com.eratw.port:samples-family")
+    testImplementation("com.eratw.port:samples-memory")
+    testImplementation("com.eratw.port:samples-livingworld")
     // T2-63：把随包的 baseline profile 在「非 Android 12」机型上真正落地。
     //
     // APK 里的 `assets/dexopt/baseline.prof` 只有 API 31+（Android 12）由 dex2oat 在**安装时**

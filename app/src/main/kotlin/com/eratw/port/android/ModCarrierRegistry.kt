@@ -1,7 +1,6 @@
 package com.eratw.port.android
 
 import com.eratw.port.modapi.EraMod
-import com.eratw.port.modapi.registry.ModRegistry
 import java.io.File
 
 /**
@@ -38,7 +37,25 @@ import java.io.File
 object ModCarrierRegistry {
 
     /**
-     * 编译进 APK 的 Kotlin mod 载体名单（来源 = `ModRegistry`；顺序 = 按 packageId 升序的 install 序）。
+     * 编译进 APK 的 Kotlin mod 载体名单。
+     *
+     * ## 2026-12-08 引擎同步后的空表
+     *
+     * `ModRegistry.carriers` 原先由 Kotera 的 `:mod-registry` 工程构建期扫描 `@ModCarrier`
+     * 生成；那次同步把载体下放成 `:samples:*` 示例、注册表生成迁到上游壳层自有的
+     * `:himera-runtime`，Kotera 不再导出 `com.eratw.port.modapi.registry.ModRegistry`。
+     *
+     * EraPorter 是裁剪档：打包的是第三方 era 语料，**不装配任何内置 Kotlin 载体**
+     * （旧注册表在旧 pin 下只列出 Kotera 侧样例模块）。因此这里返回空表即可，
+     * 调用方语义不变（空表 ⇒ `modProviders` 为空 ⇒ 不装任何内置载体）。
+     */
+    private val carriers: List<Carrier> = emptyList()
+
+    /** 载体声明的最小投影（packageId + apiVersion + 实例工厂）。 */
+    private class Carrier(val packageId: String, val apiVersion: Int, val newMod: () -> EraMod)
+
+    /**
+     * 编译进 APK 的 Kotlin mod 载体名单（顺序 = 按 packageId 升序的 install 序）。
      *
      * [gameRoot] 只为读 `mods/rt2/` 的停用标记（[ModEnablement]）：被玩家关掉的载体连实例
      * 都不建，与数据包侧「manifest + `.erbm` 一起摘掉」同一语义（批2-3）。
@@ -46,9 +63,9 @@ object ModCarrierRegistry {
     fun providers(gameRoot: File): List<Pair<String, EraMod>> {
         val disabled = ModEnablement.disabledPackageIds(ModEnablement.rt2Dir(gameRoot))
         if (disabled.isEmpty()) {
-            return ModRegistry.carriers.map { carrier -> carrier.packageId to carrier.newMod() }
+            return carriers.map { carrier -> carrier.packageId to carrier.newMod() }
         }
-        return ModRegistry.carriers.mapNotNull { carrier ->
+        return carriers.mapNotNull { carrier ->
             if (carrier.packageId in disabled) null else carrier.packageId to carrier.newMod()
         }
     }
@@ -58,14 +75,10 @@ object ModCarrierRegistry {
      *
      * 与 [providers] 同一构造口径（每取一次 `newMod()` 一个新实例、状态不跨调用复用），
      * 只是按 packageId 定取；停用标记（[ModEnablement]）同样先查——玩家关掉的载体不建实例。
-     * 不在册 / 已停用 / packageId 形状不合法 ⇒ null（调用方据此不投递重装请求）。
-     *
-     * 为什么可重装只认载体：回滚态条目的替换要求「同一 packageId 有可再装载的 mod 实例」，
-     * 内置载体的声明 object 无状态、可反复 `newMod()`；导入包/数据包的实例来自导入链，
-     * 会话内没有等价的廉价再取口（那是「重开一局 / 重新导入」的语义）。
+     * 不在册 / 已停用 ⇒ null（调用方据此不投递重装请求）。本档空表 ⇒ 恒 null。
      */
     fun providerFor(gameRoot: File, packageId: String): EraMod? {
-        val carrier = ModRegistry.carriers.firstOrNull { it.packageId == packageId }
+        val carrier = carriers.firstOrNull { it.packageId == packageId }
         val disabled = packageId in ModEnablement.disabledPackageIds(ModEnablement.rt2Dir(gameRoot))
         return if (carrier == null || disabled) null else carrier.newMod()
     }
@@ -73,11 +86,9 @@ object ModCarrierRegistry {
     /**
      * 版本读数用的声明表（VS-1）：packageId → 作者声明的 `EraMod.apiVersion`。
      *
-     * 只读 `ModCarrierDeclaration.apiVersion`——它就是「不造实例就能读的诊断入口」；
-     * **绝不**在这里 `newMod()`：设置页在总闸关着时也会读它，而「关态一个对象都不建」的 B1
-     * 判据延伸到载体实例（见类 KDoc）。`dataVersion` 没有声明级入口，读数面因此只从装载门的
-     * 失败原因里取（见 [ModVersionReadout]）。
+     * 只读声明级 `apiVersion`；**绝不**在这里 `newMod()`：设置页在总闸关着时也会读它。
+     * 本档空表 ⇒ 恒空。
      */
     fun versionDeclarations(): List<Pair<String, Int>> =
-        ModRegistry.carriers.map { carrier -> carrier.packageId to carrier.apiVersion }
+        carriers.map { carrier -> carrier.packageId to carrier.apiVersion }
 }

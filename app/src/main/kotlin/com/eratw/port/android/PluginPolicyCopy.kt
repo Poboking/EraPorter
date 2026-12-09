@@ -1,7 +1,5 @@
 package com.eratw.port.android
 
-import com.eratw.port.core.policy.DisabledErbPatchCatalog
-
 /**
  * 补丁/插件策略域的玩家面文案表（PLUGIN-POLICY，2026-11-07，三语；第二轮改为整体禁载）。
  *
@@ -39,11 +37,13 @@ data class PluginPolicyCopy(
     val aiChatName: String,
 ) {
     /**
-     * 目录 id → 本档展示名。**只认引擎目录里的 id**（[DisabledErbPatchCatalog]），
+     * 目录 id → 本档展示名。**只认 [PluginPolicyCatalog.all] 里的 id**，
      * 新增条目漏补三语文案键直接炸，不让裸 id 上屏冒充文案（AGENTS.md §6）。
+     *
+     * 2026-12-08 起目录在裁剪档为空（禁载改为编译期清单），这里保留单一映射点：
+     * 将来若重新引入可列条目，在 when 分支里补 id 即可；未映射仍然 fail-closed。
      */
     fun nameFor(id: String): String = when (id) {
-        DisabledErbPatchCatalog.AI_CHAT.id -> aiChatName
         else -> error("PluginPolicyCatalog 条目 $id 未映射 PluginPolicyCopy 文案键（补三语键）")
     }
 

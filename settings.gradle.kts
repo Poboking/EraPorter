@@ -44,13 +44,14 @@ includeBuild("Kotera") {
         substitute(module("com.eratw.port:core-vm")).using(project(":core-vm"))
         substitute(module("com.eratw.port:render")).using(project(":render"))
         substitute(module("com.eratw.port:erbcc")).using(project(":tools:erbcc"))
-        // SQLite 真实驱动适配器与 RT2 Mod SDK（mod-*）都在引擎仓，纯 JVM。
+        // SQLite 真实驱动适配器与 Mod SDK 都在引擎仓，纯 JVM。
+        // Kotera 2026-12-08 同步后改名：:mod-api → :himera-api（发布坐标仍叫 mod-api），
+        // mod-family/memory/livingworld → samples:*（坐标 samples-*）；:mod-registry 已不再
+        // 作为独立工程参与构建（EraPorter 裁剪档不使用内置载体注册表）。
         substitute(module("com.eratw.port:sqlite-adapter")).using(project(":sqlite-adapter"))
-        substitute(module("com.eratw.port:mod-api")).using(project(":mod-api"))
-        substitute(module("com.eratw.port:mod-family")).using(project(":mod-family"))
-        substitute(module("com.eratw.port:mod-memory")).using(project(":mod-memory"))
-        substitute(module("com.eratw.port:mod-livingworld")).using(project(":mod-livingworld"))
-        // 内置载体注册表由引擎仓扫描 @ModCarrier 生成，壳层只消费。
-        substitute(module("com.eratw.port:mod-registry")).using(project(":mod-registry"))
+        substitute(module("com.eratw.port:mod-api")).using(project(":himera-api"))
+        substitute(module("com.eratw.port:samples-family")).using(project(":samples:family"))
+        substitute(module("com.eratw.port:samples-memory")).using(project(":samples:memory"))
+        substitute(module("com.eratw.port:samples-livingworld")).using(project(":samples:livingworld"))
     }
 }

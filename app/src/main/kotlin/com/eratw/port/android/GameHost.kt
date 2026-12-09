@@ -71,7 +71,6 @@ import com.eratw.port.core.loader.BootMetadata
 import com.eratw.port.core.loader.ProgramLoader
 import com.eratw.port.core.mod.EraA3AssetOverlay
 import com.eratw.port.core.patch.ModuleLinker
-import com.eratw.port.core.policy.ErbPatchPolicy
 import com.eratw.port.core.proc.BeginType
 import com.eratw.port.core.proc.BootViewMetrics
 import com.eratw.port.core.proc.EchoInputMode
@@ -2558,9 +2557,11 @@ class GameHost(
 
     private fun wireCorpusNativeMethods(session: GameSession) {
         val registry = nativeMethods(session.store.aux)
-        val absent = ErbPatchPolicy.absentNativeMethodNames()
-        registry.markPolicyAbsent(absent)
-        Log.i(TAG, "CALLSHARP 本地方法表（本版无 .NET 插件）：注册 ${registry.names()} · 策略禁用 $absent")
+        // 2026-12-08 引擎同步：运行期「策略缺席位」（markPolicyAbsent / absentNativeMethodNames）
+        // 已随 ErbPatchPolicy 重构移除 —— ERB 整体禁载改为**编译期**一次性生效
+        // （`specs/erb-disable.list` + erbcc `--erb-disable`，命中脚本零切片、标签留空体）。
+        // 于是这里不再需要向注册表标缺席位，只保留一条可观测的装配日志。
+        Log.i(TAG, "CALLSHARP 本地方法表（本版无 .NET 插件）：注册 ${registry.names()}")
     }
 
     /**
