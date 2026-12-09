@@ -1,4 +1,11 @@
-# EraPorter 批量出包 FAIL 证据（2026-12-01；2026-12-01 Wave2 收口订正）
+# EraPorter 批量出包 FAIL 证据（2026-12-01；2026-12-09 引擎同步复测）
+
+> **2026-12-09 复测记录**：引擎 pin 升到 Kotera `e290b3835`（12-08 上游同步）后，
+> 13 款 PASS 全部在同一 pin 上重出（见 `PACK-REPORT.md`）；本文件剩下的 2 款
+> （eramegaten / eratohoymaem）用新引擎按 v24_1824 档复测，**仍然编译失败、报错签名不变**
+> （eramegaten 仍 `ArgSubscriptOnlyConst`，eratohoymaem 仍引号未闭合/保留名/`STRLENS %…%`），
+> 结论与下文一致：不是引擎或流水线问题，属语料侧缺陷 / unknown-fork。
+
 
 - **归因口径（收口复判）**：A1 = 语料缺 ERB 层（可补层）；A2 = 原生扩展（目标自定义引擎的 exe 原生符号，compat 补层可解）；A3 = 档位能力（命令 / 保留名 / 内建名，需 Engine Profile 按档收窄）；A4 = 未知 fork 不兼容（无锚 / 原版同拒，净不可修）；C = erbcc 编码器缺陷。
 - **分流结论**：15 款 -> **PASS 13**（既有 8 包 + akumamaid 1.0.2+3 + Wave2 的 eraAWT/eraMaouEx strict + Wave3 rorona 声明式补丁 + Wave4 erafgok 原生层补 ERH/erasqc VARS 调试面 allowlist）/ **未成 2**（A4×2 = eramegaten / eratohoymaem，均四树同拒或依赖全量符号表状态、无落地补丁证据）。
