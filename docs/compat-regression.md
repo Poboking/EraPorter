@@ -168,7 +168,10 @@ JSON 期望字段：`schema id apk sha256 load_ok config_ok probe_ok errors[] du
 
 ## 9. 已知限制 / TODO
 
-- `validate` 阶段依赖 lane-21 落地；未落地时全量矩阵为 `PASS(TODO)`。
-- `smoke` 阶段依赖 lane-24 落地；未落地/无 APK 时记 TODO。
+- ~~`validate` 阶段依赖 lane-21 落地~~ → **已落地**（lane-21 / lane-24 收尾，2026-12-09 回读）：
+  `validate` 直接调 `batch/validate_port.py --all`，六条不变量全量矩阵已为实测值，
+  不再是 `PASS(TODO)`；`smoke` 直接调 `devtools/verify_apk_smoke.py`，
+  无 APK 的款（legacy / 未出包）按 `SKIP`/`WARN pending` 记，不再整体 TODO。
 - `compat.yaml` 解析是行级轻量实现：若 schema 未来改成 flow 风格（`compat: {...}`）需同步扩展。
-- `--compile` 的真出包路径依赖本机 Kotera 工具链与 `C:/game` 语料；离线自测见 STATE 记录。
+- `--compile` 的真出包路径依赖本机 Kotera 工具链与 `C:/game` 语料（离线环境只能跑 validate/dry-run 两段）；离线自测见 STATE 记录。
+- `--compile` 一次只允许一款（`--ids` 必须恰好一个），且必须先抢共享 build slot（`build_slot.py acquire`，`finally` 释放）：与其它 gradle 构建并行会互相拖慢数倍。

@@ -78,7 +78,7 @@ sha256/字节数与实物是否一致、PASS 行是否都有 APK（不通过退�
 - 本仓是「app 仓 + Kotera 子模块」布局，而部分 `devtools/` 脚本按旧单仓路径找 `specs/`。
   `batch/build_all.py` 出包期间会临时把 `<仓根>/specs` 接到 `Kotera/specs`，结束即摘除（不落常驻文件）；
   若 `specs/` 已由人放好则原样使用。出包脚本真被修好后此桥自动变成无害冗余。
-- 默认 `--offline --no-update --allow-debug-sign`：**不上报、不内置更新源、debug 签名**，只适合内测。
+- 默认 `--offline --no-update --allow-debug-sign`：**不上报、不内置更新源**；`--allow-debug-sign` 只是出包脚本的参数名，**不等于用 debug 证书签名**——本批 14 包实测签名证书为发布证书 `CN=eratw-android-port, OU=release, O=eratw-port, C=CN`（`apksigner verify --print-certs` 读数，SHA-256 `e2fad8c6342ca97a…`），仍只适合内测分发。
 - 出包期间**不要同机并行其它 Gradle 构建**（会互相拖慢数倍）。
 - 游戏根里的 `.git` / 存档 / 多余文件会被一并考虑进随包资源，发行前建议用干净的玩家树。
 - 签名/版本：第三方包版本线各自从 `1.0.0+1` 起算（`devtools/game-versions.json`），与 eraTW 的包名/版本线互不覆盖。
@@ -87,7 +87,7 @@ sha256/字节数与实物是否一致、PASS 行是否都有 APK（不通过退�
 
 - 本仓壳层来自 [eratw-pocket](https://github.com/Poboking/eratw-pocket)，遵循 **GPL-3.0**（见 [LICENSE](LICENSE)），
   原作者 Poboking 及贡献者。本仓是 `eratw-pocket@087e9a952` 的冻结 fork。
-- 引擎仓 [Kotera](https://github.com/Poboking/Kotera) 遵循 **MIT**（见 `Kotera/LICENSE`），子模块 pin `6be2a60f3`。
+- 引擎仓 [Kotera](https://github.com/Poboking/Kotera) 遵循 **MIT**（见 `Kotera/LICENSE`），子模块 pin `6fffe0e2a4de5b6f15b5dd2c7120e47edd2cfc12`（`git submodule status` 回读）。
 - 本仓**不包含任何游戏数据**；游戏内容版权归各自原作者，请自行合法获取。
 
 ---

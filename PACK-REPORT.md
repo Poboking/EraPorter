@@ -1,7 +1,7 @@
 # EraPorter 出包报告（2026-12-09 引擎同步版 + eratohoymaem 补层）
 
 - 候选 15 款 -> **可安装 14 款** / **未成 1 款**
-- 引擎：Kotera 子模块 pin **e290b3835**（2026-12-08 上游同步：PERF-PACK 增量、DEBUG-API P1/P2、render-jvm 下沉、desktop 帧泵），EraPorter 侧完成改名接线与裁剪档适配
+- 引擎：Kotera 子模块 pin **6fffe0e**（即 `6fffe0e2a4de5b6f15b5dd2c7120e47edd2cfc12`，`git submodule status` 回读；2026-12-08 上游同步：PERF-PACK 增量、DEBUG-API P1/P2、render-jvm 下沉、desktop 帧泵），EraPorter 侧完成改名接线与裁剪档适配
 - 本批全部 14 个包在 2026-12-09 用同一引擎 pin 重出，版本号统一为 `1.0.x+N` 递增口径
 - APK 归档：`out/<id>/`（不入公开仓）；清单：`MANIFEST.tsv` / `out/MANIFEST.tsv`
 - 公开仓：https://github.com/Poboking/EraPorter
@@ -38,16 +38,21 @@
 
 另：旧记录里的「TR_* 缺层」是误判 —— 全语料 1239 个 `.ERB/.ERH` 里 `TR_*` 标识符 **0 个**。细节与复现命令见 `ports/eratohoymaem/NOTES.md`。
 
-## 本批引擎档变化（4 款，需知悉）
+## 本批引擎档变化（7 款，需知悉）
 
-新引擎把若干语料在**更接近原版**的档位上就编译通过了，批量流水线按 engine_try 顺序取首个通过档，于是这 4 款的最终档位比上一版前移：
+新引擎把若干语料在**更接近原版**的档位上就编译通过了，批量流水线按 engine_try 顺序取首个通过档，于是这 7 款的最终档位与上一版不同（eraav / erainschool / erakancolle / eratohoreverse 前移到 v24_1824，erafl / eraocg2 前移到 em_ee_1824_v22；erasqc 本批落在 em_ee_1824_v22，其 engine_try 首项从来就是 em_ee_1824_v22）：
 
 | id | 上一版档位 | 本版档位 |
 |---|---|---|
+| eraav | em_ee_1824_v22 | v24_1824 |
 | erafl | snake_4981 | em_ee_1824_v22 |
 | erainschool | em_ee_1824_v22 | v24_1824 |
 | erakancolle | em_ee_1824_v22 | v24_1824 |
 | eraocg2 | snake_4981 | em_ee_1824_v22 |
+| erasqc | v24_1824 | em_ee_1824_v22 |
+| eratohoreverse | em_ee_1824_v22 | v24_1824 |
+
+以上为 `out/<id>/build-result.json` 的 `engine_profile` 实测印章；`ports/<id>/compat.yaml` 的 `engine.profile` 与 `engine.config.json` 已按印章同步（2026-12-10 声明闸收口）。
 
 这不是判据放宽导致的误通过：编译为 strict 档 0 失败，且每款都跑过 vmdbg 冒烟（加载 + 配置 + 真实函数探针）。若要强行锁回旧档位，把 `batch/games.tsv` 的 `engine_try` 首项改成旧档再重出即可。
 
@@ -68,4 +73,4 @@ eramegaten 用新引擎（v24_1824 档）复测仍失败、报错签名与上一
 
 1. 真机抽样：14 个包各抽 1 台设备验证启动与首个事件（本机无设备，桌面 VM 冒烟已过）。
 2. eramegaten 登记为已知限制（原版同拒，不投入语义放宽）；若要再试，只有「补全符号表 + 把 2 处原型写法降到兼容档」两条路，收益低。
-3. 工具链：上游 12-08 的 PERF-PACK-SPEED（fat-APK 后置追加）与 Rust 编译链尚未接进 EraPorter，是下一轮提速的主菜。
+3. 工具链：**PERF-PACK-SPEED R3 已落**（`8f8997b`，akumamaid 出包段 284s → 191s），只剩 Rust 编译链换链一项待接，是下一轮提速的主菜。

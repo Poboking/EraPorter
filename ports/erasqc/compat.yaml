@@ -1,11 +1,11 @@
 # ports/erasqc/compat.yaml —— 唯一兼容声明（COMPAT-ARCH-CONTRACT v1 / schema 1）
-# engine.profile = v24_1824（三档严格编译读数逐条相同，11 条失败全部为 VARS 调试面
-#   原版同拒；out/erasqc 重出包后印章覆盖此声明。engine.config.json 已是 em_ee/1824+v22+EMv18+EEv57）。
+# engine.profile = 实际出包印章 em_ee_1824_v22（out/erasqc/build-result.json engine_profile；
+#   MANIFEST.tsv 回读同值；engine.config.json 同步为 em_ee/1824+v22+EMv18+EEv57）。
 # strict 档：无 compat/erb、无 patches；仅 11 条 VARS 调试切片走 degraded allowlist。
 schema: 1
 id: erasqc
 engine:
-  profile: v24_1824
+  profile: em_ee_1824_v22
   try: [em_ee_1824_v22, v24_1824, snake_4981]
 compat:
   erb: []

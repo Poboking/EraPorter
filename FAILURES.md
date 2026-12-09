@@ -1,6 +1,6 @@
 # EraPorter 批量出包 FAIL 证据（2026-12-01；2026-12-09 引擎同步复测；2026-12-09 eratohoymaem 转 PASS）
 
-> **2026-12-09 二次复测记录（14/15）**：引擎 pin 升到 Kotera `e290b3835`（12-08 上游同步）后，
+> **2026-12-09 二次复测记录（14/15）**：引擎 pin 从 `6be2a60f3` 升到 `e290b3835`（12-08 上游同步；此后又经 `b2d7d79` → `6fffe0e`，2026-12-10 起再叠 Rust 腿同步 `7d2a3b6`）后，
 > 13 款 PASS 全部在同一 pin 上重出；**eratohoymaem 本轮转 PASS**（strict 编译 0 失败、degraded = 0）：
 > 旧记录里的「TR_* 缺层」是误判（全语料 `TR_*` 标识符 0 个），真实失败面是「v24 命令面缺
 > `TRYCALLFORMF`/`UPDATECHECK`」+「2 处语料笔误」+「21 条局部变量撞 Emuera 系统变量名」，
@@ -13,7 +13,7 @@
 - **归因口径（收口复判）**：A1 = 语料缺 ERB 层（可补层）；A2 = 原生扩展（目标自定义引擎的 exe 原生符号，compat 补层可解）；A3 = 档位能力（命令 / 保留名 / 内建名，需 Engine Profile 按档收窄）；A4 = 未知 fork 不兼容（无锚 / 原版同拒，净不可修）；C = erbcc 编码器缺陷。
 - **分流结论**：15 款 -> **PASS 14**（既有 8 包 + akumamaid 1.0.2+3 + Wave2 的 eraAWT/eraMaouEx strict + Wave3 rorona 声明式补丁 + Wave4 erafgok 原生层补 ERH/erasqc VARS 调试面 allowlist + Wave5 eratohoymaem 换 em_ee 档 + 8 份声明式补丁）/ **未成 1**（eramegaten：`ArgSubscriptOnlyConst` 四树同拒 + 全量符号表差异）。
 - **归因依据**：C:/DSH/compat-series/verify/a-preflight-summary.md（19 个语料根 / 44,424 文件 / 459,799 符号的定义索引 + exe 原生符号探针）、C:/DSH/compat-series/verify/ATTRIBUTION-CORRECTION.md（Eremuera / IM / 0.22 三处旧归因作废）、C:/DSH/compat-series/out/A-VERIFY.md（akumamaid 重出包 + 复验）、C:/DSH/compat-series/out/WAVE2-PACKS.md（Wave2 eraAWT / eraMaouEx 重出读数与 APK 校验）。
-- 环境：Windows / JDK 17 / Android SDK / Kotera 子模块 6be2a60f3 / Python 3.14 + PyYAML；
+- 环境：Windows / JDK 17 / Android SDK / Kotera 子模块（本批出包时 pin 见 MANIFEST 与 `git submodule status`；2026-12-09 出包档为 `e290b3835`，现行 pin 已前移）/ Python 3.14 + PyYAML；
   出包参数固定 --foreign-corpus --offline --no-update --allow-debug-sign --no-seed-qol-db --no-require-seed-qol-db。
   引擎档按 v24_1824 -> em_ee_1824_v22 -> snake_4981 自动回退；完整证据见 out/<id>/build.log。
 

@@ -292,33 +292,42 @@ python devtools/compat_regression.py --ids <id> [--compile] [--smoke]
 |---|---|---|
 | `batch/compat_model.py` | **已落地**（lane-21）：compat.yaml 唯一语义层（解析/校验/staging/补丁预演） | `python -c "import sys;sys.path.insert(0,'batch');import compat_model;print('ok')"` |
 | `batch/validate_port.py` | **已落地**（lane-21）：契约 §2 六条不变量的**后置**闸（读 build-result/APK） | `python batch/validate_port.py --all` |
-| `ports/<id>/compat.yaml` | **10/15 已声明**，5 款 legacy（均为 FAIL:A4 端口）仍走默认空 manifest | `python batch/validate_port.py --all` 的 inv0 行 |
+| `ports/<id>/compat.yaml` | **14/15 已声明**，只剩 eramegaten 1 款 legacy（FAIL:A4，无 compat.yaml）走默认空 manifest | `python batch/validate_port.py --all` 的 inv0 行 |
 | `compat/erb/` 迁移 | akumamaid 已迁完（1 个目录）；当前无其他补层 | `python batch/validate_port.py --port akumamaid` |
-| `compat/patches/` | 目录尚未出现，**在册补丁 0 份**（候选项缺锚，见 §2） | `Get-ChildItem ports/*/compat/patches` |
-| `batch/build_all.py` 消费 compat.yaml | **未接线（过渡态）**：仍只认旧 `compat/*.ERB` + `parse-allowlist.tsv`；对 akumamaid 的 dry-run 仍打印「补层：无」 | `python batch/build_all.py --dry-run --only akumamaid` |
+| `compat/patches/` | **已落地**：在册补丁 **9 份**（eratohoymaem 8 份 + rorona 1 份），每份都带 `文件:行号` 锚跑过 inv2/inv3 | `Get-ChildItem ports/*/compat/patches` |
+| `batch/build_all.py` 消费 compat.yaml | **已落地（lane-21 收尾，2026-12-09 回读）**：import `compat_model`，按 manifest 跑 stage→erb→patches 五段，dry-run 与真出包同一份 manifest 口径 | `python batch/build_all.py --dry-run --only akumamaid`（打印补层/补丁/staging 实际条目） |
 | `devtools/verify_apk_smoke.py` | **已落地**（lane-24）：契约 §4 统一验证接口 | `python devtools/verify_apk_smoke.py --help` |
 | `devtools/compat_regression.py` | **已落地**（lane-26）：validate → dry-run →（可选）compile/smoke 回归闸 | `python devtools/compat_regression.py --ids akumamaid` |
 | `batch/selftest_compat.py` | **本 lane 已落地**：六条不变量负例/正例 + 与官方模型对账 | `python batch/selftest_compat.py` |
 
 实测快照（同一时点）：
 
-- `validate_port.py --all`：15 款 → **compat.yaml 已声明 10 / legacy 5；FAIL 0；WARN 15**
-  （WARN 面 = I5「旧包未记录源哈希」+ I6「尚无冒烟证据」，重出 + 冒烟后闭合；`--strict` 收口时把 WARN 当红）。
-- `compat_regression.py --ids akumamaid`：`validate=PASS / dry_run=TODO` ——
-  TODO 的原因就是上表「build_all 未消费 compat.yaml」的过渡态，**接线后自动变硬闸**。
+- `validate_port.py --all`：15 款 → **compat.yaml 已声明 14 / legacy 1；FAIL 0；WARN 1**
+  （2026-12-10 声明闸收口回读：唯一 WARN 是 eramegaten 的 legacy `inv5-pristine`「未出包 ⇒ 无源哈希记录」，
+  属预期；历史快照曾是「已声明 10 / legacy 5；WARN 15」，其 WARN 面 I5+I6 已随重出与冒烟证据闭合）。
+- `compat_regression.py --ids akumamaid`：`validate=PASS / dry_run=PASS`（2026-12-10 回读：
+  validate 3997ms、dry_run 400ms；汇总「1 款 —— PASS 1 / PASS(TODO) 0 / FAIL 0」）——
+  接线前的 `dry_run=TODO` 是「build_all 未消费 compat.yaml」的过渡态，现已变硬闸。
 - akumamaid 既有 PASS 读数（`out/akumamaid/build-result.json`，只复述不重算）：
   `engine_profile=v24_1824`、`compat_files=["COMPAT_TR.ERB"]`、`degraded_slices=11`、
   `version=1.0.2+3`、`apk_bytes=112,254,252`、sha256 `3158f4cb…`。
+  （2026-12-09 重出后现值为 `version=1.0.6+7`、`apk_bytes=112,412,856`、sha256 `942f21d1…`，
+  以 `out/MANIFEST.tsv` 为准；本行历史读数仅供对账。）
 - eraMaouEx 既有 PASS 读数（`batch/games.tsv` notes）：strict、无 compat/allowlist、degraded 0，
-  327 文件 / 2172 切片 / 失败 0；`1.0.1+2`、44,251,527 B、sha256 `4b2913e4…`。
+  327 文件 / 2172 切片 / 失败 0；`1.0.1+2`、44,251,527 B、sha256 `4b2913e4…`
+  （本批重出后现值 `1.0.2+3`、42.3 MB / 44,321,191 B、sha256 `18ff9350…`）。
 
-**接线待办**（不归本文档改，写在这里防丢）：
+**接线清单**（原「接线待办」，逐条回读后收口；**已落地 = lane-21 收尾，2026-12-09 回读**）：
 
-1. `build_all.py` 接 `compat_model`：按 manifest 决定 staging/overlay/patches/allowlist，
-   并在 `out/<id>/compat.txt` 里记补丁与源哈希（lane-21 面）。
-2. 首份在册补丁：等某个 A4/语料缺陷项拿到 C# 锚后，按 §4.2 登记，并同步 `expected_removed_failures`。
-3. WARN 面：重出后 `inv5-pristine` 会带上源哈希；每条 PASS 包补一次
-   `verify_apk_smoke` 证据后 `inv6-smoke` 闭合。
+1. **已落地**：`build_all.py` 已接线 `compat_model`——按 manifest 决定 staging/overlay/patches/allowlist，
+   跑 stage→erb→patches 五段，并在 `out/<id>/compat.txt` 里记补丁与源哈希。
+   回读：`python batch/build_all.py --dry-run --only eratohoymaem`（补层 0 / 补丁 8 / 源哈希有值）。
+2. **已落地**：在册补丁 **9 份**（eratohoymaem 8 份 + rorona 1 份），均按 §4.2 登记
+   `expected_removed_failures`，`anchor` 一律 `文件:行号` 形态（无空串、无裸 TODO）。
+   回读：`python batch/validate_port.py --port eratohoymaem`（inv2 fuzz=0 + inv3 reason/anchor 全 PASS）。
+3. **部分落地**：`inv5-pristine` 已在 **14 款** PASS（14 个已声明端口全部与出包记录 `source_corpus_sha256` 对上；
+   只剩 eramegaten 无出包印章、属 legacy 预期 WARN）；`inv6-smoke` 由 lane-24 的 `devtools/verify_apk_smoke.py` 覆盖已出包包体。
+   **仍未完成**：新补丁 / 新档位落盘后要重出并再回读一次 `inv5`-`inv6` 收口，以及 `--strict` 全绿（当前 1 条 legacy WARN 仍在）。
 
 ### 9.1 复测补记（2026-12-02T12:5x+08:00 lane-31，命令回读，覆盖上文过时快照）
 
@@ -337,6 +346,10 @@ python devtools/compat_regression.py --ids <id> [--compile] [--smoke]
 - **修正 §4.2 的「在册补丁 0 份」提示**：该句描述的是 2026-12-01 快照；首份
   rorona 声明式补丁由并行 lane 处理，落盘后按 §4.2 字段登记并回读 `inv2/inv3`，不要据此文
   断言当下补丁数。
+- **2026-12-10 声明闸收口补记**：本节 9.1 的读数一律为 2026-12-02 历史值；7 款档位声明
+  （eraav / erafl / erainschool / erakancolle / eraocg2 / erasqc / eratohoreverse）已按
+  `out/<id>/build-result.json` 的 `engine_profile` 实测印章同步，旧读数（如 eraav 记 `em_ee_1824_v22`）
+  以 §9 表与 `PACK-REPORT.md` 的档位变化表为准。
 
 ---
 

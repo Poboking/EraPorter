@@ -1,12 +1,13 @@
 # ports/erafl/compat.yaml —— 唯一兼容声明（COMPAT-ARCH-CONTRACT v1 / schema 1）
-# engine.profile = 实际出包印章 snake_4981（MANIFEST.tsv engine_profile；build_all 按档回退出包）；
+# engine.profile = 实际出包印章 em_ee_1824_v22（out/erafl/build-result.json engine_profile；MANIFEST.tsv 回读同值）；
 # engine.try = batch/games.tsv 的 engine_try 回退顺序。
 # strict：无 compat/erb、无 patches、无 allowlist。
 schema: 1
 id: erafl
 engine:
-  profile: snake_4981
-  try: [v24_1824, em_ee_1824_v22, snake_4981]
+  profile: em_ee_1824_v22
+  # 契约「profile 建议排首」：原 try=[v24_1824, em_ee_1824_v22, snake_4981]，本批印章在 em_ee，已把 profile 调到首位；回退集合不变。
+  try: [em_ee_1824_v22, v24_1824, snake_4981]
 compat:
   erb: []
   patches: []
