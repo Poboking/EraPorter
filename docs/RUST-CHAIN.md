@@ -403,3 +403,15 @@ python batch\parity_audit.py --only erafl --keep # 单款 + 保留产物
 - **一处审计都没跑成会返回 2 而不是 0**（避免「全 SKIP 却报 PASS」的假绿）。
 
 2026-12-11 首跑读数：`eraav / eraqueenaplus / eramaouex / eraawt / eraocg2 / eratohoreverse / erafl` **7/7 OK**（`eratohoymaem` 因需 staging 跳过）。
+
+### 9.2 一条命令跑完四条闸：`batch/gates.py`
+
+```powershell
+python batch\gates.py                  # 1 manifest + 2 登记审计 + 3 红线（实测 ~39 s）
+python batch\gates.py --fast           # 只跑 manifest 自洽（~2 s）
+python batch\gates.py --with-validate  # 再加 15 款声明闸（最贵）
+```
+
+顺序刻意按「便宜的先跑」排，任一步红立刻停：`manifest --check`（2 s）→ `parity_audit`（12 s）→ `redline_check`（25 s，峰值 9 GB）→ `validate_port --all`（默认关）。
+
+**任何 erbcc-rs 改动的交付前动作就是这一条**（而不是各自记着跑哪几条）。2026-12-11 首跑：三步全 PASS，累计 38.5 s。
