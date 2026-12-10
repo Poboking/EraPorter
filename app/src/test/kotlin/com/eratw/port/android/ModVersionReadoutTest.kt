@@ -5,7 +5,6 @@ import com.eratw.port.core.mod.ModDataVersionDowngradeException
 import com.eratw.port.core.patch.ManifestCodec
 import com.eratw.port.core.patch.ModuleDescriptor
 import com.eratw.port.modapi.ModApi
-import com.eratw.port.modapi.registry.ModRegistry
 import java.io.File
 import java.nio.file.Files
 import org.junit.Assert.assertEquals
@@ -25,6 +24,17 @@ import org.junit.Test
 class ModVersionReadoutTest {
 
     private val zh = SettingsStrings.of(SettingsLanguage.ZH)
+
+    /** app 主源集里的文件原文（读源码形状用；单测工作目录 = app 模块目录）。 */
+    private fun sourceOf(name: String): String {
+        val candidates = listOf(
+            File("src/main/kotlin/com/eratw/port/android/$name"),
+            File("../app/src/main/kotlin/com/eratw/port/android/$name"),
+        )
+        val file = candidates.firstOrNull { it.isFile }
+            ?: error("找不到 $name（试了 ${candidates.joinToString { it.path }}）")
+        return file.readText(Charsets.UTF_8)
+    }
 
     private fun rowOf(
         packageId: String = "eratw.family",
@@ -220,23 +230,51 @@ class ModVersionReadoutTest {
     }
 
     /**
-     * 生产读数通道（[ModCarrierRegistry.versionDeclarations]）：名单与 build-time 注册表逐位一致，
+     * 生产读数通道（[ModCarrierRegistry.versionDeclarations]）：名单与载体注册表**同源同序**，
      * 且版本号是作者声明的 `apiVersion`（现网载体都取默认 = `ModApi.VERSION`）。
      *
-     * 口径钉子：读数只读声明、不 `newMod()`——设置页在总闸关着时也会读这张表，而「关态一个对象
-     * 都不建」的 B1 判据延伸到载体实例（见 [ModCarrierRegistry] 类 KDoc）。
+     * 2026-12-08 引擎同步：Kotera 不再导出 `com.eratw.port.modapi.registry.ModRegistry`
+     * （载体下放成 `:samples:*`、注册表生成迁到上游壳层），载体名单的唯一读面落到
+     * [ModCarrierRegistry]。对拍因此改成「同一张私有 carriers 表的两个公开读面互相逐位一致」：
+     * [ModCarrierRegistry.providers] 与 [ModCarrierRegistry.versionDeclarations] 任一自己另造
+     * 名单或换顺序，都会在这里判红（对拍的意义没变，只是对拍对象换成现存的那一面）。
+     *
+     * 口径钉子：读数只读声明、**绝不 `newMod()`**——设置页在总闸关着时也会读这张表，而
+     * 「关态一个对象都不建」的 B1 判据延伸到载体实例（见 [ModCarrierRegistry] 类 KDoc）。
      */
     @Test
     fun `载体声明表与注册表逐位一致`() {
+        // 无停用标记的游戏根：providers 走「全量」分支，与读数表口径对齐。
+        val root = File(System.getProperty("java.io.tmpdir"), "rt2-version-decl-${System.nanoTime()}")
         val declarations = ModCarrierRegistry.versionDeclarations()
+        val providerIds = ModCarrierRegistry.providers(root).map { it.first }
 
         assertEquals(
-            "读数名单必须与 build-time 注册表同源同序",
-            ModRegistry.carriers.map { it.packageId },
+            "读数名单必须与载体注册表同源同序（两处读同一张私有表）",
+            providerIds,
             declarations.map { it.first },
+        )
+        assertEquals(
+            "本档不装配内置载体 ⇒ 读数名单为空（产品口径，不是寄存器丢读）；将来重新装配载体时这条跟着改",
+            emptyList<String>(),
+            providerIds,
         )
         declarations.forEach { (packageId, apiVersion) ->
             assertEquals("$packageId 的声明版本应取 ModApi.VERSION", ModApi.VERSION, apiVersion)
         }
+
+        // 读数只读声明、不造实例（源码哨兵手法与 ModCarrierRegistryTest 同族）。
+        val registry = sourceOf("ModCarrierRegistry.kt")
+        val declAt = registry.indexOf("fun versionDeclarations(")
+        assertTrue("ModCarrierRegistry 必须声明 versionDeclarations", declAt >= 0)
+        val body = registry.substring(declAt)
+        assertFalse(
+            "versionDeclarations 不许 newMod()：读数在总闸关着时也会被读，B1 判据延伸到载体实例",
+            body.contains("newMod("),
+        )
+        assertTrue(
+            "versionDeclarations 必须从 carrier.apiVersion 取读数（不是另算/写死）",
+            body.contains("carrier.apiVersion"),
+        )
     }
 }

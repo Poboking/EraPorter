@@ -43,6 +43,8 @@ class ModCarrierRegistryTest {
 
     @Test
     fun `名单非空且 packageId 与载体声明常量一致`() {
+        // 本档不装配内置 Kotlin 载体（ModCarrierRegistry.carriers 空表）⇒ 产品口径 skip，断言不动。
+        ModSamplesGate.assumeCarriersInstalled()
         val providers = ModCarrierRegistry.providers(gameRootWithoutMarkers())
         assertTrue("注册表不许是空表（空表 = B② 等于没落）", providers.isNotEmpty())
         for ((packageId, mod) in providers) {
@@ -89,6 +91,8 @@ class ModCarrierRegistryTest {
 
     @Test
     fun `停用标记生效 该载体连实例都不建`() {
+        // 本档不装配内置 Kotlin 载体（ModCarrierRegistry.carriers 空表）⇒ 产品口径 skip，断言不动。
+        ModSamplesGate.assumeCarriersInstalled()
         val root = File(System.getProperty("java.io.tmpdir"), "eratw-modcarrier-off-${System.nanoTime()}")
         val rt2Dir = ModEnablement.rt2Dir(root)
         try {

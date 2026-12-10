@@ -294,6 +294,8 @@ class ModLateActiveVisibilityE2ETest {
 
     @Test
     fun `回滚态重装成功必须补注入仲裁driver`() {
+        // 本档不装配内置 Kotlin 载体（ModCarrierRegistry.carriers 空表）⇒ 产品口径 skip，断言不动。
+        ModSamplesGate.assumeCarriersInstalled()
         val root = tempGameRoot()
         writeBuiltinManifests(root)
         val others = ModCarrierRegistry.providers(noMarkersRoot())

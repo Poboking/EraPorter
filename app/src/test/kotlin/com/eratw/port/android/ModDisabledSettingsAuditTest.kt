@@ -226,6 +226,8 @@ class ModDisabledSettingsAuditTest {
 
     @Test
     fun `本会话中途停用后改设置_热通知不兑现_重开一局才生效`() {
+        // 本档不装配内置 Kotlin 载体（ModCarrierRegistry.carriers 空表）⇒ 产品口径 skip，断言不动。
+        ModSamplesGate.assumeCarriersInstalled()
         val root = productionGameRoot()
         val rt2 = rt2Of(root)
         val familyPkg = FamilyDeclarations.PACKAGE_ID

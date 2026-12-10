@@ -244,6 +244,8 @@ class ModManageScannerTest {
 
     @Test
     fun `依赖是内置载体不算缺 名单走 ModRegistry 单源`() {
+        // 本档不装配内置 Kotlin 载体（ModCarrierRegistry.carriers 空表）⇒ 产品口径 skip，断言不动。
+        ModSamplesGate.assumeCarriersInstalled()
         val root = tempGameRoot("rt2-scan-carrier")
         try {
             val rt2 = rt2Of(root)

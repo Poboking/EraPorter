@@ -160,11 +160,23 @@ DEFAULT_DATA_DIRS = ("CSV", "resources", "sound", "plugins")
 BAD_DIR = "bad"
 # 设备侧 `GameAssetInstaller.DATA_DIRS` 的第六类（2026-11-03 随包补 ERD 表之后）：`ERB/`。
 # 这里**不能**把它并进 DEFAULT_DATA_DIRS 走通用 walk——游戏根 ERB/ 下还有几千个 ERB/ERH
-# 源码（运行期不读，编译产物 erbc.v1 取代），整目录打包会把它们全带进数据包；只有 `.ERD`
-# 数据表是运行期读的（`UserKeywordTables.discover`），缺表时用户变量三段下标运行期 CodeEE
-# （`SEMEN_MATRIX:角色:x:子宫内射精量`，4.981 真机实证）。见 stage_assets_zip 的 ERD 段。
+# 源码（运行期不读，编译产物 erbc.v1 取代），整目录打包会把它们全带进数据包；只有两类是
+# 运行期真按相对路径读的：`.ERD` 数据表（`UserKeywordTables.discover` 建用户变量关键字表）
+# 与 `erbRuntimeSuffixes` 里那批数据文件（xml/txt —— `@KOJO_XML_REGISTER` 的 KOJO_K*.xml、
+# `ENUMFILES` 分片、QUEST 地图定义的 .xml+.txt 一对）。缺表缺文件时的死法见 [erd_gate] 与
+# [runtime_surface_gate]，落盘见 stage_assets_zip 的「运行期数据」两段。
 ERB_DIR = "ERB"
 ERD_SUFFIX = ".ERD"
+
+#: 随包判据（ERB 运行期后缀表 + 运行期数据目录）的**单源**：buildSrc 的 BundledAssets.kt。
+#: 出包侧 `stageGameAssets` 与数据包侧共用同一份定义 —— 抄第二份判据就是让两条通道各说各话：
+#: 整包多一带、更新包少一带（或反过来），玩家经更新通道升级后拿到的语料面与整包安装不同。
+BUNDLED_ASSETS_KT = os.path.join(APP_ROOT, "buildSrc", "src", "main", "kotlin",
+                                 "com", "eratw", "port", "buildlogic", "BundledAssets.kt")
+ERB_RUNTIME_SUFFIXES_RE = re.compile(
+    r"val\s+erbRuntimeSuffixes\s*:\s*Set<String>\s*=\s*setOf\(([^)]*)\)")
+RUNTIME_DATA_DIRS_RE = re.compile(
+    r"val\s+runtimeDataDirs\s*:\s*List<String>\s*=\s*listOf\(([^)]*)\)")
 
 NEVER_BUNDLED = ("emuera.config", "sav", ".install.lock", "update")
 
@@ -397,6 +409,15 @@ def compute_delta(new_entries: dict, old_index: dict) -> tuple:
 
     new_entries: {path: {"size": N, "sha256": "hex"}}
     old_index:   {"version": "N", "entries": {path: {"size": N, "sha256": "hex"}}}
+
+    删除表**按索引差集**生成，所以覆盖面自动等于「索引里出现过的所有条目」——
+    包括 [stage_assets_zip] 新带上的两块：`ERB/**` 的运行期白名单（xml/txt）与
+    `XML/` 等运行期数据目录。语料换代删掉一份 KOJO xml 时，旧索引里有它、新索引里没有 ⇒
+    它进删除表；设备侧只删**表内条目**（`applyDeltaDeletions`，另加
+    `deletionIsProtected` / `deletionWithinAssetUniverse` 两道闸，ERB 与 XML 都在
+    `DATA_DIRS` 里 ⇒ 表内条目可删、表外一律不碰）。反过来说：这两块若哪天从打包面掉出去，
+    它们的旧条目就会**永远**留在玩家盘上盖住新读面 —— 所以 [runtime_surface_gate] 那道
+    「包 vs 根」的差额闸同时守住这条路的入口。
     """
     if not old_index or "entries" not in old_index:
         return None, None  # 无基线索引，不生成差量
@@ -540,6 +561,95 @@ def build_assets_index(zf: zipfile.ZipFile) -> dict:
     return entries
 
 
+# ---------------------------------------------------------------- 随包判据（单源）
+
+_QUOTED_RE = re.compile(r"\"([^\"]+)\"")
+
+
+def _kotlin_string_list(pattern, text: str) -> list:
+    """从 Kotlin 源里抠出一串字符串字面量（`setOf("xml", "txt")` / `listOf("XML")` 那种形状）。"""
+    matched = pattern.search(text)
+    if not matched:
+        return []
+    return _QUOTED_RE.findall(matched.group(1))
+
+
+def load_bundled_assets_contract(path: str = BUNDLED_ASSETS_KT) -> tuple:
+    """读随包判据的**单源**：`(ERB 运行期后缀集合, 运行期数据目录元组)`。
+
+    判据只有 buildSrc `BundledAssets.kt` 一份（`erbRuntimeSuffixes` / `runtimeDataDirs`）：
+    出包侧 `StageGameAssetsTask` 用它决定 `assets/ERB/**` 与 `assets/<dir>/` 的随包面，
+    数据包这一侧**解析同一段源码**，不另抄一张表 —— 抄第二份就是让两条通道各说各话，
+    而玩家只走其中一条（整包装 / 更新通道升级）时就没人对得上账。
+
+    读不到就 die：静默回落成「只带 ERD」正是本函数要消灭的形状（2026-12-10 取证：走更新
+    通道升级的 eraFL 缺 254 个 ERB 运行期文件与整个 `XML/` 目录，进正片即
+    `@KOJO_XML_REGISTER指定的路径存在错误`；整包安装不受影响，所以这个洞只在 OTA 路上炸）。
+    """
+    if not os.path.isfile(path):
+        die(f"读不到随包判据单源：{path}（数据包必须与整包同口径，不能各自手抄一份后缀表）")
+    with open(path, "r", encoding="utf-8", errors="replace") as fh:
+        text = fh.read()
+    suffixes = {value.lower() for value in _kotlin_string_list(ERB_RUNTIME_SUFFIXES_RE, text)}
+    dirs = tuple(_kotlin_string_list(RUNTIME_DATA_DIRS_RE, text))
+    if not suffixes:
+        die(f"{path} 里解析不出 erbRuntimeSuffixes：数据包的 ERB 白名单没有判据来源，别猜")
+    return frozenset(suffixes), dirs
+
+
+def runtime_suffix_of(file_name: str) -> str:
+    """小写后缀（无点）；没有点就是空串 —— 与 Kotlin `substringAfterLast('.', "")` 同口径。"""
+    return file_name.rsplit(".", 1)[-1].lower() if "." in file_name else ""
+
+
+def is_runtime_data_file(file_name: str, suffixes) -> bool:
+    """同 `BundledAssets.isRuntimeDataFile`：`ERB/` 与运行期数据目录共用一条后缀判据。"""
+    return runtime_suffix_of(file_name) in suffixes
+
+
+def is_bundled_erb_runtime_file(file_name: str, suffixes) -> bool:
+    """同 `StageGameAssetsTask.isBundledErbRuntimeFile`：`.ERD` 数据表 + 运行期后缀。
+
+    `.ERB`/`.ERH` 源码**不**随包（编译产物 erbc.v1 取代它们）：整目录塞进去会把几千万字
+    的源码在玩家设备上摊一遍，且与「数据包只送运行期读的字节」这条口径相反。
+    """
+    return file_name.upper().endswith(ERD_SUFFIX) or is_runtime_data_file(file_name, suffixes)
+
+
+def walk_runtime_surface(game_root: str, suffixes, runtime_dirs) -> list:
+    """游戏根上「运行期按相对路径直读」的**全部**文件（相对路径，正斜杠），用于对账。
+
+    `ERB/` 走 `.ERD` + 后缀白名单，运行期数据目录（`XML/` 等）只走后缀白名单 —— 后者目录里
+    还躺着 `.xsd`（`XML/KOJO.xsd`）与编辑器杂项，运行期没有 LOADTEXT 读点，与整包同口径不带。
+    """
+    found = []
+    erb_root = os.path.join(game_root, ERB_DIR)
+    if os.path.isdir(erb_root):
+        for dirpath, dirnames, filenames in os.walk(erb_root):
+            dirnames[:] = [d for d in dirnames if d not in NEVER_BUNDLED]
+            for fname in filenames:
+                if fname in NEVER_BUNDLED or fname.endswith((".tmp", ".bak", ".part")):
+                    continue
+                if not is_bundled_erb_runtime_file(fname, suffixes):
+                    continue
+                full = os.path.join(dirpath, fname)
+                found.append(os.path.relpath(full, game_root).replace(os.sep, "/"))
+    for rel_dir in runtime_dirs:
+        root_dir = os.path.join(game_root, rel_dir)
+        if not os.path.isdir(root_dir):
+            continue
+        for dirpath, dirnames, filenames in os.walk(root_dir):
+            dirnames[:] = [d for d in dirnames if d not in NEVER_BUNDLED]
+            for fname in filenames:
+                if fname in NEVER_BUNDLED or fname.endswith((".tmp", ".bak", ".part")):
+                    continue
+                if not is_runtime_data_file(fname, suffixes):
+                    continue
+                full = os.path.join(dirpath, fname)
+                found.append(os.path.relpath(full, game_root).replace(os.sep, "/"))
+    return found
+
+
 def stage_assets_zip(out_dir: str, game_root: str, erbc_dir: str, version: str,
                      stored: bool, include_bad: bool) -> tuple:
     """把游戏根 + 产物目录编成 zip，返回 (zip_path, entries_index)。"""
@@ -584,22 +694,33 @@ def stage_assets_zip(out_dir: str, game_root: str, erbc_dir: str, version: str,
             log(f"提示：数据包不含 {BAD_DIR}/（BADAPPLE 帧文本，--include-bad 可带上）。"
                 "整包装出的设备已有该目录、数据包不删包外条目；语料换代后它的内容若变过，"
                 "经更新通道的设备会一直用旧帧。")
-        # ERB/ 只带 .ERD 数据表（ERB/ERH 源码不随数据包，与随包 stageGameAssets 的 2b 段
-        # 同口径）：设备侧解包面 DATA_DIRS 含 ERB，包里没有这一段 ⇒ 经更新通道安装的设备
-        # 缺表，用户变量三段下标运行期 CodeEE（2026-11-03 真机实证的那条）。
-        erb_root = os.path.join(game_root, ERB_DIR)
-        if os.path.isdir(erb_root):
-            for dirpath, dirnames, filenames in os.walk(erb_root):
-                dirnames[:] = [d for d in dirnames if d not in NEVER_BUNDLED]
-                for fname in filenames:
-                    if not fname.upper().endswith(ERD_SUFFIX):
-                        continue
-                    if fname in NEVER_BUNDLED or fname.endswith((".tmp", ".bak", ".part")):
-                        continue
-                    full = os.path.join(dirpath, fname)
-                    arc = os.path.relpath(full, game_root).replace(os.sep, "/")
-                    comp.write(full, arc)
-                    entries += 1
+        # --- 运行期按相对路径直读的那批文件（ERB/ 白名单 + 运行期数据目录）-------------
+        # 判据单源 = buildSrc `BundledAssets.kt`（[load_bundled_assets_contract]），落盘集合
+        # 由 [walk_runtime_surface] 算一次、打包与对账共用同一份，绝不各写一条 walk。
+        #
+        # ① `ERB/`：`.ERD` 数据表 + 后缀白名单（xml/txt）。ERB/ERH 源码不随包（erbc.v1 取代）。
+        #    设备侧解包面 DATA_DIRS 含 ERB 与 XML ⇒ 包里没有这一段，经更新通道安装的设备
+        #    缺表缺文件：三段下标 CodeEE（2026-11-03 真机）／进正片即
+        #    「@KOJO_XML_REGISTER指定的路径存在错误」（2026-12-10 eraFL，整包有、OTA 没有）。
+        # ② 运行期数据目录（`XML/`：技能/敌人/素質表，`@SKILL_XML_LOAD` 开局 LOADTEXT+
+        #    ENUMFILES）：eraTW 系语料没有该目录 ⇒ 空转；eraFL 系没有它开局抛「缺少根元素」。
+        erb_suffixes, runtime_dirs = load_bundled_assets_contract()
+        runtime_files = walk_runtime_surface(game_root, erb_suffixes, runtime_dirs)
+        for rel in runtime_files:
+            comp.write(os.path.join(game_root, rel.replace("/", os.sep)), rel)
+            entries += 1
+        erb_runtime = [rel for rel in runtime_files if rel.split("/", 1)[0] == ERB_DIR]
+        erd_count = sum(1 for rel in erb_runtime if rel.upper().endswith(ERD_SUFFIX))
+        spell = ",".join(sorted(erb_suffixes))
+        if os.path.isdir(os.path.join(game_root, ERB_DIR)):
+            log(f"ERB 运行期文件 {len(erb_runtime)} 条（ERD 表 {erd_count} 张、后缀 {spell} 共 "
+                f"{len(erb_runtime) - erd_count} 条；ERB/ERH 源码不随包）")
+        for rel_dir in runtime_dirs:
+            if not os.path.isdir(os.path.join(game_root, rel_dir)):
+                log(f"跳过不存在的运行期数据目录：{rel_dir}/（只有 eraFL 系语料才有）")
+                continue
+            count = sum(1 for rel in runtime_files if rel.split("/", 1)[0] == rel_dir)
+            log(f"运行期数据目录 {rel_dir}/ {count} 条（后缀 {spell}）")
     finally:
         comp.close()
     written = os.path.getsize(target)
@@ -1205,6 +1326,58 @@ def erd_gate(game_root: str, index_entries: dict) -> list:
         log(f"提示：游戏根 {erb_root} 下一张 .ERD 都没有；4.981 语料实形为 3 张"
             "（ERB/DLC/完全新增的DLC模板/Item.ERD、ERB/カラム機能/COLUMNDIV@2.ERD、"
             "ERB/魔改内容/SEMEN_MATRIX@2.ERD）。若这是换代后的空壳根，别发。")
+    return problems
+
+
+def runtime_surface_gate(game_root: str, index_entries: dict) -> list:
+    """数据包的**运行期读取面**必须与游戏根当前磁盘逐条相等（与整包同口径的活闸）。
+
+    对账的两块就是 stage_assets_zip 落的那两块，判据单源同 buildSrc BundledAssets.kt：
+    ① ERB/ 的 .ERD 表 + 后缀白名单（xml/txt）；② 运行期数据目录（XML/）的后缀白名单。
+
+    为什么要有这道闸（而不是只靠 [erd_gate]）：2026-12-10 取证发现走更新通道升级的 eraFL
+    缺 254 个 ERB 运行期文件与整个 XML/ 目录 —— 整包安装拿得到、OTA 拿不到，于是同一个
+    语料在两条安装路上是两个形状，而屏上只报「@KOJO_XML_REGISTER指定的路径存在错误」
+    （ERB/SYSTEM/FL_INIT_LOADER.ERB:120-135）／「XML 解析错误:缺少根元素」。判据写成
+    「包 vs 根」的差额，差哪一条点名到相对路径，任何一侧回退（发布侧漏 walk、白名单漂移、
+    打包根拿错）当场红。
+
+    与 [erd_gate] 的关系：那条专管 ERD 表（历史事故的独立判据、措辞也不动），这条管整面；
+    两块有交集（ERD 同时被两条算一次），交集不产生冲突 —— 两条都按同一份根与同一份索引判。
+    """
+    if not game_root or not os.path.isdir(game_root):
+        return []  # 没有根就没有判据：stage_assets_zip 会先用「游戏根不是目录」点名
+    suffixes, runtime_dirs = load_bundled_assets_contract()
+    expected = set(walk_runtime_surface(game_root, suffixes, runtime_dirs))
+    heads = {ERB_DIR} | set(runtime_dirs)
+    have = set()
+    for path in index_entries:
+        head = path.split("/", 1)[0]
+        if head not in heads:
+            continue
+        name = path.rsplit("/", 1)[-1]
+        matched = (is_bundled_erb_runtime_file(name, suffixes) if head == ERB_DIR
+                   else is_runtime_data_file(name, suffixes))
+        if matched:
+            have.add(path)
+    problems = []
+    missing = sorted(expected - have)
+    extra = sorted(have - expected)
+    if missing:
+        problems.append(
+            f"数据包缺 {len(missing)} 个运行期数据文件（游戏根有、zip 里没有；经本包的设备"
+            "进正片即 @KOJO_XML_REGISTER / XML_DOCUMENT 报错）："
+            + "; ".join(missing[:10]) + (" …" if len(missing) > 10 else ""))
+    if extra:
+        problems.append(
+            f"数据包多出 {len(extra)} 个游戏根里已不存在的运行期数据条目"
+            "（打包根与判据根不符？）：" + "; ".join(extra[:10]))
+    if not problems:
+        erd = sum(1 for rel in expected if rel.upper().endswith(ERD_SUFFIX))
+        spell = ",".join(sorted(suffixes))
+        where = "/".join(runtime_dirs) if runtime_dirs else "（无语料目录）"
+        log(f"运行期数据面对账：数据包与游戏根逐条相等（ERB/ + {where} 共 {len(expected)} 条，"
+            f"其中 ERD 表 {erd} 张、后缀 {spell} 共 {len(expected) - erd} 条）")
     return problems
 
 
@@ -2993,6 +3166,9 @@ def main(argv=None) -> int:
         # 数据包内容闸：ERD 表对拍 +（随包带 erbc 时）语料新鲜度与整包对拍。
         # 判据与失败形状见 [erd_gate] / [erbc_pack_gate]。不合格留着 zip 让人取证，但别传。
         pack_problems = erd_gate(args.game_root, new_index)
+        # 运行期读取面（ERB/ 的 ERD+白名单、XML/ 等运行期数据目录）整面对账：整包与数据包
+        # 必须同口径，缺哪条点名到相对路径 —— 2026-12-10 的 OTA 缺文件就是这道闸的形状。
+        pack_problems += runtime_surface_gate(args.game_root, new_index)
         pack_problems += erbc_pack_gate(args.game_root, args.erbc_dir, new_index,
                                         apk_src, args.allow_stale_erbc)
         if pack_problems:

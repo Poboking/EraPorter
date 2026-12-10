@@ -12,7 +12,11 @@ import org.junit.Test
  * 背景（2026-11-19 真机实测）：配置模式出的 eratohoReverse 第三方包（印章 Present）缺省装配
  * 6 个 eraTW 业务 mod + global sidecar，SYSTEM_TITLE 行4 `SAVEGLOBAL` 走侧车配对事务抛
  * `CodeEE(ErrorSavingGlobalData)` → 开局即"游戏出错"。关掉总闸则标题正常、可收输入。
- * 修复 = 会话有效总闸 `modActive = modRuntime && engineStamp !is EngineStampRead.Present`。
+ * 修复 = 会话有效总闸 `modActive = !PortableEdition.ENABLED && modRuntime && engineStamp !is EngineStampRead.Present`。
+ *
+ * 2026-12-10（EraPorter 裁剪档）：生产定义又并进了 [PortableEdition] 这一项——移植版把 Mod 面
+ * 整体关掉（`ENABLED = true`），所以前三项照样保留、移植档另有一条恒关判据。本文件的两组判据
+ * （源码钉 + 四态真值表）都跟着补上这一维：**不是放宽，是把新并进来的一项也钉住**。
  *
  * 本测试钉两件事：
  * 1. 源码接线：GameHost 的 `modActive` 定义、5 处消费点、构造参数原文、MainActivity 传参原文
@@ -34,17 +38,18 @@ class ThirdPartyModBypassTest {
         error("找不到源文件 $name（cwd=${File(".").absolutePath}）")
     }
 
-    /** 生产同式：modActive = modRuntime && stamp != Present。 */
-    private fun effective(modRuntime: Boolean, stampPresent: Boolean): Boolean =
-        modRuntime && !stampPresent
+    /** 生产同式：modActive = !portable && modRuntime && stamp != Present。 */
+    private fun effective(modRuntime: Boolean, stampPresent: Boolean, portable: Boolean = false): Boolean =
+        !portable && modRuntime && !stampPresent
 
     @Test
     fun `会话有效总闸定义存在且表达式正确`() {
         val host = sourceOf("GameHost.kt")
         assertTrue(
-            "必须定义 modActive = modRuntime && engineStamp !is EngineStampRead.Present",
+            "必须定义 modActive = !PortableEdition.ENABLED && modRuntime && " +
+                "engineStamp !is EngineStampRead.Present（移植档恒关 + 第三方档旁路 + 玩家总闸）",
             host.contains(
-                "private val modActive: Boolean = modRuntime && " +
+                "private val modActive: Boolean = !PortableEdition.ENABLED && modRuntime && " +
                     "engineStamp !is EngineStampRead.Present",
             ),
         )
@@ -110,5 +115,16 @@ class ThirdPartyModBypassTest {
             effective(true, false), effective(false, false),
         )
         assertEquals(listOf(false, false, true, false), truth)
+
+        // 移植档（PortableEdition.ENABLED = true）:四项全关，与玩家开关/印章无关。
+        val portableTruth = listOf(
+            effective(true, true, portable = true), effective(false, true, portable = true),
+            effective(true, false, portable = true), effective(false, false, portable = true),
+        )
+        assertEquals(listOf(false, false, false, false), portableTruth)
+        assertFalse(
+            "移植档必须恒关（EraPorter 打第三方语料、不装任何内置载体）",
+            effective(modRuntime = true, stampPresent = false, portable = true),
+        )
     }
 }

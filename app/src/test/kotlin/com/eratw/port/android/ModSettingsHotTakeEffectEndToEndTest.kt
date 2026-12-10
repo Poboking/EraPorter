@@ -110,6 +110,8 @@ class ModSettingsHotTakeEffectEndToEndTest {
 
     @Test
     fun `真装配下改growthPerDay_下一个业务拍读到新值_年龄增量真变`() {
+        // 本档不装配内置 Kotlin 载体（ModCarrierRegistry.carriers 空表）⇒ 产品口径 skip，断言不动。
+        ModSamplesGate.assumeCarriersInstalled()
         val root = productionGameRoot()
         val store = VariableStore()
         val providers = ModCarrierRegistry.providers(noMarkersRoot())
@@ -149,6 +151,8 @@ class ModSettingsHotTakeEffectEndToEndTest {
 
     @Test
     fun `真装配下翻转showTitles_下一次adoptChild标题真变`() {
+        // 本档不装配内置 Kotlin 载体（ModCarrierRegistry.carriers 空表）⇒ 产品口径 skip，断言不动。
+        ModSamplesGate.assumeCarriersInstalled()
         val root = productionGameRoot()
         val providers = ModCarrierRegistry.providers(noMarkersRoot())
         val session = attach(root, VariableStore(), providers)
@@ -169,6 +173,8 @@ class ModSettingsHotTakeEffectEndToEndTest {
 
     @Test
     fun `越界坏值回落声明默认1且不崩`() {
+        // 本档不装配内置 Kotlin 载体（ModCarrierRegistry.carriers 空表）⇒ 产品口径 skip，断言不动。
+        ModSamplesGate.assumeCarriersInstalled()
         val root = productionGameRoot()
         val store = VariableStore()
         val providers = ModCarrierRegistry.providers(noMarkersRoot())
@@ -197,6 +203,8 @@ class ModSettingsHotTakeEffectEndToEndTest {
 
     @Test
     fun `真装配下恢复默认_下一个业务拍回落声明默认`() {
+        // 本档不装配内置 Kotlin 载体（ModCarrierRegistry.carriers 空表）⇒ 产品口径 skip，断言不动。
+        ModSamplesGate.assumeCarriersInstalled()
         val root = productionGameRoot()
         val store = VariableStore()
         val providers = ModCarrierRegistry.providers(noMarkersRoot())

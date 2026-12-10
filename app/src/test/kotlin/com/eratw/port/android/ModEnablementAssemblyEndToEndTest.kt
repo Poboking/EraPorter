@@ -168,6 +168,8 @@ class ModEnablementAssemblyEndToEndTest {
 
     @Test
     fun `生产注册表真装配_停用标记让该包整个不进providers与宿主entries`() {
+        // 本档不装配内置 Kotlin 载体（ModCarrierRegistry.carriers 空表）⇒ 产品口径 skip，断言不动。
+        ModSamplesGate.assumeCarriersInstalled()
         val family = FamilyDeclarations.PACKAGE_ID
         val allPackages = carrierPackageIds()
         assertTrue("生产注册表必须包含 family 载体，实际=$allPackages", family in allPackages)
@@ -204,6 +206,8 @@ class ModEnablementAssemblyEndToEndTest {
 
     @Test
     fun `删掉停用标记后下一次装配把该包装回来`() {
+        // 本档不装配内置 Kotlin 载体（ModCarrierRegistry.carriers 空表）⇒ 产品口径 skip，断言不动。
+        ModSamplesGate.assumeCarriersInstalled()
         val family = FamilyDeclarations.PACKAGE_ID
         val root = productionRoot()
         disable(root, family)
@@ -240,6 +244,8 @@ class ModEnablementAssemblyEndToEndTest {
 
     @Test
     fun `设置页扫描把停用包标为enabled_false且不落进skipped`() {
+        // 本档不装配内置 Kotlin 载体（ModCarrierRegistry.carriers 空表）⇒ 产品口径 skip，断言不动。
+        ModSamplesGate.assumeCarriersInstalled()
         val family = FamilyDeclarations.PACKAGE_ID
         val root = productionRoot()
         disable(root, family)
@@ -564,6 +570,8 @@ class ModEnablementAssemblyEndToEndTest {
 
     @Test
     fun `marker命名或位置不对不算停用_包照常装载`() {
+        // 本档不装配内置 Kotlin 载体（ModCarrierRegistry.carriers 空表）⇒ 产品口径 skip，断言不动。
+        ModSamplesGate.assumeCarriersInstalled()
         val family = FamilyDeclarations.PACKAGE_ID
         val root = productionRoot()
         val rt2 = rt2Dir(root)

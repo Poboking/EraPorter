@@ -28,8 +28,29 @@ fun stagedDataDirs(includeBadFrames: Boolean): List<String> = buildList {
     if (includeBadFrames) add("bad")
 }
 
-/** 随包的游戏根配置文件；`emuera.config` 是 GameStorage 的「像游戏根」标志文件。 */
-val stagedConfigFiles = listOf("emuera.config", "default.config", "fixed.config")
+/**
+ * 随包的游戏根配置文件（一个字节都不改，按原相对路径落 staging 根）。
+ *
+ * - `emuera.config`：原版 `Program.ExeDir + "emuera.config"`（`ConfigData.cs:33`），也是
+ *   `GameStorage.GAME_MARKER` 判「像游戏根」的标志文件；`default.config` / `fixed.config` 是原版三层
+ *   配置链的只读输入（`ConfigData.cs:481-493`）。
+ * - `setting.json`：原版 `JSONConfigData` 的 `<gameRoot>/setting.json`（core-vm
+ *   `JsonSetting.FILE_NAME` 同值）。eraFL 发行包**自带**它
+ *   （`{"UseButtonFocusBackgroundColor":false,"UseNewRandom":false,"UseScopedVariableInstruction":true}`，
+ *   `C:\game\eraFL\setting.json` 96 B，2026-12-10 取证）；eraTW/eraAV 系语料没有这个文件，
+ *   `UseScopedVariableInstruction` 由语料里有没有 `VARI`/`VARS` 自适应裁决
+ *   （core-vm `ScopedVariableSwitch`）—— 所以这一条**必须允许缺席**：
+ *
+ *   **缺文件 ⇒ 一个字节都不 stage，也不许造空文件**（staging 侧是 `File.isFile` 判据，
+ *   见 `StageGameAssetsTask.stage()` 的配置段；空的 setting.json 会让
+ *   `JsonSetting.loadGameDir` 读成「文件在、键全缺」，把「语料自适应」这条路堵掉，
+ *   等于用 0 B 覆盖了引擎的缺省裁决）。运行期读到「文件不存在」才是原版
+ *   `JSONConfigData.cs:13` 的缺省语义。
+ *
+ * 设备侧投递口径 = **只拷一次**（`GameAssetInstaller.plan()` 的 `ROOT_CONFIG_FILES` 循环）：
+ * 玩家在游戏内改写过的值不许被新版 APK 抹掉。
+ */
+val stagedConfigFiles = listOf("emuera.config", "default.config", "fixed.config", "setting.json")
 
 /**
  * `ERB/` 下**运行期按相对路径直接读**的数据文件后缀（源码 `.ERB`/`.ERH` 永不随包）。
@@ -127,6 +148,12 @@ fun bundledSuffixes(gameRoot: File?, dataDirs: List<String>, configFiles: List<S
             }
         }
     }
+    // 配置件只按「后缀 config」进表（emuera.config/default.config/fixed.config 的共用后缀）。
+    // `setting.json` 的 `json` **有意不进表**：设备侧配置件投递只按**存在性**判（
+    // GameAssetInstaller.plan() 的 ROOT_CONFIG_FILES，needed = !target.isFile），不做字节数对账，
+    // 压缩口径对它没有语义影响；而把 `json` 拉进全局 noCompress 会让十六款语料里所有 json 条目
+    // 一起从 DEFLATE 翻成 STORED（APK 体积与 package.report 的 no-compress-suffixes 列跟着变），
+    // 那是另一条面，不在本波改动范围。
     configFiles.forEach { name -> if (File(root, name).isFile) found += "config" }
     // ERB/ 与 XML/ 的运行期数据文件：只认 xml（见上面最后一条口径），且只在真有该后缀时才加
     // —— 表要跟着真实随包面走，不能不随包还声明（inspect_apk.py 会按表逐条查 STORED）。

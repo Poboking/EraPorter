@@ -323,7 +323,9 @@ class PlatformContractAuditTest {
 
         val text = readBody(emuera)
         val lines = text.removeSuffix("\r\n").split("\r\n")
-        assertEquals("1 行原文 + 96 行补齐（100 条 GAME，减去已存在的 FONT SIZE 与 3 条跳过规则）", 97, lines.size)
+        // 2026-12-10：Kotera 同步（ef2400f）新增一条 GAME 键 "BEFORE_ERROR/THROWイベントを無効化する"
+        // ⇒ 101 条 GAME，减去已存在的 FONT SIZE 与 3 条跳过规则 = 97 行补齐 + 1 行原文 = 98。
+        assertEquals("1 行原文 + 97 行补齐（101 条 GAME，减去已存在的 FONT SIZE 与 3 条跳过规则）", 98, lines.size)
         assertEquals("首行已知键原位替换", "フォントサイズ:22", lines[0])
         assertEquals(
             "追加块的第一条是 configArray 的第一条（ConfigData.cs:45）",

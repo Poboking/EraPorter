@@ -318,6 +318,90 @@ class GameAssetInstallerTest {
         assertEquals("ConfigVersion=1\nUseKeyMacro=NO\n", userConfig.readText())
     }
 
+    // ------------------------------------------------------------------
+    // 配置件投递：`emuera.config` / `setting.json` 同一条「只拷一次」语义
+    // （2026-12-10 eraFL `setting.json` 随包；core-vm `JsonSetting.loadGameDir` 真读它）
+    // ------------------------------------------------------------------
+
+    @Test
+    fun `setting_json 盘上缺席时落一份且第二轮零动作`() {
+        val bytes = "{\"UseScopedVariableInstruction\":true}\n".toByteArray()
+        asset("setting.json", bytes)
+
+        val first = install()
+        val target = File(gameRoot, "setting.json")
+
+        assertEquals("包里有、盘上没有 ⇒ 只落这一份", 1, first.copiedFiles)
+        assertArrayEquals(bytes, target.readBytes())
+        assertEquals("第二轮一个字节都不该重写", 0, install().copiedFiles)
+        assertFalse("中间文件不能留", File(gameRoot, "setting.json.tmp").exists())
+    }
+
+    @Test
+    fun `用户改过的 setting_json 不被覆盖`() {
+        asset("setting.json", "{\"UseScopedVariableInstruction\":true}\n".toByteArray())
+        // 原版设置对话框（`JSONConfigData.Save()`）回写过的盘上文件：内容不同、长度也不同。
+        val player = File(gameRoot, "setting.json").apply {
+            gameRoot.mkdirs()
+            writeText("{\"UseScopedVariableInstruction\":false,\"UseNewRandom\":true}\n")
+        }
+
+        val result = install()
+
+        assertEquals("配置只拷一次", 0, result.copiedFiles)
+        assertEquals(
+            "玩家改过的开关不许被新版 APK 抹掉",
+            "{\"UseScopedVariableInstruction\":false,\"UseNewRandom\":true}\n",
+            player.readText(),
+        )
+    }
+
+    /**
+     * eraTW/eraAV 这类「语料根本没有 setting.json」的包：资产里没有这条 ⇒ 一个字节都不许写，
+     * 更不许造 0 B 空文件（空文件会让 `JsonSetting.loadGameDir` 读成「文件在、键全缺」，
+     * 把 core 侧「语料含 VARI ⇒ 自适应开启」那条路堵掉，等于用 0 B 覆盖引擎的缺省裁决）。
+     */
+    @Test
+    fun `包内没有 setting_json 时不凭空造空文件`() {
+        asset("erbc.v1/program.erbc", bytes(1_000, seed = 131))
+        asset("erbc.v1/program.meta", meta(null).toByteArray())
+
+        install()
+
+        assertFalse("资产里没有这条就不许出现在游戏根", File(gameRoot, "setting.json").exists())
+    }
+
+    @Test
+    fun `配置件投递名单与 buildSrc 的随包配置名单逐条同源`() {
+        val source = File("../buildSrc/src/main/kotlin/com/eratw/port/buildlogic/BundledAssets.kt")
+        assertTrue("找不到 BundledAssets.kt：" + source.path, source.isFile)
+        val line = source.readText().lineSequence()
+            .firstOrNull { it.trimStart().startsWith("val stagedConfigFiles") }
+            ?: error("BundledAssets.kt 里读不到 stagedConfigFiles")
+        val staged = Regex("\"([^\"]+)\"").findAll(line).map { it.groupValues[1] }.toList()
+
+        // 随包名单比投递名单宽：`default.config` / `fixed.config` 是原版三层配置链的只读输入
+        // （`ConfigData.cs:481-493`），随包只为「包里有原件」，解包器历史上不投递它们
+        // （那两份进不了游戏内改写面，本波不动这条面）。判据因此写成：**投递面 ⊆ 随包面**，
+        // 且重叠部分的顺序逐条一致 —— 少一条 = 包里有、盘上没有；
+        // 多一条 = 每次冷启都在找一个不存在的资产。
+        assertTrue(
+            "设备侧投递名单必须是随包名单的子集：" + staged + " 里没有 " + GameAssetInstaller.ROOT_CONFIG_FILES,
+            staged.containsAll(GameAssetInstaller.ROOT_CONFIG_FILES),
+        )
+        assertEquals(
+            "重叠部分的顺序必须与随包名单一致（emuera.config 必须先于 setting.json）",
+            staged.filter { it in GameAssetInstaller.ROOT_CONFIG_FILES },
+            GameAssetInstaller.ROOT_CONFIG_FILES,
+        )
+        assertEquals("首条必须是 GameStorage 的根标志文件", "emuera.config", GameAssetInstaller.ROOT_CONFIG_FILES.first())
+        assertEquals(
+            "文件名与 core-vm JsonSetting.FILE_NAME 必须逐字同值",
+            com.eratw.port.core.config.JsonSetting.FILE_NAME,
+            GameAssetInstaller.SETTING_FILE,
+        )
+    }
+
     /**
      * 缺键补齐的主钉（2026-10-31 玩家报告 ×5 的根因）：0.2.0 时代装的 gameRoot 没有
      * `VALID EXTENSIONS FOR LOADTEXT AND SAVETEXT:xml,txt,json`（语料 `emuera.config:73`），

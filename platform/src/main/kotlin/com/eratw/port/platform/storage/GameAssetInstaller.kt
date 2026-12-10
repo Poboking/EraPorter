@@ -226,6 +226,10 @@ private fun migrateConfigLine(
  *   但升级路径上做「缺键补齐」（见 [mergeConfigUpgrades]）：新包新增键追加进盘上
  *   旧配置，盘上已有键一律不碰；另有历史出厂值的一次性迁移（[migrateConfigValues]），
  *   只把「仍等于随包旧值」的键改到新标定。
+ * - `setting.json`：原版 JSON 配置（`JSONConfigData.cs` 的 `Program.ExeDir + "setting.json"`，
+ *   core-vm `JsonSetting.FILE_NAME` 同值），**同一条「只拷一次」语义**（[ROOT_CONFIG_FILES]）。
+ *   缺省/老包没有这条资产 ⇒ 本步零动作（与引入它之前逐位相同）；eraTW/eraAV 系语料本来也
+ *   就没有这个文件。
  *
  * ## 幂等与「不覆盖用户数据」
  *
@@ -237,9 +241,12 @@ private fun migrateConfigLine(
  *   同版非零即跳过（不为「比大小」把 400+ MiB 解压一遍），盘上版本落后（手动侧载换了新
  *   APK）则一律重拷 —— STORED 时代靠字节数对账能查出换版，压缩后这条路由版本号补上，
  *   见 [compressedPairStale]；
- * - `emuera.config` 是**用户可改**的（游戏内设置直接写回该文件），存在就跳过、不比大小
- *   （升级键由 [mergeConfigUpgrades] 补齐、历史出厂值由 [migrateConfigValues] 迁移，
- *   后者用 `update/config-migrations.txt` 标记保证只跑一次）；
+ * - `emuera.config` / `setting.json` 是**用户可改**的（游戏内设置直接写回,`setting.json`
+ *   由原版设置对话框 `JSONConfigData.Save()` 回写），存在就跳过、不比大小
+ *   （`emuera.config` 的升级键由 [mergeConfigUpgrades] 补齐、历史出厂值由
+ *   [migrateConfigValues] 迁移，后者用 `update/config-migrations.txt` 标记保证只跑一次；
+ *   `setting.json` 是键值开关表，没有「缺键补齐」这条路 —— 盘上有就整份尊重，
+ *   core 侧缺键即按 `JSONConfigData.cs:13` 的缺省（false）走）；
  * - `sav/` 不在清单里：存档是用户数据，不随包。
  *
  * 这一段判据属于**首启档**。数据更新走 [forceReplace] = true 的**更新档**：长度核对换成
@@ -261,7 +268,8 @@ private fun migrateConfigLine(
  *
  * 三条例外按各自既有语义保留：目标缺失的独立资产仍补拷（玩家手删一条 CSV 该补回来）；
  * 配对产物（program / 侧车 / 偏移表）**整对让位**，缺一条也不拿 APK 旧版去补，否则会
- * 留下「旧 program + 新 meta」的错配；`emuera.config` 仍是「存在就跳过」。
+ * 留下「旧 program + 新 meta」的错配；`emuera.config` / `setting.json`（[ROOT_CONFIG_FILES]）
+ * 仍是「存在就跳过」。
  *
  * 目标路径按资产名**原样大小写**落盘（不改写、不折叠）：原版跑在大小写不敏感的 NTFS 上，
  * 兜底在读取侧（`EmueraConfigParser.resolveSubDir` 认 `csv`/`CSV`、`GameImageFiles` 建小写索引、
@@ -1164,16 +1172,22 @@ class GameAssetInstaller(
             )
         }
 
-        // 配置只拷一次：游戏内设置会写回它（`ConfigData.SaveToFile`），覆盖等于抹掉玩家配置。
+        // 配置只拷一次：游戏内设置会写回它（`ConfigData.SaveToFile`；`setting.json` 同理由
+        // `JSONConfigData.Save()` 回写），覆盖等于抹掉玩家配置。
         // 新包新增键的升级走 installLocked 收尾的 mergeConfigUpgrades（缺键才补、不覆盖）。
-        val configTarget = File(gameRoot, CONFIG_FILE)
-        probe(CONFIG_FILE)?.let { source ->
-            steps += Step(
-                target = configTarget,
-                sources = listOf(source),
-                relPath = CONFIG_FILE,
-                needed = !configTarget.isFile,
-            )
+        // `setting.json` 走**完全同一条**判据（needed = !target.isFile）：包里有、盘上没有
+        // 才落一份；eraFL 的 `UseScopedVariableInstruction:true` 因此原样到盘上，而
+        // eraTW/eraAV 这类「语料没有 setting.json」的包一条资产都没有 ⇒ 零动作、不造空文件。
+        for (configName in ROOT_CONFIG_FILES) {
+            val configTarget = File(gameRoot, configName)
+            probe(configName)?.let { source ->
+                steps += Step(
+                    target = configTarget,
+                    sources = listOf(source),
+                    relPath = configName,
+                    needed = !configTarget.isFile,
+                )
+            }
         }
 
         for (dir in DATA_DIRS) walkTree(dir, steps, compressedStale)
@@ -1926,6 +1940,30 @@ class GameAssetInstaller(
 
         /** 原版配置文件名（`ConfigData.cs:33` 的 `Program.ExeDir + "emuera.config"`）。 */
         const val CONFIG_FILE = "emuera.config"
+
+        /**
+         * 原版 JSON 配置文件名（`JSONConfigData` 的 `Program.ExeDir + "setting.json"`；
+         * 与 core-vm `JsonSetting.FILE_NAME` **逐字同值**，改一边必须改另一边）。
+         *
+         * 位置在**游戏根**、不在任何语料目录里，所以它既不进 [DATA_DIRS] 的递归面，也不进
+         * 文件级摘要（[recordedInDigest] 的范围是产物 + [DATA_DIRS]），更不在差量删除的
+         * 资产范围内（[deletionWithinAssetUniverse] 只认这两个头）—— 三处口径一致：
+         * 解包器只在自己的步骤里写它一次，其余通道一条都不碰。
+         */
+        const val SETTING_FILE = "setting.json"
+
+        /**
+         * 游戏根上「**只拷一次**」的配置文件（与 `BundledAssets.stagedConfigFiles` 同源同序）。
+         *
+         * 语义只有一条：资产里有、盘上没有就整份落一份；盘上已有就**一个字节都不碰**
+         * —— 这两份都能被玩家在游戏内改写（`emuera.config` 由 `ConfigData.SaveToFile`、
+         * `setting.json` 由 `JSONConfigData.Save()`），覆盖等于抹掉设置。
+         * 与按字节对账的语料目录相反：这里连「比大小」都不做。
+         *
+         * 顺序即投递顺序，`emuera.config` 打头：它是 `GameStorage.GAME_MARKER` 的
+         * 「像游戏根」标志文件，先落地能让根选择在下一轮立即成立。
+         */
+        val ROOT_CONFIG_FILES: List<String> = listOf(CONFIG_FILE, SETTING_FILE)
 
         /**
          * 历史出厂值迁移的一次性标记（相对游戏根）。

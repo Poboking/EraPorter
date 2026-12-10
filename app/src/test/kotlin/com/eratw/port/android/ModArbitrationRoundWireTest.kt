@@ -290,6 +290,8 @@ class ModArbitrationRoundWireTest {
 
     @Test
     fun `判据2 decisionDriver宿主注入 外轮胜者handler期间嵌套轮同键吃RESERVATION_CONFLICT`() {
+        // 本档不装配内置 Kotlin 载体（ModCarrierRegistry.carriers 空表）⇒ 产品口径 skip，断言不动。
+        ModSamplesGate.assumeCarriersInstalled()
         val root = tempGameRoot()
         writeBuiltinManifests(root)
         val providers = ModCarrierRegistry.providers(noMarkersRoot())
@@ -329,6 +331,8 @@ class ModArbitrationRoundWireTest {
 
     @Test
     fun `判据3 生产真仲裁装配后仲裁参与不再降级且收口清缝`() {
+        // 本档不装配内置 Kotlin 载体（ModCarrierRegistry.carriers 空表）⇒ 产品口径 skip，断言不动。
+        ModSamplesGate.assumeCarriersInstalled()
         val root = tempGameRoot()
         writeBuiltinManifests(root)
         val providers = ModCarrierRegistry.providers(noMarkersRoot())

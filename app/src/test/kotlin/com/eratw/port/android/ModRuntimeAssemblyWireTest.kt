@@ -616,6 +616,8 @@ class ModRuntimeAssemblyWireTest {
 
     @Test
     fun `内置资产manifest开态在生产构造缝真装FamilyMod`() {
+        // 本档不装配内置 Kotlin 载体（ModCarrierRegistry.carriers 空表）⇒ 产品口径 skip，断言不动。
+        ModSamplesGate.assumeCarriersInstalled()
         val root = tempGameRoot()
         // RT2-M91 机械适配：注册表现在登记两只载体（family + memory），ModContextImpl 构造期
         // require packageId 在声明快照内（core ModContextImpl.kt:98）⇒ 生产「全部随包 manifest

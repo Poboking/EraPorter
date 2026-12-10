@@ -43,14 +43,34 @@ class ShellProfileWiringTest {
             repoFile("app/build.gradle.kts").readText().contains("applicationId = appIdOverride"))
         assertTrue("第三方包版本线必须走账本", pack.contains("import game_versions"))
         assertTrue("账本抬号只能发生在出包成功之后", pack.contains("game_versions.record("))
-        assertTrue(
-            "CI 必须跑壳层配置闸",
-            repoFile(".github/workflows/ci.yml").readText().contains("devtools/test_shell_profile.py"),
-        )
-        assertTrue(
-            "CI 必须跑版本账本闸",
-            repoFile(".github/workflows/ci.yml").readText().contains("devtools/test_game_versions.py"),
-        )
+        // CI 闸（2026-12-10，EraPorter 公开分发检出）：整棵 `.github/` 不进仓，workflow 文件
+        // 在这个检出里根本不存在 ⇒ 原来那两条「CI 必须跑这两个闸」无从判（repoFile 会 error）。
+        // 处理方式不是静默放过：有 workflow 时照旧逐字判它跑两个闸；没有时改判**两个闸脚本本身
+        // 仍在仓里**（它们才是判据的实体，workflow 只是调用点），两臂都非空、都不放宽。
+        val ciFile = listOf(
+            File("../.github/workflows/ci.yml"),
+            File(".github/workflows/ci.yml"),
+            File("../../.github/workflows/ci.yml"),
+        ).firstOrNull { it.isFile }
+        if (ciFile != null) {
+            assertTrue(
+                "CI 必须跑壳层配置闸",
+                ciFile.readText().contains("devtools/test_shell_profile.py"),
+            )
+            assertTrue(
+                "CI 必须跑版本账本闸",
+                ciFile.readText().contains("devtools/test_game_versions.py"),
+            )
+        } else {
+            assertTrue(
+                "无 .github 时（公开分发检出）壳层配置闸脚本必须仍在仓里",
+                repoFile("devtools/test_shell_profile.py").length() > 0,
+            )
+            assertTrue(
+                "无 .github 时（公开分发检出）版本账本闸脚本必须仍在仓里",
+                repoFile("devtools/test_game_versions.py").length() > 0,
+            )
+        }
     }
 
     @Test

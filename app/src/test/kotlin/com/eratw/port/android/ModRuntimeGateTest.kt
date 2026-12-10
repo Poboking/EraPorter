@@ -158,11 +158,16 @@ class ModRuntimeGateTest {
             host.contains("UiPrefs.modRuntime("),
         )
         assertTrue("宿主必须吃构造参数", host.contains("private val modRuntime: Boolean = false,"))
-        // COMPAT-3P-MOD：透传给 attach 的是会话有效总闸 modActive（玩家总闸 ∧ 非第三方档），
+        // COMPAT-3P-MOD：透传给 attach 的是会话有效总闸 modActive（玩家总闸 ∧ 非第三方档 ∧ 非移植档），
         // 第三方档被强制旁路；构造参数与 MainActivity 传参原文仍保持原样（上面两条钉）。
+        // 2026-12-10：EraPorter 裁剪档把 PortableEdition 也并进来（移植版 Mod 面整体关）——
+        // 判据只是跟着生产表达式补上这一项，透传点与「不许摸偏好表」的口径不动。
         assertTrue(
             "装配段必须把会话有效总闸 modActive 透传给 attach",
-            host.contains("private val modActive: Boolean = modRuntime && engineStamp !is EngineStampRead.Present") &&
+            host.contains(
+                "private val modActive: Boolean = !PortableEdition.ENABLED && modRuntime && " +
+                    "engineStamp !is EngineStampRead.Present",
+            ) &&
                 host.contains("enabled = modActive,"),
         )
     }

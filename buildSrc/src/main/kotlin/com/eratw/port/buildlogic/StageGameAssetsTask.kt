@@ -647,19 +647,35 @@ abstract class StageGameAssetsTask : DefaultTask() {
                 )
             }
             // 配置：`emuera.config` 是 GameStorage 的游戏根标志、也是解包器「只拷一次」那条；
-            // default/fixed 存在才带。
+            // default/fixed 存在才带；`setting.json`（eraFL 自带的 JSON 配置）同一条口径。
+            //
+            // **账要分开记**：`entries-config`/`bytes-config` 两列是「*.config 三件套」的口径，
+            // `devtools/verify_apk_smoke.py` 拿 `bytes-config` 与 APK 里 `assets/emuera.config`
+            // 的实际字节对账（`_check_integrity`）。把 setting.json 的 96 B 混进这两列会让那条
+            // 对账从此差一个 setting.json 的长度 —— 一份**静默错列**，比缺列更坏。
+            // 所以 setting.json 另记 `entries-config-setting`/`bytes-config-setting`，且**只在
+            // 真有这个文件时才写这两列**：没有它的语料（eraTW/eraAV 系）报告形状与改动前逐字节相同。
             var configCount = 0
             var configBytes = 0L
+            var settingCount = 0
+            var settingBytes = 0L
             configFiles.forEach { name ->
                 val f = File(gameRoot, name)
                 val dst = File(outRoot, name)
+                // setting.json 是唯一一个非 *.config 的随包配置件（判据取后缀，不再抄一份文件名）。
+                val isSettingJson = name.endsWith(".json", ignoreCase = true)
                 if (f.isFile) {
                     if (dst.isFile && sameFile(dst, f)) {
                         // 幂等：链接还在就别重建（校准会在下面单独把它解链后改写）
                         linked++
                     } else if (linkOrCopy(f, dst)) linked++ else copied++
-                    configCount++
-                    configBytes += f.length()
+                    if (isSettingJson) {
+                        settingCount++
+                        settingBytes += f.length()
+                    } else {
+                        configCount++
+                        configBytes += f.length()
+                    }
                 } else if (dst.isFile) {
                     dst.delete() // 源已删 ⇒ staged 不留旧配置
                 }
@@ -702,9 +718,16 @@ abstract class StageGameAssetsTask : DefaultTask() {
             } else {
                 report[FACTORY_CALIBRATION_KEY] = APPLIED_CORPUS_PATCHES_EMPTY
             }
-            stagedDirs["配置"] = configCount to configBytes
+            // 汇总账（staged-entries/staged-bytes/apk-ceiling）按**真实随包字节**走 ⇒ 含 setting.json；
+            // 两列明细各记各的（见上面那段账要分开记的说法）。
+            stagedDirs["配置"] = (configCount + settingCount) to (configBytes + settingBytes)
             report["entries-config"] = configCount.toString()
             report["bytes-config"] = configBytes.toString()
+            if (settingCount > 0) {
+                report["entries-config-setting"] = settingCount.toString()
+                report["bytes-config-setting"] = settingBytes.toString()
+                logger.lifecycle("stageGameAssets: setting.json ${settingCount} 个 ${settingBytes} B（只拷一次，不改字节）")
+            }
             if (configCount == 0) {
                 logger.warn("stageGameAssets: 游戏根没有 emuera.config：首启只能靠内部根兜底")
             }

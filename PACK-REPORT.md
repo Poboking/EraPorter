@@ -1,9 +1,10 @@
-# EraPorter 出包报告（2026-12-10：15/15 PASS + Rust 编译腿接入）
+# EraPorter 出包报告（2026-12-11：15/15 PASS，7 款走 Rust 编译腿）
 
 - 候选 15 款 -> **可安装 15 款**（首次全绿；新增 eraMegaten）
 - 引擎：Kotera 远端 pin **67971d55**（本地树 7309875，内容一致）；今日引擎修复见 §4
 - 全部 15 包用同一引擎重出（版本号各自 `1.0.x+N` 递增）；产物归档 `out/<id>/`（不入仓），清单 `MANIFEST.tsv`
-- 公开仓：https://github.com/Poboking/EraPorter ；发布：`v1.1.0-batch-20261210`（15 个 APK + MANIFEST）
+- 公开仓：https://github.com/Poboking/EraPorter ；发布：`v1.1.1-batch-20261210`（15 个 APK + MANIFEST + 冒烟报告）
+- 编译腿：**rust 7 款**（eraav / eraawt / eramaouex / eraocg2 / eraqueenaplus / eratohoreverse / eratohoymaem，0.5–7.6 s）、kotlin 8 款（42–112 s）；全量重出 2 265 s（上一轮 3 377 s）
 - 校验：sha256 重算、`zipfile.testzip()`、`aapt2 dump badging` 回读包名、`vmdbg` 桌面冒烟（load/config/probe）、`ports/<id>/profile.json` ↔ APK ↔ 清单三方比对（inv7）
 - 声明闸：`validate_port --all` = **15 款 / FAIL 0 / WARN 0**；`manifest --check` = 15 行核对通过
 
@@ -11,21 +12,23 @@
 
 | id | 游戏 | 包名 | 引擎档 | 版本 | 大小 | sha256 前 12 | 冒烟 |
 |---|---|---|---|---|---|---|---|
-| akumamaid | eraAkumaMaid | com.eraporter.akumamaid | v24_1824 | 1.0.7+8 | 107.5 MB | c44c10904be4 | PASS |
-| eraav | eraAV | com.eraporter.eraav | v24_1824 | 1.0.4+5 | 40.3 MB | 8ab8c60a71fd | PASS |
-| eraawt | eraAWT | com.eraporter.eraawt | v24_1824 | 1.0.3+4 | 45.2 MB | 7a14d5767408 | PASS |
-| erafgok | eraFGOK | com.eraporter.erafgok | v24_1824 | 1.0.2+3 | 78.8 MB | d8c8300759f5 | PASS |
-| erafl | eraFL | com.eraporter.erafl | em_ee_1824_v22 | 1.0.5+6 | 61.7 MB | fe06bbc596b8 | PASS |
-| erainschool | eraInSchool | com.eraporter.erainschool | v24_1824 | 1.0.2+3 | 49.7 MB | 537f3bb56d31 | PASS |
-| erakancolle | eraKanColle | com.eraporter.erakancolle | v24_1824 | 1.0.3+4 | 75.1 MB | 4dd1689addda | PASS |
-| eramaouex | eraMaouEx | com.eraporter.eramaouex | v24_1824 | 1.0.3+4 | 42.3 MB | 0b554bde0432 | PASS |
-| eramegaten | eraMegaten | com.eraporter.eramegaten | em_ee_1824_v22 | 1.0.1+2 | 220.8 MB | 9bd7352b2298 | PASS |
-| eraocg2 | eraOCG2 | com.eraporter.eraocg2 | em_ee_1824_v22 | 1.0.2+3 | 194.3 MB | c8abd81edbbf | PASS |
-| eraqueenaplus | eraQueenA+ | com.eraporter.eraqueena | v24_1824 | 1.0.3+4 | 42.5 MB | d8b800ea787c | PASS |
-| erasqc | eraSQC | com.eraporter.erasqc | em_ee_1824_v22 | 1.0.2+3 | 165.8 MB | c56636672188 | PASS |
-| eratohoreverse | eratohoReverse | com.eraporter.eratohoreverse | v24_1824 | 1.0.8+9 | 45.8 MB | f76e33c22fca | PASS |
-| eratohoymaem | eratohoYMAEM | com.eraporter.eratohoymaem | em_ee_1824_v22 | 1.0.1+2 | 71.6 MB | 4edd3de2739c | PASS |
-| rorona | Rorona | com.eraporter.rorona | em_ee_1824_v22 | 1.0.2+3 | 198.7 MB | 5d77f68c2d33 | PASS |
+| id | 游戏 | 包名 | 引擎档 | 版本 | 大小 | sha256 前 12 | 编译腿 | 冒烟 |
+|---|---|---|---|---|---|---|---|---|
+| akumamaid | eraAkumaMaid | com.eraporter.akumamaid | v24_1824 | 1.0.8+9 | 107.5 MB | 4a48733c871c | kotlin | PASS |
+| eraav | eraAV | com.eraporter.eraav | v24_1824 | 1.0.6+7 | 40.3 MB | 1349048c5082 | rust | PASS |
+| eraawt | eraAWT | com.eraporter.eraawt | v24_1824 | 1.0.4+5 | 45.2 MB | aec7ecbe3137 | rust | PASS |
+| erafgok | eraFGOK | com.eraporter.erafgok | v24_1824 | 1.0.3+4 | 78.8 MB | 95f98d458593 | kotlin | PASS |
+| erafl | eraFL | com.eraporter.erafl | em_ee_1824_v22 | 1.0.8+9 | 61.7 MB | f35d89720aff | kotlin | PASS |
+| erainschool | eraInSchool | com.eraporter.erainschool | v24_1824 | 1.0.3+4 | 49.7 MB | ae98e3df3257 | kotlin | PASS |
+| erakancolle | eraKanColle | com.eraporter.erakancolle | v24_1824 | 1.0.4+5 | 75.1 MB | 02adc966054f | kotlin | PASS |
+| eramaouex | eraMaouEx | com.eraporter.eramaouex | v24_1824 | 1.0.4+5 | 42.3 MB | cd1c03397f32 | rust | PASS |
+| eramegaten | eraMegaten | com.eraporter.eramegaten | em_ee_1824_v22 | 1.0.2+3 | 220.8 MB | 7b03250e46a3 | kotlin | PASS |
+| eraocg2 | eraOCG2 | com.eraporter.eraocg2 | em_ee_1824_v22 | 1.0.3+4 | 194.3 MB | 38c8cf97025f | rust | PASS |
+| eraqueenaplus | eraQueenA+ | com.eraporter.eraqueena | v24_1824 | 1.0.4+5 | 42.5 MB | 4bda453813cc | rust | PASS |
+| erasqc | eraSQC | com.eraporter.erasqc | em_ee_1824_v22 | 1.0.3+4 | 165.8 MB | 380cabaf46f8 | kotlin | PASS |
+| eratohoreverse | eratohoReverse | com.eraporter.eratohoreverse | v24_1824 | 1.0.9+10 | 45.8 MB | 7fc7a0e7f81d | rust | PASS |
+| eratohoymaem | eratohoYMAEM | com.eraporter.eratohoymaem | em_ee_1824_v22 | 1.0.2+3 | 71.6 MB | a9f9293ca581 | rust | PASS |
+| rorona | Rorona | com.eraporter.rorona | em_ee_1824_v22 | 1.0.3+4 | 198.7 MB | 16db2fbb018c | kotlin | PASS |
 
 ## 1. 本轮工作（2026-12-10）
 

@@ -69,6 +69,8 @@ class ModCodeCarrierAssemblyEndToEndTest {
 
     @Test
     fun `总闸关时载体名单只有内置代码包不追加`() {
+        // 本档不装配内置 Kotlin 载体（ModCarrierRegistry.carriers 空表）⇒ 产品口径 skip，断言不动。
+        ModSamplesGate.assumeCarriersInstalled()
         val gameRoot = gameRoot()
         importFixture(gameRoot)
         assertTrue(ModTrustStore.trust(rt2Of(gameRoot), EXPECTED_PACKAGE_ID))

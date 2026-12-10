@@ -88,3 +88,17 @@
 # v24 = 宿主桥窄契约面：HeirSelectionBridge / HeirSelectionCapable / NestedDecisionDriver /
 #       NestedArbitrationCapable / OuterRoundDomainProvider（ModApi.kt:175-178）
 24	24
+# v25 = 声明式渲染面 [ModContext.render]（RenderApi）：纯新增，未装配即 fail-closed UOE（ModApi.kt:179-186）
+25	25
+# v26 = 口上四级回退路由面：与 [ModContext.audio] 同形 fail-closed（ModApi.kt:188-194）
+26	26
+# v27 = 词库插排作者面 [ModContext.lexicon]（LexiconApi）+ ModApiCapability.LEXICON，接口缺省 UOE、不静默空池（ModApi.kt:196-201）
+27	27
+# v28 = 实体里程碑面 [ModContext.milestones]（MilestoneApi）+ ModApiCapability.MILESTONES，缺省 UOE、不静默空遍历（ModApi.kt:202-206）
+28	28
+# v29 = hook 目标键 selector 面 [HookDecl.minMatches]：缺省即精确键，按 v28 及更早编译且不声明 selector 的 mod 逐位不受影响（ModApi.kt:207-215）
+29	29
+# v30 = ERB 可见物面：manifest globalDims（#DIM ... GLOBAL）开始被消费；按 v29 及更早内核只登记不消费（ModApi.kt:216-223）
+30	30
+# v31 = 切场景显式信号面 [ModContext.sceneSignal]（SceneSignal.notifySceneChanged），未装配抛 UOE、旧 mod 不调用即不受影响（ModApi.kt:224-230）
+31	31
