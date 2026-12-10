@@ -16,6 +16,50 @@
 - 一键批量：`python batch/build_all.py` 读 `batch/games.tsv`，逐游戏「清 erbc → 编语料 → 出 APK → 归档」，
   编译/出包失败时按 `engine_try` 顺序**自动回退引擎档**。
 
+## 成品包（玩家直接下这份）
+
+**最新发布：** https://github.com/Poboking/EraPorter/releases/latest
+
+15 款游戏，**各自独立包名**（可同时装在同一台手机上，互不覆盖）。每个包都已单独打过一遍模拟器首事件冒烟：装得上、冷启动、进得了正片、能推进、无脚本红字、被测进程无 FATAL。
+
+| 游戏 | 包名 | 体积 | 版本 |
+|---|---|---|---|
+| eraAkumaMaid | `com.eraporter.akumamaid` | 107.5 MiB | 1.0.7+8 |
+| eraAV | `com.eraporter.eraav` | 40.3 MiB | 1.0.4+5 |
+| eraAWT | `com.eraporter.eraawt` | 45.2 MiB | 1.0.3+4 |
+| eraFGOK | `com.eraporter.erafgok` | 78.8 MiB | 1.0.2+3 |
+| eraFL | `com.eraporter.erafl` | 61.7 MiB | 1.0.5+6 |
+| eraInSchool | `com.eraporter.erainschool` | 49.7 MiB | 1.0.2+3 |
+| eraKanColle | `com.eraporter.erakancolle` | 75.1 MiB | 1.0.3+4 |
+| eraMaouEx | `com.eraporter.eramaouex` | 42.3 MiB | 1.0.3+4 |
+| eraMegaten | `com.eraporter.eramegaten` | 220.8 MiB | 1.0.1+2 |
+| eraOCG2 | `com.eraporter.eraocg2` | 194.3 MiB | 1.0.2+3 |
+| eraQueenA+ | `com.eraporter.eraqueena` | 42.5 MiB | 1.0.3+4 |
+| eraSQC | `com.eraporter.erasqc` | 165.8 MiB | 1.0.2+3 |
+| eratohoReverse | `com.eraporter.eratohoreverse` | 45.8 MiB | 1.0.8+9 |
+| eratohoYMAEM | `com.eraporter.eratohoymaem` | 71.6 MiB | 1.0.1+2 |
+| Rorona | `com.eraporter.rorona` | 198.7 MiB | 1.0.2+3 |
+
+### 怎么装
+
+1. 手机允许「安装未知应用」后点装即可；**minSdk 21（Android 5.0+）**，ABI `arm64-v8a` / `armeabi-v7a`。
+2. 首次启动会把随包数据解到应用私有目录（大包 10–60 s，eraMegaten / eraOCG2 / eraSQC 更久），之后从标题进游戏。
+3. 15 个包可并存；同一个包名的新版本直接覆盖升级。
+
+### 怎么校验（可选但推荐）
+
+- Release 里带 `MANIFEST.tsv`：每包的 `sha256` / 字节数 / 版本 / 包名 / 引擎档；
+- 逐包核对 `sha256`（PowerShell：`Get-FileHash <apk> -Algorithm SHA256`）；
+- 签名统一为发布证书 `CN=eratw-android-port`（`apksigner verify --print-certs`）。
+
+### 已知限制
+
+- **eraMegaten**：原版即拒的 5 个函数（`ArgSubscriptOnlyConst`）按降级清单变成「调用即报错」的桩，正常玩法路径不经过。
+- 目前全部读数来自 Android 模拟器（AVD `eratw_api34`，x86_64 + `libndk_translation`）与桌面 vmdbg；**真机机型差异尚未覆盖**，遇到问题请附机型 + 日志。
+- 编译腿：15 款里有 8 款走本仓自研的 Rust 编译器（产物与 Kotlin 腿**逐字节相同**才允许），其余走 Kotlin 腿；这条对玩家无感，只影响出包速度。
+
+---
+
 ## 准备
 
 1. **Windows 10/11 x64**，磁盘至少留 20 GiB（每款完整包数百 MiB）。
@@ -78,7 +122,7 @@ sha256/字节数与实物是否一致、PASS 行是否都有 APK（不通过退�
 - 本仓是「app 仓 + Kotera 子模块」布局，而部分 `devtools/` 脚本按旧单仓路径找 `specs/`。
   `batch/build_all.py` 出包期间会临时把 `<仓根>/specs` 接到 `Kotera/specs`，结束即摘除（不落常驻文件）；
   若 `specs/` 已由人放好则原样使用。出包脚本真被修好后此桥自动变成无害冗余。
-- 默认 `--offline --no-update --allow-debug-sign`：**不上报、不内置更新源**；`--allow-debug-sign` 只是出包脚本的参数名，**不等于用 debug 证书签名**——本批 14 包实测签名证书为发布证书 `CN=eratw-android-port, OU=release, O=eratw-port, C=CN`（`apksigner verify --print-certs` 读数，SHA-256 `e2fad8c6342ca97a…`），仍只适合内测分发。
+- 默认 `--offline --no-update --allow-debug-sign`：**不上报、不内置更新源**；`--allow-debug-sign` 只是出包脚本的参数名，**不等于用 debug 证书签名**——本批 15 包实测签名证书为发布证书 `CN=eratw-android-port, OU=release, O=eratw-port, C=CN`（`apksigner verify --print-certs` 读数，SHA-256 `e2fad8c6342ca97a…`），仍只适合内测分发。
 - 出包期间**不要同机并行其它 Gradle 构建**（会互相拖慢数倍）。
 - 游戏根里的 `.git` / 存档 / 多余文件会被一并考虑进随包资源，发行前建议用干净的玩家树。
 - 签名/版本：第三方包版本线各自从 `1.0.0+1` 起算（`devtools/game-versions.json`），与 eraTW 的包名/版本线互不覆盖。
