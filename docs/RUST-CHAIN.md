@@ -337,3 +337,16 @@ erasqc           kotlin   ③ allowlist 在册 ⇒ Rust 暂无 compat 档
 3. Rorona：raw 语料两侧同拒（`LOCALS '= %UNICODE(0x2717)%`），要走 `games.tsv` 记的声明式补丁 staging 才对拍；
 4. `family-cmp` 的两个测量工具缺口（`ArgBody::Call` 比较臂、同名标签重复定义的配对口径）—— 只影响诊断工具，不影响产品产物；
 5. 4 款 allowlist port（akumamaid / erafgok / erasqc …）：Rust 暂无 compat 档，仍走 Kotlin。
+
+## 9. 红线闸：一条命令验「Rust 腿仍等于基线」
+
+```powershell
+# 必须从 Kotera 仓根语义下跑（compiler-digest 要仓内源码标记）；先关掉其它 JVM 腾内存
+python batch\redline_check.py                # 用 Kotera/tools/erbcc-rs/target/release/erbcc.exe
+python batch\redline_check.py --exe <path> --keep   # 换二进制 / 保留产物排障
+```
+
+- 基线数据：`batch/redline-expected.json`（语料根、档位 `snake_4981`、三件 sha256 与字节数）；
+- 三个缓存强制关（`ERBCC_META_SCAN_CACHE` / `ERBCC_PARSE_CACHE` / `ERBCC_DIM_CTX_CACHE`），否则会读到陈旧 meta；
+- 为什么必须固化：红线被改坏过两次，其中一次 lane 自报「不可复现」；实测排除干扰后发现是它自己的改动改变了 eraTW 产物。**任何 erbcc-rs 改动在交给组长前都要跑这条闸**，红了就不许交。
+- 内存：eraTW 全量峰值约 9 GB，先 `Get-Process java | Stop-Process`，必要时重试 2–3 次（OOM 会以 `memory allocation of N bytes failed` 退出）。

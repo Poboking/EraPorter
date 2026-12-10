@@ -1,0 +1,18 @@
+{
+  "schema": 1,
+  "note": "eraTW 4.981（EAGLOV3）红线：Rust 腿必须与 Kotlin 腿逐字节相等。任何 erbcc-rs 改动都要跑 `python batch/redline_check.py`。",
+  "corpus": "C:\\DSH\\eratw-安卓移植计划\\eraTW4.981-261116-EAGLOV3\\ERB",
+  "profile": "snake_4981",
+  "recorded_at": "2026-12-11",
+  "recorded_with": "HEAD 191ef0e 重编二进制 89F11EC7（stash 掉 parity-6 WIP 后复现）",
+  "artifacts": {
+    "program.erbc": "b4fc959b3b6c049b3ccc462d5a66f4f017a5e57b8c2c51c89d4df63c20db17b2",
+    "program.meta": "37865257681d6ce50e6239e95f49548e4c70b36350c6488dede55061841e08e9",
+    "program.stmt.idx": "10889c63cd2e740452d2cf14c2fe4309cef923a2fbe93e0fb3426d1100674d01"
+  },
+  "sizes": {
+    "program.erbc": 402869754,
+    "program.meta": 62671534,
+    "program.stmt.idx": 8204692
+  }
+}
