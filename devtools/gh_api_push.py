@@ -377,12 +377,21 @@ class LocalTree(object):
         return dict(zip(rels, shas))
 
     def gitlink_sha(self, rel):
-        """submodule gitlink 要写进 tree 的 commit sha：优先子仓 HEAD，否则用索引记录值。"""
+        """submodule gitlink 要写进 tree 的 commit sha。
+
+        优先**索引记录值**、其次子仓 HEAD —— 顺序不能反：本工具把工作树打成一个新提交推到远端，
+        本地子仓 HEAD 与远端提交 sha 天然不同（本地一堆 commit vs 远端一次 squash 提交），
+        若优先 HEAD 就会写进一个远端**不存在**的 commit sha，克隆者 submodule update 直接失败。
+        索引里那条值是提交者显式 stage 过的指针（= 远端可解析的 sha），它才是权威。
+        """
+        recorded = self.index_sha.get(rel)
+        if recorded:
+            return recorded
         sub = self.abspath(rel)
         p = git(["rev-parse", "HEAD"], sub, allow_fail=True)
         if p.returncode == 0 and p.stdout.strip():
             return p.stdout.decode().strip()
-        return self.index_sha.get(rel)
+        return None
 
     def clean_bytes(self, rel, verbose=False):
         """返回 git 会存进去的字节；处理 core.autocrlf / .gitattributes。"""
@@ -476,7 +485,17 @@ def build_plan(api, args, local, base_sha, base_tree, prefix):
             if ent is None or ent["sha"] != blob_sha_of_bytes(local.clean_bytes(rel)):
                 added.add(rel)
 
+    # 慢路径（远端提交不在本地 git 里 ⇒ 走 blob 逐路径比对）不会发现 gitlink 变化：
+    # hash_paths 明确排除 160000，于是 gitlink 永远进不了 added/modified。这里补一轮显式比对，
+    # 否则「子模块指针前移」会被判成空差异（2026-12-11 实测：远端 Kotera 仍停在旧 pin，
+    # 工具却报「空差异：远端与本地一致」）。
+    glinked_extra = set()
+    if args.include_submodules:
+        for rel, mode in local.modes.items():
+            if mode == "160000" and rmap.get(rel, {}).get("sha") != local.gitlink_sha(rel):
+                glinked_extra.add(rel)
     glinked = [r for r in (added | modified) if local.modes.get(r) == "160000"]
+    glinked = sorted(set(glinked) | glinked_extra)
     added = set(r for r in added if r not in glinked)
     modified = set(r for r in modified if r not in glinked)
     plan.gitlinks = sorted(
