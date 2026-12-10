@@ -987,7 +987,8 @@ RUST_GATE_STRICT = "严格档解析失败"
 # 第三道：产物与登记的对拍基线不一致（或压根没登记）—— 换编译器/改分派面后会自动命中。
 RUST_GATE_PARITY = "未登记对拍/对拍不一致"
 # allowlist 在册 => compat 档；Rust 腿还没有 compat 档（degraded 降级臂在另一路）。
-RUST_NO_COMPAT_REASON = "allowlist 在册 ⇒ Rust 暂无 compat 档"
+RUST_NO_COMPAT_REASON = ("allowlist 在册且二进制不支持 --allow-parse-failures "
+                         "⇒ 无 compat 档可用（降级臂未接，见 docs/RUST-CHAIN.md §10）")
 # 「已证逐字节相等」的 port+profile 登记表：Rust 腿 exit 0 不等于产物与 Kotlin 腿同语义
 # （缺省实参垫位、语句族、meta 段都可能悄悄不同），所以 auto 只放行登记过且本次产物 sha
 # 与登记值逐字节相等的组合；否则一律回退 Kotlin，绝不静默出语义不同的包。
@@ -1002,6 +1003,8 @@ CORPUS_DIGEST_LINE = "corpus-patches-digest"
 _LEG_MEMO: dict = {}
 # erbcc --help 的 usage 文本里有没有 --engine-report（键 = 二进制路径；随 Kotera 升级自动失效）。
 _RUST_REPORT_CAPABLE: dict = {}
+# 同一条路子：compat 档能力探测（读 --help 里有没有 --allow-parse-failures），一次/进程缓存。
+_RUST_COMPAT_CAPABLE: dict = {}
 
 
 def rust_exe(repo: Path) -> Path:
@@ -1219,7 +1222,10 @@ def plan_rust_leg(repo: Path, port_id: str, build_root: Path, allowlist: Path | 
                         % RUST_EXE_REL.as_posix())
     else:
         info["exe_sha256"] = sha256_file(exe)
-    if allowlist is not None:
+    # ③ 从「硬编码规则」改成「能力探测」：今天二进制没有 --allow-parse-failures，行为与旧的
+    # 硬编码完全一致；将来 Rust 真接上 compat 档时本脚本一行不用改，也不会再出现「编译器侧
+    # 已支持、Python 侧仍回退」的漂移（2026-12-11 侦察结论：compat 档暂不做，但闸先松开）。
+    if allowlist is not None and not rust_supports_compat(repo, env, log):
         blockers.append("③ %s" % RUST_NO_COMPAT_REASON)
     data_dir = rust_data_dir(repo, corpus_erb)
     if probe_keytable:
@@ -1276,6 +1282,32 @@ def rust_supports_engine_report(repo: Path, env: dict, log: RunLog | None) -> bo
         text = ""
     capable = "--engine-report" in text
     _RUST_REPORT_CAPABLE[exe] = capable
+    return capable
+
+
+def rust_supports_compat(repo: Path, env: dict, log: RunLog | None) -> bool:
+    """Rust 腿是否已接 compat 档（--mode compat / --allow-parse-failures；一次/进程缓存）。
+
+    判据与 rust_supports_engine_report 同形：读 Rust CLI 的 usage 文本，出现该开关即视为
+    已接线。选腿规则 ③ 因此不再是「Python 里写死的一条规则」，而是随二进制自动翻面。
+    """
+    exe = str(rust_exe(repo))
+    if exe in _RUST_COMPAT_CAPABLE:
+        return _RUST_COMPAT_CAPABLE[exe]
+    if not Path(exe).is_file():
+        _RUST_COMPAT_CAPABLE[exe] = False
+        return False
+    try:
+        proc = subprocess.run([exe, "--help"], cwd=str(repo / "Kotera"),
+                              capture_output=True, text=True, encoding="utf-8",
+                              errors="replace", timeout=120, env=env)
+        text = (proc.stdout or "") + (proc.stderr or "")
+    except (OSError, subprocess.SubprocessError) as exc:
+        if log is not None:
+            log.write("[leg] 读 Rust usage 失败（按「无 compat 档」处理）：%s" % exc)
+        text = ""
+    capable = "--allow-parse-failures" in text
+    _RUST_COMPAT_CAPABLE[exe] = capable
     return capable
 
 

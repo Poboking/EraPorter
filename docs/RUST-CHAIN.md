@@ -350,3 +350,40 @@ python batch\redline_check.py --exe <path> --keep   # 换二进制 / 保留产�
 - 三个缓存强制关（`ERBCC_META_SCAN_CACHE` / `ERBCC_PARSE_CACHE` / `ERBCC_DIM_CTX_CACHE`），否则会读到陈旧 meta；
 - 为什么必须固化：红线被改坏过两次，其中一次 lane 自报「不可复现」；实测排除干扰后发现是它自己的改动改变了 eraTW 产物。**任何 erbcc-rs 改动在交给组长前都要跑这条闸**，红了就不许交。
 - 内存：eraTW 全量峰值约 9 GB，先 `Get-Process java | Stop-Process`，必要时重试 2–3 次（OOM 会以 `memory allocation of N bytes failed` 退出）。
+
+## 10. compat 档（degraded 降级臂）：侦察结论 —— **暂不做**，但闸已松开
+
+`akumamaid` / `erafgok` / `erasqc` / `eramegaten` 只能走 Kotlin 腿，唯一原因是 Rust 侧没有 compat 档。2026-12-11 做了只读侦察（逐条 `文件:行号` 取证），结论：**现在不值得做**。
+
+### 10.1 Kotlin compat 档的精确语义（要做到逐字节相等必须照抄的部分）
+
+- **清单粒度** = `相对路径:0基行号`，比对的是**失败条目集合**（`Main.kt:715-750`）；清单外失败或清单未命中都 exit 1，后者再分「源文件不在语料根 / 行号漂移」两桶。
+- **降级粒度 = unit（切片）级**：一条失败行毒化整切片，并额外记一条切片头失败；unit 全集来自符号表（`CorpusCompile.kt:1041-1068`），所以降级函数**保留函数名与 meta 行**。
+- **桩形态**：`degradedBody` = 单条 `THROW "调用了一个加载时解析失败的函数"`（`LangKey.CalledFailedFunc.renderZhs()`），发射时再补合成 `RESULT = 0` marker 与 `_RET` ⇒ 实体 2 条指令、语句池 2 条 marker（`CorpusCompile.kt:1293-1316`、`ErbProgramCompiler.kt:500-522`）。
+- **不适用桩的情形**：PLUGIN-POLICY 禁载标签走「无条件空体」，不吃 `degradedStub`（`CorpusCompile.kt:1442-1451`）。
+- **manifest**：`degraded-slices <N>` + `degraded <file>:<line> <message>`，按 (file,line,message) 排序、CR/LF 归一；空段整段省略（`ErbcArtifacts.kt:336-343`）。`validate_port` inv4 就吃这一段（`batch/validate_port.py:405-508`）。
+
+### 10.2 为什么不做
+
+1. **风险压在信任基座上**：Rust 的严格档判决与覆盖闸是全项目唯一被「红线 + 8 款登记」钉住的可信面。接 compat 档要动 `strict_parse_fail_precheck`（`rustcompile.rs:1220-1247`）与 `fail_closed_on_uncovered`（`:1249-1298`），而 `note_parse_failure` 复用了 `note_unsupported`（`family.rs:2734-2739`）—— 图省事跳过覆盖闸就会把**真·未覆盖语句**一起放过，正是 §5.1 花整轮修掉的静默丢语句缺陷。
+2. **买到的只是速度**：4/15 款 port 每次编译省约 10 s，产出仍是「含死函数的降级包」。
+3. **清单在持续缩小**（治理方向是上游修掉而不是登记降级）。
+4. **`eramegaten` 不属于这一类且最难**：它的 5 条是 `ArgSubscriptOnlyConst`（标签行形参下标必须编译期常量），Rust 的 `parse_label_param_names` 对 `@F, (A)+1` 是**静默丢位**、连失败都不产生（`rustcompile.rs:1675-1680` 的 TODO(verify)）；接它要先移植「标签行形参拒绝」语义，而且条目数随引擎档变（13→9→5）。
+
+### 10.3 已经做了的低成本收敛
+
+- 选腿规则 ③ 从「Python 里写死」改成**能力探测** `rust_supports_compat()`（读 `erbcc --help` 有没有 `--allow-parse-failures`，一次/进程缓存，与 `rust_supports_engine_report` 同形）。今天行为完全不变；将来 Rust 真接上时 **build_all 一行不用改**，也不会再出现「编译器侧已支持、Python 侧仍回退」的漂移。
+- 回退原因文案改成可诊断的整句（含「降级臂未接」与文档指向）。
+
+### 10.4 若将来要做：分三步，别一口气上
+
+1. **M0（可先合入，行为不变）**：CLI 面（`--mode` / `--allow-parse-failures` 进 `CompileArgs`）、清单解析与集合校验、`ManifestExtras.degraded` 接线（`rustcompile.rs:1065-1070` 现在是硬编码空表）、`cli.rs` / `usage-subset.tsv` / `cli_contract.rs` 三处契约同步、`rustcc_entry.py:1011-1016` 的放行。此档在「清单集合不等」处仍 fail-closed，接口先就位。
+2. **先单独合入覆盖闸的 carve-out**（独立计数器，只抵解析失败那一份，只对清单命中的 unit 生效），**不带 compat 语义**，用红线闸证明零漂移。
+3. **M1**：只支持「函数体内行级解析失败 ⇒ 整切片 THROW 桩」这一类的桩发射（`rustcompile.rs:467-494` 分流 + 照 `family.rs:7391-7430` 的手搓桩范式），并用「单函数夹具级」逐字节对拍把桩的七处形态（marker 串、`RESULT = 0`、`_RET`、`slot_count`、`param_names=[]`、`labels=[]`、行号）一次钉死，再上真实 port。
+
+### 10.5 判据（真做时）
+
+- **闸 A**：同一 staging 语料 + 同一份 allowlist 双跑，比 `program.erbc` / `program.meta` / `program.stmt.idx` 三件逐字节（登记进 `batch/rust-parity.tsv`）。
+- **闸 B**：`degraded` 条目集合双向互差为空且计数相等（manifest 不参与 parity 三件，靠 inv4 + 一条 build 期前置对账）。
+- **闸 C**：`python batch\redline_check.py` PASS + 8 款登记值不变。
+- **不能承诺**：`manifest.txt` 全文逐字节（降级消息文案是两套前端各自拼的）；口径要么白名单「文案列不比」，要么对齐文案（成本陡增）。
