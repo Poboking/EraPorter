@@ -296,3 +296,44 @@ erasqc           kotlin   ③ allowlist 在册 ⇒ Rust 暂无 compat 档
                            eramegaten / eraocg2 / eraqueenaplus / eratohoreverse /
                            eratohoymaem / rorona）
 ```
+
+> **§7.4 的判决已被 §8 取代**：加上「对拍登记闸」后，`auto` 只放行**已登记且本次三件 sha 与登记值相等**的 port，未登记的一律回退 Kotlin（见 §8.1）。
+
+## 8. 2026-12-11 收口：7 款登记在册 + eraFL 语句面清零
+
+### 8.1 登记表（`batch/rust-parity.tsv`，准入判据 = 三件 sha 逐字节相等）
+
+| port | 档位 | 编译腿 | 编译墙钟 | 四件套 | engine-report |
+|---|---|---|---|---|---|
+| eraav | v24_1824 | **rust** | 0.48 s | 1/1/1 | 相等 |
+| eraawt | v24_1824 | **rust** | 0.95 s | 1/1/1 | 相等（5/5） |
+| eramaouex | v24_1824 | **rust** | 1.97 s | 1/1/1 | 相等 |
+| eraocg2 | em_ee_1824_v22 | **rust** | 7.57 s | 1/1/1 | 相等（5/5） |
+| eraqueenaplus | v24_1824 | **rust** | 0.96 s | 1/1/1 | 相等 |
+| eratohoreverse | v24_1824 | **rust** | 1.36 s | 1/1/1 | 差 1 行（Kotlin 侧把裸指令 `OUTPUTLOG` 误报为 unknownFunction，属已知不闭合面） |
+| eratohoymaem | em_ee_1824_v22 | **rust** | 5.59 s | 1/1/1 | 相等 |
+| 其余 8 款 | — | kotlin | 42–112 s | — | — |
+
+全量 15 包重出 **2 265 s**（全部走 Kotlin 时 3 377 s，−33%）。
+
+### 8.2 eraFL：未支持语句 **3 272 → 0**，但产物仍差 8 个函数
+
+- `VARI`/`VARS` **定义级私有变量腿**已接（装载相位预扫描 + 行内登记 + `VAR_DECL` 发射，对齐 `CorpusScan.kt:258-276`）；`parseFailures 0`、13,313/13,313 unit 全发射、函数表 13,313 条名字逐一相同。
+- 仍差 **−74 条指令 / 8 个函数**，根因全部**不在 erbcc-rs 内**：
+  - **A（+32 条）**：内建方法的 `evalRef` 没有数据面 —— `XML_GET`/`XML_GET_BYNAME`（`XmlMethods.kt:82` 的 `intRef`）、`DT_ROW_ADD`（`MapDataTableMethods.kt:181`）等声明了 `evalRef`，Rust 靠手抄名单判不出来。**修法：从活注册面导出 TSV**（照 `dump-builtins` 的既有做法），不许再加名字。
+  - **B（−106 条）**：`dump-funcodes` 的 `var` 段缺**常量值**列，缺省实参补位折不了 `#DIM CONST` 名字（`カラー_ピンク` → 189）。
+  - **C/D（字节差）**：`{}` 续行块的行号口径（Rust 取 `{` 行、Kotlin 取闭合 `}` 行）、`KOJO_DEFINE_K5001_IS_MASTER_KOJO` 的行归属。
+- 结论：eraFL **继续走 Kotlin 腿**，对拍未全等就不登记（宁慢不歪）。
+
+### 8.3 两条踩过的坑（对拍必读）
+
+1. **meta-scan 缓存键不含二进制 digest**：`%TEMP%\erbcc-corpus-cache\<root-sha16>\meta-scan\<key>.bin` 的键只看词法器配置 + 宏表 + 重命名表 + 文件 sha。改了编译器却不换键 ⇒ 读到陈旧 meta（实测表现：`function` 行 `argInt 0 0`、`signature SIG1|ret:U`）。**对拍一律 `ERBCC_META_SCAN_CACHE=0`（必要时连 `ERBCC_PARSE_CACHE=0`）**，或把 exe digest 并进缓存键。
+2. **Rust 腿产物缺 `corpus-patches-digest` 行**：Kotlin 腿由 gradle doLast 追、Rust 腿没有 ⇒ 出包新鲜度闸判红（`manifest 没有 corpus-patches-digest 行（旧编译器产物）`）。已由 `batch/build_all.py::append_corpus_patch_digest` 补上（直接复用 `Kotera/devtools/rustcc_entry.py` 的 `patch_assets_digest`，不抄第二份）。
+
+### 8.4 剩余（下一棒）
+
+1. eraFL A/B 数据面（导出 `evalRef` 列、常量值列）→ 收全等 → 登记；
+2. eraFL C/D 行号口径；
+3. Rorona：raw 语料两侧同拒（`LOCALS '= %UNICODE(0x2717)%`），要走 `games.tsv` 记的声明式补丁 staging 才对拍；
+4. `family-cmp` 的两个测量工具缺口（`ArgBody::Call` 比较臂、同名标签重复定义的配对口径）—— 只影响诊断工具，不影响产品产物；
+5. 4 款 allowlist port（akumamaid / erafgok / erasqc …）：Rust 暂无 compat 档，仍走 Kotlin。
