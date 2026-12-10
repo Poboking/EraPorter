@@ -387,3 +387,19 @@ python batch\redline_check.py --exe <path> --keep   # 换二进制 / 保留产�
 - **闸 B**：`degraded` 条目集合双向互差为空且计数相等（manifest 不参与 parity 三件，靠 inv4 + 一条 build 期前置对账）。
 - **闸 C**：`python batch\redline_check.py` PASS + 8 款登记值不变。
 - **不能承诺**：`manifest.txt` 全文逐字节（降级消息文案是两套前端各自拼的）；口径要么白名单「文案列不比」，要么对齐文案（成本陡增）。
+
+### 9.1 登记表审计：`batch/parity_audit.py`
+
+红线闸管「主语料」，这条管「8 款登记仍然成立」——登记闸只在**出包时**生效，平时改了编译器没出包，登记表可能已经悄悄失效。
+
+```powershell
+python batch\parity_audit.py                    # 全部登记行
+python batch\parity_audit.py --only erafl --keep # 单款 + 保留产物
+```
+
+- 语料根取 `batch/games.tsv` 的 `game_root`（相对路径按 `--game-root-base`，缺省 `C:\game`，与出包同一个常量 `build_all.DEFAULT_GAME_ROOT_BASE`）；
+- 键表走 `build_all.ensure_rust_keytable`（与出包同一条路径），三个缓存强制关；
+- 登记行备注里注明需 staging 的 port 默认 SKIP（`--include-staging` 才跑）；
+- **一处审计都没跑成会返回 2 而不是 0**（避免「全 SKIP 却报 PASS」的假绿）。
+
+2026-12-11 首跑读数：`eraav / eraqueenaplus / eramaouex / eraawt / eraocg2 / eratohoreverse / erafl` **7/7 OK**（`eratohoymaem` 因需 staging 跳过）。
