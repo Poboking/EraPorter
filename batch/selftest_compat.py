@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""batch/selftest_compat.py —— 「每游戏兼容架构契约 v1」§2 六条不变量的自检。
+"""batch/selftest_compat.py —— 「每游戏兼容架构契约 v1」§2 六条不变量 + I7 包身份的自检。
 
 契约正本：compat-series/research/COMPAT-ARCH-CONTRACT.md（共享根，不在本仓）。
 本脚本**只用 Python 标准库**，不跑 gradle、不读 C:/game、**不碰仓内真实 ports/**：
@@ -818,8 +818,46 @@ def _check_smoke(doc: dict, smoke_json, port_dir: Path):
     return issues
 
 
+def _check_package_identity(port_dir, doc, apk_package=None, games_application_id=None):
+    """I7：包身份闸（APK 实测包名 / profile.json / games.tsv 三处一致）。
+
+    判据与真闸 batch/validate_port.py 的 judge_package_identity 同口径：
+      - profile 缺 applicationId     -> 跳过（不是红）
+      - 没有 APK 实测包名（未给/读不出）-> 跳过（真闸记 WARN，不判红）
+      - APK 包名 != profile 包名      -> FAIL（点名两侧值）
+      - games.tsv application_id != profile 包名 -> FAIL
+    """
+    profile_path = Path(port_dir) / "profile.json"
+    profile_app_id = ""
+    if profile_path.is_file():
+        try:
+            payload = json.loads(profile_path.read_text(encoding="utf-8-sig"))
+        except (OSError, ValueError):
+            payload = {}
+        if isinstance(payload, dict):
+            profile_app_id = str(payload.get("applicationId") or "").strip()
+    if not profile_app_id:
+        return []
+    if not apk_package:
+        return []
+    issues = []
+    if apk_package != profile_app_id:
+        issues.append(Issue(
+            "I7", "I7_PACKAGE_MISMATCH",
+            "APK 实测 package=%s 与 profile.json applicationId=%s 不一致（包名以 APK 为准）"
+            % (apk_package, profile_app_id)))
+    tsv_app_id = str(games_application_id or "").strip()
+    if tsv_app_id and tsv_app_id != profile_app_id:
+        issues.append(Issue(
+            "I7", "I7_TSV_MISMATCH",
+            "games.tsv application_id=%s 与 profile.json applicationId=%s 不一致"
+            % (tsv_app_id, profile_app_id)))
+    return issues
+
+
 def validate_port(port_dir, corpus_root, *, known_profiles=None, compile_failures=None,
-                  corpus_before_sha=None, corpus_after_sha=None, smoke_json=None):
+                  corpus_before_sha=None, corpus_after_sha=None, smoke_json=None,
+                  apk_package=None, games_application_id=None):
     """契约 §2 六条不变量校验；返回 [Issue]。空列表 = 通过。
 
     参数：
@@ -829,6 +867,8 @@ def validate_port(port_dir, corpus_root, *, known_profiles=None, compile_failure
       compile_failures   本次编译失败集合（文件:行号 列表）；None = 不做 I4 逐条对账
       corpus_before/after_sha  流水线前后的原语料整树哈希（I5）
       smoke_json         verify_apk_smoke.py 产出的 JSON 证据路径（I6）
+      apk_package        aapt2 读到的 APK 包名（I7）；None = 无 APK 证据，跳过
+      games_application_id  batch/games.tsv 该行的 application_id（I7）
     """
     port_dir = Path(port_dir)
     corpus_root = Path(corpus_root)
@@ -846,6 +886,8 @@ def validate_port(port_dir, corpus_root, *, known_profiles=None, compile_failure
     issues.extend(_check_allowlist(port_dir, doc, compile_failures))
     issues.extend(_check_corpus_hashes(corpus_before_sha, corpus_after_sha))
     issues.extend(_check_smoke(doc, smoke_json, port_dir))
+    issues.extend(_check_package_identity(port_dir, doc, apk_package=apk_package,
+                                          games_application_id=games_application_id))
     return issues
 
 
@@ -976,6 +1018,24 @@ def parity_baseline(fixture):
                             else "官方模型字段/补丁预演/结构闸 + 内嵌实现结论一致（10 项）")
 
 
+def gate_judge_crosscheck(apk_package, games_application_id, expect,
+                          apk_name="demo.apk", profile_app_id="com.eraporter.demo"):
+    """同一组输入喂给真闸 batch/validate_port.judge_package_identity，要求结论与期望一致。
+
+    真闸不可导入（缺 PyYAML 等）时返回 PARITY_SKIP（字符串按环境跳过，不计红）。
+    """
+    try:
+        import validate_port as gate  # noqa: PLC0415 —— 同目录的出包后置闸
+    except Exception as exc:  # noqa: BLE001
+        return PARITY_SKIP, "真闸 batch/validate_port.py 不可导入：%s" % exc
+    judge = getattr(gate, "judge_package_identity", None)
+    if judge is None:
+        return PARITY_SKIP, "真闸缺 judge_package_identity（inv7 未接入）"
+    status, detail = judge("demo", apk_name, apk_package, profile_app_id,
+                           games_application_id)
+    return (status == expect), "真闸结论 %s（期望 %s）：%s" % (status, expect, detail)
+
+
 # --------------------------------------------------------------------------
 # 用例夹具
 # --------------------------------------------------------------------------
@@ -1033,6 +1093,14 @@ SMOKE_OK = {
     "probe_ok": True,
     "errors": [],
     "duration_ms": 123,
+}
+
+
+PROFILE_OK = {
+    "schema": 1,
+    "gameName": "demo",
+    "appLabel": "demo",
+    "applicationId": "com.eraporter.demo",
 }
 
 
@@ -1430,6 +1498,49 @@ def _(tmp):
     return CaseInput(fixture.port, fixture.corpus, fixture.args(smoke_json=None))
 
 
+# ---- I7：包身份（APK 实测 == profile.json == games.tsv） -------------------
+
+@case("I7 正例：APK 实测包名 == profile.json applicationId == games.tsv", "I7", True)
+def _(tmp):
+    fixture = _fresh(tmp)
+    fixture.extra_port["profile.json"] = json.dumps(
+        PROFILE_OK, ensure_ascii=False, indent=2) + "\n"
+    fixture.write()
+
+    def precheck():
+        return gate_judge_crosscheck("com.eraporter.demo", "com.eraporter.demo", "PASS")
+
+    return CaseInput(fixture.port, fixture.corpus,
+                     fixture.args(apk_package="com.eraporter.demo",
+                                  games_application_id="com.eraporter.demo"),
+                     precheck=precheck)
+
+
+@case("I7 负例：包名不一致（APK/games.tsv 与 profile.json 对不上）要 FAIL", "I7", False,
+      ("I7_PACKAGE_MISMATCH",))
+def _(tmp):
+    fixture = _fresh(tmp)
+    fixture.extra_port["profile.json"] = json.dumps(
+        PROFILE_OK, ensure_ascii=False, indent=2) + "\n"
+    fixture.write()
+
+    def precheck():
+        # 两种走形都必须判红：APK 侧改了 / games.tsv 侧改了（eraqueenaplus 的真实形态）。
+        problems = []
+        for label, apk_pkg, tsv_id in (
+                ("APK 侧不一致", "com.eraporter.demoplus", "com.eraporter.demo"),
+                ("games.tsv 侧不一致", "com.eraporter.demo", "com.eraporter.demoplus")):
+            ok, detail = gate_judge_crosscheck(apk_pkg, tsv_id, "FAIL")
+            if not ok:
+                problems.append("%s：%s" % (label, detail))
+        return (not problems), "；".join(problems)
+
+    return CaseInput(fixture.port, fixture.corpus,
+                     fixture.args(apk_package="com.eraporter.demoplus",
+                                  games_application_id="com.eraporter.demo"),
+                     precheck=precheck)
+
+
 # ---- §3 流水线负例（不属于六条不变量，但同一套流水线纪律） ------------------
 
 @case("§3 负例：compat.erb 列出的补层文件不存在 → 流水线失败即停", "§3", False,
@@ -1518,7 +1629,7 @@ def run_selftest(args) -> int:
         return 0
 
     tmp_root = Path(tempfile.mkdtemp(prefix="selftest-compat-"))
-    print("== selftest_compat：契约 §2 六条不变量 + §3 流水线（临时目录，无 gradle）==")
+    print("== selftest_compat：契约 §2 六条不变量 + I7 包身份 + §3 流水线（临时目录，无 gradle）==")
     print("契约正本：%s" % CONTRACT_HINT)
     print("校验器：内嵌参考实现（纯标准库，无 PyYAML 也能跑）")
     print("对账：%s" % model_status)
@@ -1603,7 +1714,7 @@ def run_selftest(args) -> int:
 
 def build_parser():
     parser = argparse.ArgumentParser(
-        description="契约 §2 六条不变量的自检（纯标准库；临时 port 目录；不跑 gradle）")
+        description="契约 §2 六条不变量 + I7 包身份的自检（纯标准库；临时 port 目录；不跑 gradle）")
     parser.add_argument("--no-parity", action="store_true",
                         help="跳过与官方 batch/compat_model.py 的对账用例（无 PyYAML 的机器）")
     parser.add_argument("--only", default="", help="只跑名字包含该子串的用例")

@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-r"""端口兼容校验器：ports/<id>/compat.yaml（schema v1）+ 契约 §2 六条不变量。
+r"""端口兼容校验器：ports/<id>/compat.yaml（schema v1）+ 契约 §2 六条不变量 + inv7 包身份闸。
 
 一条命令回答「这个 port 的兼容声明是否自洽、它的补丁/降级/冒烟证据是否属实」：
 
@@ -10,7 +10,8 @@ r"""端口兼容校验器：ports/<id>/compat.yaml（schema v1）+ 契约 §2 �
 
 退出码：0 = 没有 FAIL（WARN 依 --strict 决定是否算失败）；1 = 有 FAIL；2 = 参数/环境错误。
 
-六条不变量（判据都落在 COMPAT-ARCH-CONTRACT.md §2 原文上）：
+七条不变量（inv1..inv6 判据都落在 COMPAT-ARCH-CONTRACT.md §2 原文上；
+inv7 是 2026-12-10 补的「包身份」闸，起因见 §7 说明）：
 
 1) inv1-engine    engine.profile 在已知档位表，且与**实际出包印章**一致
                   （权威顺序：out/<id>/build-result.json.engine_profile → APK 内
@@ -31,6 +32,14 @@ r"""端口兼容校验器：ports/<id>/compat.yaml（schema v1）+ 契约 §2 �
                   verify_apk_smoke.py 产物，落在 out/<id>/verify-smoke.json 等）；
                   无证据 = WARN pending（lane-24 未落地/未重出），有证据但失败 = FAIL。
                   默认空 manifest（无 compat.yaml）不要求冒烟（向后兼容）。
+7) inv7-package-identity
+                  port 有 APK 时，用 aapt2 读 APK 的 package name，与
+                  ports/<id>/profile.json 的 applicationId 比对：不一致 = FAIL
+                  （点名两侧值与 APK 文件名）；另与 batch/games.tsv 的
+                  application_id 列比对，不一致也 FAIL（触发它的事实：eraqueenaplus
+                  的 APK 实测 com.eraporter.eraqueena，旧清单写 …plus 未被任何不变量拦住）。
+                  profile 缺 applicationId = SKIP；out/<id>/ 无 APK = SKIP（都不是红）；
+                  aapt2 / JAVA_HOME 不可用 = WARN（不判红，工具链修好后重跑）。
 
 输出每 port 一行一判据（PASS/FAIL/WARN/SKIP），末行给汇总与退出码；--json-out 另落机器可读。
 只读：不写 ports/、不写 out/、不跑 gradle（补丁只在内存里对 pristine 预演）。
@@ -39,6 +48,9 @@ from __future__ import annotations
 
 import argparse
 import json
+import os
+import re
+import subprocess
 import sys
 import zipfile
 from dataclasses import dataclass, field
@@ -49,10 +61,17 @@ sys.path.insert(0, str(Path(__file__).resolve().parent))
 import compat_model as cm  # noqa: E402  同目录：兼容声明唯一语义层
 
 CHECK_ORDER = ("inv0-manifest", "inv1-engine", "inv2-patches", "inv3-patch-meta",
-               "inv4-allowlist", "inv5-pristine", "inv6-smoke")
+               "inv4-allowlist", "inv5-pristine", "inv6-smoke",
+               "inv7-package-identity")
 STATUS_RANK = {"PASS": 0, "SKIP": 1, "WARN": 2, "FAIL": 3}
 APK_MANIFEST_ENTRY = "assets/erbc.v1/manifest.txt"
 APK_ENGINE_PROFILE_ENTRY = "assets/engine-profile.json"
+PROFILE_NAME = "profile.json"
+INV7 = "inv7-package-identity"
+AAPT2_FALLBACK = Path(r"C:\DSH\android-sdk\build-tools\35.0.0\aapt2.exe")
+JAVA_HOME_FALLBACK = r"C:\DSH\jdk17"
+APK_PACKAGE_RE = re.compile(r"^package: name='([^']+)'", re.MULTILINE)
+_APK_PACKAGE_CACHE = {}
 
 
 # ------------------------------------------------------------------ 结果模型
@@ -553,6 +572,132 @@ def check_inv6_smoke(repo: Path, manifest: cm.PortManifest, out_dir: Path) -> li
                      "smoke=required 但无冒烟证据：pending（%s）；%s" % (hint, evidence.detail))]
 
 
+# ------------------------------------------------------------------ inv7 包身份
+
+def resolve_aapt2() -> Path | None:
+    """aapt2 位置：环境变量 AAPT2 → ANDROID_HOME/ANDROID_SDK_ROOT 的 build-tools → 本机缺省。"""
+    candidates = []
+    raw = os.environ.get("AAPT2", "").strip()
+    if raw:
+        candidates.append(Path(raw))
+    for key in ("ANDROID_HOME", "ANDROID_SDK_ROOT"):
+        base = os.environ.get(key, "").strip()
+        if not base:
+            continue
+        build_tools = Path(base) / "build-tools"
+        try:
+            versions = sorted((p for p in build_tools.iterdir() if p.is_dir()),
+                              key=lambda p: p.name, reverse=True)
+        except OSError:
+            versions = []
+        candidates.extend(version / "aapt2.exe" for version in versions)
+    candidates.append(AAPT2_FALLBACK)
+    for candidate in candidates:
+        try:
+            if candidate.is_file():
+                return candidate
+        except OSError:
+            continue
+    return None
+
+
+def resolve_java_home() -> str:
+    raw = os.environ.get("JAVA_HOME", "").strip()
+    if raw and Path(raw).is_dir():
+        return raw
+    return JAVA_HOME_FALLBACK if Path(JAVA_HOME_FALLBACK).is_dir() else ""
+
+
+def read_apk_package(apk: Path) -> tuple:
+    """aapt2 dump badging -> (package name, error)；读成功的包名按 (路径, mtime, 大小) 缓存。"""
+    try:
+        stat = apk.stat()
+    except OSError as exc:
+        return "", "读 APK 失败：%s" % exc
+    key = (str(apk), stat.st_mtime_ns, stat.st_size)
+    cached = _APK_PACKAGE_CACHE.get(key)
+    if cached is not None:
+        return cached
+    aapt2 = resolve_aapt2()
+    if aapt2 is None:
+        return "", "找不到 aapt2（设 AAPT2 或 ANDROID_HOME/build-tools）"
+    env = dict(os.environ)
+    java_home = resolve_java_home()
+    if java_home:
+        env["JAVA_HOME"] = java_home
+    try:
+        proc = subprocess.run([str(aapt2), "dump", "badging", str(apk)],
+                              stdout=subprocess.PIPE, stderr=subprocess.PIPE,
+                              timeout=180, env=env)
+    except (OSError, subprocess.SubprocessError) as exc:
+        return "", "aapt2 调用失败：%s" % exc
+    text = proc.stdout.decode("utf-8", "replace")
+    match = APK_PACKAGE_RE.search(text)
+    if match is None:
+        stderr = proc.stderr.decode("utf-8", "replace").strip()
+        return "", ("aapt2 读不出 package name（exit %d）：%s"
+                    % (proc.returncode, (stderr or text.strip())[:200]))
+    result = (match.group(1).strip(), "")
+    _APK_PACKAGE_CACHE[key] = result
+    return result
+
+
+def read_profile_application_id(repo: Path, port_id: str) -> tuple:
+    path = repo / "ports" / port_id / PROFILE_NAME
+    if not path.is_file():
+        return "", "ports/%s/%s 不存在" % (port_id, PROFILE_NAME)
+    try:
+        payload = json.loads(path.read_text(encoding="utf-8-sig"))
+    except (OSError, json.JSONDecodeError) as exc:
+        return "", "ports/%s/%s 解析失败：%s" % (port_id, PROFILE_NAME, exc)
+    value = str(payload.get("applicationId") or "").strip() if isinstance(payload, dict) else ""
+    if not value:
+        return "", "ports/%s/%s 缺 applicationId" % (port_id, PROFILE_NAME)
+    return value, ""
+
+
+def judge_package_identity(port_id: str, apk_name: str, apk_package: str,
+                           profile_app_id: str, tsv_app_id: str,
+                           apk_error: str = "") -> tuple:
+    """inv7 判据本体（纯函数；batch/selftest_compat.py 直接拿它对账）-> (status, detail)。"""
+    if not profile_app_id:
+        return "SKIP", "profile.json 缺 applicationId：包身份无从比对（不是红）"
+    if not apk_package:
+        return "WARN", ("APK %s 的包名读不出来（%s）：不判红，工具链修好后重跑"
+                        % (apk_name or "?", apk_error or "aapt2 无输出"))
+    problems = []
+    if apk_package != profile_app_id:
+        problems.append("APK %s 实测 package=%s != ports/%s/%s applicationId=%s"
+                        % (apk_name or "?", apk_package, port_id, PROFILE_NAME, profile_app_id))
+    tsv = (tsv_app_id or "").strip()
+    if tsv and tsv != profile_app_id:
+        problems.append("batch/games.tsv application_id=%s != %s applicationId=%s"
+                        % (tsv, PROFILE_NAME, profile_app_id))
+    if problems:
+        return "FAIL", "；".join(problems) + "（包名以 profile.json/APK 实测为准）"
+    notes = ["APK %s package=%s == %s applicationId"
+             % (apk_name or "?", apk_package, PROFILE_NAME)]
+    notes.append("games.tsv application_id 一致" if tsv
+                 else "games.tsv 无 application_id 记录（不阻断）")
+    return "PASS", "；".join(notes)
+
+
+def check_inv7_package_identity(repo: Path, port_id: str, out_dir: Path,
+                                tsv_app_id: str = "") -> list:
+    """inv7：port 有 APK 就核对「APK 实测包名 / profile.json / games.tsv」三处一致。"""
+    apk = newest_apk(out_dir)
+    if apk is None:
+        return [CheckRow(INV7, "SKIP",
+                         "out/%s 无 APK：没有包身份实物可比对（不是红）" % port_id)]
+    profile_app_id, profile_error = read_profile_application_id(repo, port_id)
+    if not profile_app_id:
+        return [CheckRow(INV7, "SKIP", "%s：包身份无从比对（不是红）" % profile_error)]
+    apk_package, apk_error = read_apk_package(apk)
+    status, detail = judge_package_identity(port_id, apk.name, apk_package,
+                                           profile_app_id, tsv_app_id, apk_error)
+    return [CheckRow(INV7, status, detail)]
+
+
 # ------------------------------------------------------------------ 单 port 校验
 
 def validate_one(repo: Path, row: cm.GameRow | None, port_id: str,
@@ -602,6 +747,8 @@ def validate_one(repo: Path, row: cm.GameRow | None, port_id: str,
             report.digests.error = report.digests.error or ("语料指纹复采失败：%s" % exc)
     report.rows.extend(check_inv5_pristine(manifest, out_dir, report.digests))
     report.rows.extend(check_inv6_smoke(repo, manifest, out_dir))
+    tsv_app_id = row.application_id if row is not None else ""
+    report.rows.extend(check_inv7_package_identity(repo, port_id, out_dir, tsv_app_id))
     return report
 
 
@@ -645,7 +792,7 @@ def report_to_json(report: PortReport, strict: bool) -> dict:
 
 def build_parser() -> argparse.ArgumentParser:
     parser = argparse.ArgumentParser(
-        description="端口兼容校验：compat.yaml schema v1 + 契约 §2 六条不变量（只读，不跑 gradle）",
+        description="端口兼容校验：compat.yaml schema v1 + 契约 §2 六条不变量 + inv7 包身份闸（只读，不跑 gradle）",
         formatter_class=argparse.RawDescriptionHelpFormatter,
         epilog=__doc__,
     )
@@ -697,7 +844,7 @@ def main(argv=None) -> int:
     else:
         print("[validate_port] 必须给 --port 或 --all（--help 看用法）", file=sys.stderr)
         return 2
-    print("== validate_port：契约 §2 六条不变量（compat.yaml schema v1）==")
+    print("== validate_port：契约 §2 六条不变量 + inv7 包身份闸（compat.yaml schema v1）==")
     print("仓根：%s" % repo)
     print("游戏清单：%s（%d 款；校验 %d 款）" % (games_file, len(rows), len(wanted)))
     print("游戏根基址：%s；严格闸：%s" % (base, "开（WARN=FAIL）" if args.strict else "关（WARN 不判红）"))

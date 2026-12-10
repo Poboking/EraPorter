@@ -78,6 +78,24 @@ data class InputBarState(
     val awaitingAnyKey: Boolean = false,
     /** 本次等待是否解释文本：`INPUT` / `INPUTS` 为 true，WAIT 系与未等待为 false。 */
     val textConsumed: Boolean = true,
+    /**
+     * 本次等待的推进通道**是点击**而不是键盘文本（两族合并到一位）。
+     *
+     * **单一来源**：由 [of] 从请求本身的两个字段推导，壳层不另判：
+     * - `pending.form == InputRequest.RequestForm.PRIMITIVE_MOUSE_KEY`：`INPUTMOUSEKEY`
+     *   （`core-vm/src/main/kotlin/com/eratw/port/core/host/InputSink.kt:132-133`；原版
+     *   `InputType.PrimitiveMouseKey` 经 `EmueraConsole.cs:1290-1346` 的 `MouseDown` /
+     *   `PressPrimitiveKey` 交付 `RESULT:0..5`）；
+     * - `pending.mouseInput == true`：`INPUT` 系第 2 参的鼠标开关
+     *   （`InputSink.kt:69`；下发点 `StatementExecutor.kt:2045`、`:4419`，原版
+     *   `MainWindow.cs:828` 的 `InputInteger(3, 色)` 与按钮值附加槽都在这一支上，
+     *   见 `QueueInputSink` 的 `mouseInput` 交付表）。
+     *
+     * 壳层用它做一件事：把这档排除出「自动浮出输入条」的判据
+     * （`InputAutoOpen.needsTyping`）—— 这种等待**等的是点击**，弹软键盘只会把
+     * 玩家要点的画面挡住。缺省 false = 既有无鼠标参数的 INPUT / INPUTS / WAIT 全族逐字不变。
+     */
+    val pointerWait: Boolean = false,
     /** 空文本提交的去向，见类文档「空文本的去向」。 */
     val emptyText: EmptyText = EmptyText.LITERAL,
     /**
@@ -264,6 +282,8 @@ data class InputBarState(
                 autoSubmit = false,
                 awaitingAnyKey = awaitingAnyKey,
                 textConsumed = pending != null && !awaitingAnyKey,
+                pointerWait = pending?.form == InputRequest.RequestForm.PRIMITIVE_MOUSE_KEY ||
+                    pending?.mouseInput == true,
                 emptyText = emptyTextOf(pending, awaitingAnyKey),
                 macroEnabled = pending?.macroEnabled ?: true,
             )

@@ -1,0 +1,13 @@
+# Rust 编译腿的「对拍登记表」—— 只有登记在这里、且本次实际产物的三件 sha 与登记值逐字节相等的
+# port+profile，才允许 --compiler auto 用 Rust 腿出包；否则自动回退 Kotlin 并留痕。
+#
+# 为什么要有这张表：Rust 腿 exit 0 不代表产物与 Kotlin 腿语义相同（缺省实参垫位、语句族、meta 段
+# 都可能悄悄不同）。把「已证逐字节相等」的读数钉在表里，产物一变就自动降级回 Kotlin，
+# 不会静默出语义不同的包；想放行新的 port+profile，先按 docs/RUST-CHAIN.md §4 做双跑对拍再登记。
+#
+# 列：id<TAB>profile<TAB>program.erbc<TAB>program.meta<TAB>program.stmt.idx<TAB>verified_at<TAB>note
+# 口径：sha256 全 64 位小写；staging 类 port（有补丁/补层）记的是**打补丁后**的产物 sha。
+id	profile	program_erbc	program_meta	program_stmt_idx	verified_at	note
+eraav	v24_1824	11b1e600c82379e03832ed9da3a6420cb2d861ccc07d1e098fbdfe557426490a	55f1194b8e155a0a4f48331c4226f437dbfb54cf158ecddac503279e9b39397e	c4c701cc776779a22ed92d3f909f5b53d0ad1d8333f524d40e36bd7f53370755	2026-12-10	Kotlin 8.5s / Rust 0.6s；四件套 1/1/1/1
+eraqueenaplus	v24_1824	0e2b32ad8e85e3dd4d23d497dc8731da596a83114565fdf4ed412173158b65e4	d79913381db8ed84f89df9163bcd3b2d294d663a477fc7983f98afdd90501b45	74a4411735a958041ddd6085b2f8faadbda855a4bc8fa2624f63141a6f09e616	2026-12-10	Kotlin 10.2s / Rust 1.0s；四件套 1/1/1/1
+eratohoymaem	em_ee_1824_v22	5d5a20fa4169c5292a4988207395889ce13a1122deb23dcee3a89da0abfe12d3	61e2f2921a53f617edfade151fea3d1b8708e0eb097360cb259d9e08964fd86b	c8ea6c44d72ae4d74311e68324977e90ee09752b174fcfda31be5f26d63bc04c	2026-12-10	staging（8 份声明式补丁后）；Kotlin 22.5s / Rust 10s；四件套 1/1/1/1

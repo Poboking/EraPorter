@@ -1,0 +1,43 @@
+# eramegaten（eraMegaten）解析失败容错清单（erbcc `-PcompileMode=compat -PallowParseFailures=<本文件>`）
+#
+# 引擎档：em_ee_1824_v22（1824+v22+EMv18+EEv57）。v24_1824 档另有 #DIM RESULTF ×2
+#   （@K5794_1_GET_OHATSU / @K5794_1_SET_OHATSU 的 `#DIM RESULTF`：RESULTF 只在 snake 档是
+#   保留名，em_ee / v24 档 Kotera 的 EngineProfileData.variableReservations 判 FREE）⇒ 换档后
+#   该 2 条自然消失，不入册（换档实读：13 条 → 9 条）。
+#
+# ---- 5 条 = 一类：ArgSubscriptOnlyConst（函数形参的下标必须是编译期常量）----
+# 原版四棵 C# 树同拒（同一分支、同一文案）：
+#   em  reference/emuera-em/Emuera/Runtime/Script/Loader/ErbLoader.cs:614-617
+#       if (vTerm is VariableNoArgTerm) -> ArgHasNotSubscript
+#       if (!vTerm.isAllConst)          -> ArgSubscriptOnlyConst
+#   cs  reference/emuera-cs/.../ErbLoader.cs:775
+#   skia reference/emuera-sha-4.981/Emuera/Runtime/Script/Loader/ErbLoader.cs:690
+#   v24 reference/Emuera1824+v24/src1824/Emuera/GameProc/ErbLoader.cs:554-559
+# ⇒ 原版里这几个函数本来就「定义即判死、不可调用」，不是移植回归；语料源不许改
+#   ⇒ 按 akumamaid/erasqc 同型登记 degraded：切片降级为入口 THROW 桩（调用即抛原版
+#      CalledFailedFunc 文案，不静默返回默认值）。
+#
+# 形参里出现的是「变量型下标」而非常量：STATE_DATA_V:CBV_STATE / STATE_DATA_V:CSS3_STATE
+# （CBV_*/CSS3_* 由 CARD_BATTLE.ERH 以 #DIM 声明成变量；常量只能是字面量或 #DIM CONST 名）。
+#
+# 格式：`文件:行号`（相对语料根 ERB/ 的路径；行号 = 0 基行索引 = 源文件 1 基行号 − 1）；
+#       `#` 开头注释、空行忽略。清单须与编译失败集合逐条相等（多一条/少一条都退 1）。
+# 数值来源：C:\DSH\tmp-mega-step1-em_ee.log（2026-12-10 em_ee_1824_v22 全量复现，
+#           解析失败切片 9 条；其中 5 条为本类，另 4 条为画像合成.ERB 的行首笔误，
+#           已由 compat/patches/01-gazo-arearyo-label-space.patch 修掉，不入清单）。
+
+# ---- 整切片：@CS_DICEROLL_S_STATE（源文件 1 基第 553 行，签名行；含失败行 ⇒ 整切片降级）
+#      形参 STATE_DATA_V:CSS3_STATE（CSS3_* = CARD_BATTLE.ERH 的 #DIM 变量，非 const）
+RPG/イベント/EVENT_34_カードサマナー/CARD_BATTLE/CARD_BATTLE_SYSTEM.ERB:552
+
+# ---- 整切片：@CS_DICEROLL_STATE（源文件 1 基第 573 行）
+RPG/イベント/EVENT_34_カードサマナー/CARD_BATTLE/CARD_BATTLE_SYSTEM.ERB:572
+
+# ---- 整切片：@CS_DEMON_SUMMON_FIELD（源文件 1 基第 527 行）—— 同文件被上面两条毒化行连带
+RPG/イベント/EVENT_34_カードサマナー/CARD_BATTLE/CARD_BATTLE_SYSTEM.ERB:526
+
+# ---- 整切片：@CB_STATE_ADD（源文件 1 基第 20 行）—— 形参 STATE_DATA_V:CBV_STATE
+RPG/イベント/EVENT_34_カードサマナー/CARD_BATTLE/SP/CB_STATE.ERB:19
+
+# ---- 整切片：@CB_S_STATE_ADD（源文件 1 基第 2 行）—— 形参 STATE_DATA_V:CSS3_STATE
+RPG/イベント/EVENT_34_カードサマナー/CARD_BATTLE/SP/CB_SUMMONER_STATE.ERB:1

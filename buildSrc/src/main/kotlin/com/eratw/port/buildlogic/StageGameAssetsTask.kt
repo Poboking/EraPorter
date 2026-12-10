@@ -584,40 +584,66 @@ abstract class StageGameAssetsTask : DefaultTask() {
                         "erbc 修了但玩家拿不到同一份数据）→ 判红",
                 )
             }
-            // --- 2b. ERB 目录里的 **ERD 数据表**（只带 .ERD，不带 ERB/ERH 源码）----
-            // 原版在 `<游戏根>/ERB` 下递归扫 `*.ERD` 建用户变量关键字表
-            // （`ErhLoader.cs:342-388`），本侧 `UserKeywordTables.discover(gameRoot)` 同口径。
-            // ERB 源码刻意不随包（编译产物 erbc.v1 取代它），但表是**运行期**数据：
-            // 缺表 ⇒ `SEMEN_MATRIX:角色:x:子宫内射精量` 这类三段下标在运行期报
-            // 「不能用字符串指定（未找到 ERD 表 …）」（2026-11-03 真机 4.981 新游戏实证）。
+            // --- 2b. ERB/ 里的**运行期数据文件**（ERD 表 + xml/txt；ERB/ERH 源码不随包）----
+            // ERB 源码刻意不随包（编译产物 erbc.v1 取代它），但下面两类是**运行期**按相对路径
+            // 直接读的，缺了就是屏上红字中止：
+            // ① `.ERD` 数据表：原版在 `<游戏根>/ERB` 下递归扫 `*.ERD` 建用户变量关键字表
+            //    （`ErhLoader.cs:342-388`），本侧 `UserKeywordTables.discover(gameRoot)` 同口径。
+            //    缺表 ⇒ `SEMEN_MATRIX:角色:x:子宫内射精量` 这类三段下标在运行期报
+            //    「不能用字符串指定（未找到 ERD 表 …）」（2026-11-03 真机 4.981 新游戏实证）。
+            // ② `xml`/`txt` 数据文件（`BundledAssets.erbRuntimeSuffixes` 里逐条列了调用点）：
+            //    `@KOJO_XML_REGISTER` 逐角色 `EXISTFILE("ERB/口上/<角色>/KOJO_K*.xml")`、
+            //    `@KOJO_DEFINE_K99` 的 `ENUMFILES(…"99_戦闘メッセージ","KOJO_K99_COMBAT*")` 分片、
+            //    QUEST 地图数据的 `.xml`+`.txt` 一对。eraFL 2026-12-10 现场：`assets/ERB`
+            //    只有 1 条 `EQUIP/CC_TARGETING.ERD` ⇒ 进正片即
+            //    「@KOJO_XML_REGISTER指定的路径存在错误（KOJO_XML_REGISTER 行134）」。
             run {
                 val src = File(gameRoot, "ERB")
-                var count = 0
-                var bytes = 0L
-                val erdRels = HashSet<String>()
-                if (src.isDirectory) {
-                    src.walkTopDown()
-                        .filter { it.isFile && it.name.endsWith(".ERD", ignoreCase = true) }
-                        .forEach { f ->
-                            val rel = f.toRelativeString(src).replace('\\', '/')
-                            erdRels += rel
-                            val dst = File(outRoot, "ERB/$rel")
-                            if (dst.isFile && sameFile(dst, f)) {
-                                // 幂等：链接还在就别重建；报告仍按当前形态记一条链接
-                                linked++
-                            } else if (linkOrCopy(f, dst)) linked++ else copied++
-                            count++
-                            bytes += f.length()
-                        }
-                } else {
-                    logger.warn("stageGameAssets: 游戏根缺 ERB/（$src）：ERD 表不随包")
+                if (!src.isDirectory) {
+                    logger.warn("stageGameAssets: 游戏根缺 ERB/（$src）：ERD 表与运行期 xml/txt 都不随包")
                 }
-                pruneStaged(File(outRoot, "ERB"), erdRels)
-                stagedDirs["ERB"] = count to bytes
-                report["entries-ERB"] = count.toString()
-                report["bytes-ERB"] = bytes.toString()
+                val files = if (src.isDirectory) {
+                    src.walkTopDown().filter { it.isFile && isBundledErbRuntimeFile(it.name) }.toList()
+                } else {
+                    emptyList()
+                }
+                val stats = stageRuntimeDir("ERB", src, files, outRoot)
+                linked += stats.linked
+                copied += stats.copied
+                val erdFiles = files.filter { it.name.endsWith(".ERD", ignoreCase = true) }
+                val erdBytes = erdFiles.sumOf { it.length() }
+                stagedDirs["ERB"] = stats.entries to stats.bytes
+                // 报告口径：`entries-ERB` 仍只数 **.ERD 表**（`devtools/pack_release.py` 的
+                // erd_bundling_problems 拿这一列与游戏根磁盘逐条对账，改口径等于让发布闸对不上账）；
+                // xml/txt 的运行期文件另开一列，staged-entries/staged-bytes 走 stagedDirs 汇总。
+                report["entries-ERB"] = erdFiles.size.toString()
+                report["bytes-ERB"] = erdBytes.toString()
+                report["entries-ERB-runtime"] = (stats.entries - erdFiles.size).toString()
+                report["bytes-ERB-runtime"] = (stats.bytes - erdBytes).toString()
                 logger.lifecycle(
-                    "stageGameAssets: ERB(ERD 表) $count 个文件 ${mb(bytes)}（${bytes} B）",
+                    "stageGameAssets: ERB ${stats.entries} 个文件 ${mb(stats.bytes)}（${stats.bytes} B）" +
+                        "：ERD 表 ${erdFiles.size} 个，运行期 xml/txt ${stats.entries - erdFiles.size} 个 " +
+                        "${mb(stats.bytes - erdBytes)}",
+                )
+            }
+            // --- 2b-2. 游戏根 `XML/`：eraFL 系的技能/敌人/素質表（开局 LOADTEXT/ENUMFILES）----
+            // 判据与证据见 `BundledAssets.runtimeDataDirs`。目录存在才随包：eraTW 系语料没有这个
+            // 目录，缺席不告警、也不往 report 写这两列，保持其它档的报告形状与改动前逐字节相同。
+            runtimeDataDirs.forEach { group ->
+                val src = File(gameRoot, group)
+                if (!src.isDirectory) {
+                    clearStagedPath(File(outRoot, group))
+                    return@forEach
+                }
+                val files = src.walkTopDown().filter { it.isFile && isRuntimeDataFile(it.name) }.toList()
+                val stats = stageRuntimeDir(group, src, files, outRoot)
+                linked += stats.linked
+                copied += stats.copied
+                stagedDirs[group] = stats.entries to stats.bytes
+                report["entries-$group"] = stats.entries.toString()
+                report["bytes-$group"] = stats.bytes.toString()
+                logger.lifecycle(
+                    "stageGameAssets: $group ${stats.entries} 个文件 ${mb(stats.bytes)}（${stats.bytes} B）",
                 )
             }
             // 配置：`emuera.config` 是 GameStorage 的游戏根标志、也是解包器「只拷一次」那条；
@@ -687,6 +713,8 @@ abstract class StageGameAssetsTask : DefaultTask() {
             // 图/声/配置必须在这里显式清掉，否则「零随包条目」包里会混进 1 GiB 旧资源。
             dataDirs.forEach { name -> File(outRoot, name).deleteRecursively() }
             File(outRoot, "ERB").deleteRecursively()
+            // ERB 之外的运行期数据目录（`XML/` 等）同样要清：换档成「只随 erbc」时旧语料不许留。
+            runtimeDataDirs.forEach { name -> clearStagedPath(File(outRoot, name)) }
             configFiles.forEach { name -> File(outRoot, name).delete() }
             logger.lifecycle(
                 "stageGameAssets: 未给 -PeratwGameRoot 且 ERATW_GAMEDIR 无效 ⇒ 只随包 erbc.v1，" +
@@ -1150,6 +1178,50 @@ internal fun stageFilesParallel(items: List<StageItem>, workers: Int): List<Stag
         pool.shutdown()
     }
 }
+
+/**
+ * 一组运行期数据文件的镜像落盘 + 差量剪枝（[group] 段的 staging 账）。
+ *
+ * 落盘口径与语料四类目录同一套：[sameFile] 判定同 inode 即幂等跳过，否则 [linkOrCopy]
+ * （同卷硬链接、跨卷流式拷贝）。[pruneStaged] 按本次收集到的相对路径剪枝 —— 语料删掉的
+ * 运行期文件不许留在包里（`assets/ERB` 里上一版留下的旧 xml 会盖住新包读面）。
+ *
+ * @param root 相对路径基准（= 该段对应的游戏根目录）
+ * @param files 已按随包判据筛好的源文件（顺序沿用 walkTopDown，落盘序稳定可复现）
+ * @return 条数 / 字节数 / 本次新建或重写的链接数 / 拷贝数（后两项并回 package.report 的
+ *   linked、copied 两列，口径是「当前形态」而不是「本次动作」）
+ */
+internal fun stageRuntimeDir(group: String, root: File, files: List<File>, outRoot: File): RuntimeDirStats {
+    var entries = 0
+    var bytes = 0L
+    var linked = 0
+    var copied = 0
+    val rels = HashSet<String>()
+    files.forEach { f ->
+        val rel = f.toRelativeString(root).replace('\\', '/')
+        rels += rel
+        val dst = File(outRoot, "$group/$rel")
+        if (dst.isFile && sameFile(dst, f)) {
+            // 幂等：链接还在就别重建；报告仍按当前形态记一条链接
+            linked++
+        } else if (linkOrCopy(f, dst)) {
+            linked++
+        } else {
+            copied++
+        }
+        entries++
+        bytes += f.length()
+    }
+    pruneStaged(File(outRoot, group), rels)
+    return RuntimeDirStats(entries, bytes, linked, copied)
+}
+
+/** [stageRuntimeDir] 的读数（条数/字节数 + 并回主账的链接、拷贝数）。 */
+internal data class RuntimeDirStats(val entries: Int, val bytes: Long, val linked: Int, val copied: Int)
+
+/** `ERB/` 的随包判据：`.ERD` 数据表 + [erbRuntimeSuffixes] 数据文件；`.ERB/.ERH` 源码一律不随包。 */
+internal fun isBundledErbRuntimeFile(name: String): Boolean =
+    name.endsWith(".ERD", ignoreCase = true) || isRuntimeDataFile(name)
 
 /** 删掉 [dir] 下不在 [expected] 里的旧件：源已删 ⇒ 包里不许留旧字节。 */
 internal fun pruneStaged(dir: File, expected: Set<String>) {

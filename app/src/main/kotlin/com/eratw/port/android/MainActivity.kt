@@ -47,6 +47,7 @@ import com.eratw.port.platform.config.SettingsStore
 import com.eratw.port.platform.input.BlankTapPolicy
 import com.eratw.port.platform.input.ConsoleTapDecision
 import com.eratw.port.platform.input.ScrollLineAccumulator
+import com.eratw.port.platform.input.InputAutoOpen
 import com.eratw.port.platform.input.InputBarState
 import com.eratw.port.platform.input.InputHint
 import com.eratw.port.platform.input.MacroFile
@@ -232,6 +233,21 @@ class MainActivity : ComponentActivity() {
      * 只看 [ShellState.awaitingAnyKey] 无法区分「这一条还没被消费」与「已经换到新等待」。
      */
     private var lastAutoSkipWaitGen: Long = -1L
+
+    /**
+     * 取值等待自动浮出输入条的跟踪器（判据与出处全在 [InputAutoOpen]）。
+     *
+     * 「同一等待点只浮一次」也由它记账，宿主侧不再另存世代。
+     */
+    private val inputAutoOpen = InputAutoOpen.Tracker()
+
+    /**
+     * 诊断：上一次「文本等待但闸门没放行」记过的等待点（[autoOpenInputForTyping]）。
+     *
+     * 一个等待点只记一行 —— 这个口专治「闸门默默判假、只能靠猜」：任一判据变成假的那天，
+     * logcat 一行就点出是 `mouse`/`chips`/`canSubmit` 里的哪个。
+     */
+    private var loggedAutoOpenSkipGen: Long = Long.MIN_VALUE
 
     /**
      * 本次 Activity 实例建 [consoleView] 时用的**列数守护下限**（同一个 SharedPreferences
@@ -3639,6 +3655,73 @@ class MainActivity : ComponentActivity() {
                 UiPrefs.recordRailHistory(this, recognized)
             }
         }
+        // 取值等待 + 屏上无可点芯片 ⇒ 自动浮出输入条（判据/去抖全在 [InputAutoOpen]）。
+        // 放在选项扫描**之后**：这里拿到的 chips 才是本页的（节流期间可能是上一页的旧值，
+        // 早了会在有芯片的页面上误弹键盘）。
+        autoOpenInputForTyping(state)
+    }
+
+    /**
+     * 「只能靠打字往下走」的页面，把输入条自动浮出来（详见 [InputAutoOpen]）。
+     *
+     * 病灶（2026-12-10 模拟器首事件冒烟）：eraKanColle 标题 `[0] 开始新游戏` 点得动
+     * （右栏芯片镜像 → `TITLE.ERB:88` 的 `INPUT` 收到 0），交掉之后
+     * `@EVENTFIRST` 打出「请输入提督的姓名」并 `CALL INPUTS_SELECT, 16`
+     * （`SYSTEM_NEWGAME.ERB:72`、`:75`）—— 屏上没有任何 `[N]`，右栏空、键盘图标收着、
+     * 画布上也没有输入控件，玩家三路输入（点选项 / 点画面 / 敲键盘）全部落空，
+     * 表现就是「标题屏点不动」。原版此时文本框常驻且就在焦点上（`MainWindow.cs:112`、
+     * `:210`、`:727-728`），所以这一屏在原版从来不是死路 —— 是壳层收起输入条之后
+     * 引入的缺口。
+     *
+     * 只在「宿主在等 + 取值等待（不吃指针）+ 右栏无芯片」时动手；WAIT 系有「继续」脚钮，
+     * eraTW 的 `[N]` 菜单有芯片，两条既有通道都不受影响。
+     */
+    private fun autoOpenInputForTyping(state: InputBarState) {
+        val active = host ?: return
+        val waitGen = active.inputWaitGeneration()
+        // **先问判据、再看可见性**：条已经开着时也要让跟踪器把这一代记成「浮过了」，
+        // 否则玩家自己用键盘图标打开、又手动收起之后，跟踪器还以为从没浮过 ⇒ 到点又弹回来
+        // （同一等待点反复弹 = 玩家和壳层互相掰手腕）。
+        val shouldOpen = inputAutoOpen.shouldOpen(
+            state = state,
+            hasOptions = shell.chips.isNotEmpty(),
+            waitGen = waitGen,
+            nowMs = android.os.SystemClock.uptimeMillis(),
+        )
+        if (!shouldOpen) {
+            logAutoOpenSkip(state, active, waitGen)
+            return
+        }
+        if (shell.inputVisible) return
+        shell.inputVisible = true
+        // 取证：真机/模拟器冒烟里「条浮出来了没有、悬浮在哪个等待点」只有这条事件能回答。
+        EventJournal.record(
+            "input.autoOpen",
+            mapOf("gen" to waitGen.toString(), "keyboard" to state.keyboard.name),
+        )
+        consoleView.requestRedraw()
+    }
+
+    /**
+     * 闸门判假时每个等待点记一行（只对「确实在取值等待」的页记，别的页不刷屏）。
+     *
+     * 2026-12-10 复测教训：自动浮条第一次上线时，闸门在 eraKanColle 姓名屏默默判假，
+     * 现场只有「没有 EditText」这一条间接读数，只能反推是哪个判据。这一行把它变直读：
+     * `mouse`（引擎请求的鼠标位）、`chips`（右栏候选数）、`canSubmit`/`textConsumed`
+     * （宿主在等且吃文本）、`pointer`（点击驱动闸）、`visible`（条是否已开着）。
+     */
+    private fun logAutoOpenSkip(state: InputBarState, active: GameHost, waitGen: Long) {
+        val pending = active.pendingRequest() ?: return
+        if (state.awaitingAnyKey || loggedAutoOpenSkipGen == waitGen) return
+        loggedAutoOpenSkipGen = waitGen
+        Log.i(
+            TAG,
+            "input.autoOpen skip gen=" + waitGen + " chips=" + shell.chips.size +
+                " mouse=" + pending.mouseInput + " form=" + pending.form +
+                " type=" + pending.type + " canSubmit=" + state.canSubmit +
+                " textConsumed=" + state.textConsumed + " pointer=" + state.pointerWait +
+                " visible=" + shell.inputVisible,
+        )
     }
 
     /**

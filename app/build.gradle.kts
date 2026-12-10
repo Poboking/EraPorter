@@ -1,6 +1,7 @@
 import com.eratw.port.buildlogic.ConvertArtProfileTask
 import com.eratw.port.buildlogic.StageGameAssetsTask
 import com.eratw.port.buildlogic.bundledSuffixes
+import com.eratw.port.buildlogic.runtimeDataDirs
 import com.eratw.port.buildlogic.stagedDataDirs
 import com.eratw.port.buildlogic.stagedConfigFiles
 import org.gradle.api.tasks.testing.Test
@@ -833,6 +834,11 @@ if (bundlingEnabled) {
         // 不改这条的代价是「改了 CSV 却命中 UP-TO-DATE」出旧包，不能省。
         cfgGameRoot?.let { root ->
             cfgDataDirs.forEach { name -> File(root, name).takeIf { it.isDirectory }?.let { corpusDirInputs.from(it) } }
+            // `XML/` 这类「运行期按相对路径直读」的数据目录（BundledAssets.runtimeDataDirs）：
+            // 不接进输入指纹就会「改了 XML 却命中 UP-TO-DATE」出旧包 —— 与 ERB 那句同一条理由。
+            runtimeDataDirs.forEach { name ->
+                File(root, name).takeIf { it.isDirectory }?.let { corpusDirInputs.from(it) }
+            }
             cfgConfigFiles.forEach { name -> File(root, name).takeIf { it.isFile }?.let { configFileInputs.from(it) } }
             // CMP-66：语料根本身也是输入 —— 否则「ERB 改了、erbc 没重编」会被 UP-TO-DATE 整个
             // 跳过，新鲜度对账根本没机会跑（实测：只改 ERB 再跑，`stageGameAssets UP-TO-DATE`）。

@@ -16,7 +16,10 @@
     1) stage    镜像原语料到 build/compat-staging/<id>/（junction + 硬链接；原语料只读）
     2) erb      compat/erb/*.ERB 覆盖/追加进镜像的 ERB/
     3) patches  按 compat.yaml 顺序应用 compat/patches/*.patch（fuzz=0，失败即停）
-    4) compile  :tools:erbcc:compileCorpus（allowlist 在册 => compat 档 + degraded 留痕）
+    4) compile  编译腿可选（--compiler auto|rust|kotlin，缺省 auto）：
+                rust = Kotera/tools/erbcc-rs 的 erbcc[.exe]（Rust 无 compat 档；
+                allowlist 在册 / 缺二进制 / 缺键表 / 上次撞未覆盖语句闸 => 一律回退 Kotlin）；
+                kotlin = :tools:erbcc:compileCorpus（allowlist 在册 => compat 档 + degraded 留痕）
     5) pack     devtools/pack_release.py 第三方通道（--foreign-corpus --offline ...）
     6) verify   sha/bytes/aapt2/zip 由 pack 体检兜底；vmdbg 冒烟 = 预留钩子
                 （devtools/verify_apk_smoke.py，lane-24 实现；缺工具默认记 unavailable 不红，
@@ -42,6 +45,8 @@ Gradle 构建（1 GiB 资源链与全量编译会互相拖到十几分钟）。
 from __future__ import annotations
 
 import argparse
+import hashlib
+import importlib.util
 import json
 import os
 import re
@@ -563,6 +568,10 @@ class PortPipeline:
         self.manifest = manifest
         self.allowlist = allowlist
         self.config = dict(config or {})
+        # 编译腿（--compiler auto|rust|kotlin；缺省 auto = 规则见 plan_rust_leg 的 KDoc）。
+        self.compiler = str(self.config.get("compiler") or "auto").strip().lower()
+        # 本档的编译记账（compile_port 的返回值：leg/exit/wall_ms/fallback_reason）。
+        self.leg: dict = {}
         # PERF-PACK-SPEED R3：大块素材后置追加（-PeratwFatApk + pack_release --fat-apk）。
         self.fat_apk = fat_apk
         self.erbc_dir = repo / "Kotera" / "tools" / "erbcc" / "build" / "erbc-out"
@@ -625,7 +634,8 @@ class PortPipeline:
     # ---- plan：后 3 段（每档一次）
     def plan_attempt_stages(self, profile: str, index: int, total: int,
                             profile_cfg: Path) -> list:
-        compile_cmd = compile_command(self.repo, profile, self.allowlist)
+        leg = self.plan_compile_leg(profile)
+        compile_cmd = leg["command"]
         pack_cmd = self._pack_argv(profile_cfg)
         verify_notes = []
         verify_commands = []
@@ -649,9 +659,11 @@ class PortPipeline:
                    if self.config.get("require_smoke_harness") else ""))
         return [
             Stage(key="compile",
-                  title="4/6 compile：编语料（档位 %d/%d %s）" % (index, total, profile),
-                  notes=["ERATW_CORPUS=%s  ERATW_GAMEDIR=%s"
-                         % (self.build_root / "ERB", self.build_root)],
+                  title="4/6 compile：编语料（档位 %d/%d %s；腿=%s）"
+                        % (index, total, profile, leg["leg"]),
+                  notes=leg["notes"] + [
+                      "ERATW_CORPUS=%s  ERATW_GAMEDIR=%s"
+                      % (self.build_root / "ERB", self.build_root)],
                   commands=[compile_cmd],
                   run=lambda: self._run_compile(profile)),
             Stage(key="pack", title="5/6 pack：出 APK（档位 %s）" % profile,
@@ -663,6 +675,43 @@ class PortPipeline:
                   commands=verify_commands,
                   run=self._run_verify),
         ]
+
+    # ---- 编译腿判决（dry-run 与真跑共用 plan_rust_leg 的规则）
+    def plan_compile_leg(self, profile: str) -> dict:
+        """算本档会用哪条腿 + 真会跑的那条命令 + dry-run 要看的理由。
+
+        dry-run 路径（probe_keytable=False）绝不生成键表、绝不写盘：这里只判决与拼命令，
+        保证「打印出来的命令 = 真跑会用的那条」。
+        """
+        plan = plan_rust_leg(self.repo, self.row["id"], self.build_root, self.allowlist,
+                             self.env, None, probe_keytable=False)
+        notes = []
+        if self.compiler == "kotlin":
+            leg = dict(plan, leg="kotlin",
+                       reason="--compiler kotlin（显式指定，不试 Rust 腿）")
+        elif plan["leg"] == "rust":
+            leg = dict(plan, reason="auto 规则四条全过：%s" % plan["reason"])
+            notes.append("env ERBCC_RS_DATA_DIR=%s%s"
+                         % (plan["data_dir"],
+                            "" if plan["data_ready"]
+                            else "（dry-run 不生成；真跑会先按 gen/dump-load-order.ps1 冻结键表）"))
+            notes.append("cwd=%s（compiler-digest 要读仓内 core-vm 源码标记）"
+                         % (self.repo / "Kotera"))
+            notes.append("D11 交接：Rust 腿已接 --engine-report（报告落 %s，与 Kotlin 腿同一个"
+                         "文件），pack 的 --engine-config 通道直接吃本次产物；二进制若是旧版"
+                         "（--help 里没有该开关）仍会当场回退 Kotlin 重编（一次试探）"
+                         % ENGINE_REPORT_REL.as_posix())
+        else:
+            leg = dict(plan, leg="kotlin")
+        notes.insert(0, "编译腿：%s（%s）" % (leg["leg"], leg["reason"]))
+        if leg["leg"] == "rust":
+            command = compile_command_rust(self.repo, profile, self.build_root,
+                                           self.erbc_dir)
+        else:
+            command = compile_command(self.repo, profile, self.allowlist)
+        leg["notes"] = notes
+        leg["command"] = command
+        return leg
 
     # ---- 执行
     def execute(self, stages: list) -> tuple:
@@ -728,13 +777,21 @@ class PortPipeline:
 
     # ---- 每档三段
     def _run_compile(self, profile: str) -> tuple:
-        compile_exit, program, _tail = compile_corpus(
-            self.repo, profile, self.build_root, self.erbc_dir, self.env, self.log,
-            self.allowlist)
-        self.compile_exit = compile_exit
-        if compile_exit != 0 or program is None:
-            return False, "语料编译失败（exit %s）" % compile_exit
-        return True, "program.erbc %s（%s）" % (program, human_bytes(program.stat().st_size))
+        """compile 段：按 --compiler 选腿；Rust 失败/交接不了 => 同一次尝试内回退 Kotlin。"""
+        outcome = compile_port(self.repo, self.row["id"], profile, self.build_root,
+                               self.erbc_dir, self.env, self.log, self.allowlist,
+                               self.compiler)
+        self.leg = outcome
+        self.compile_exit = outcome["exit"]
+        program = outcome["program"]
+        if outcome["fallback_reason"]:
+            self.log.write("[leg] 回退留痕：%s" % outcome["fallback_reason"])
+        if outcome["exit"] != 0 or program is None:
+            return False, ("语料编译失败（%s 腿，exit %s）"
+                           % (outcome["leg"], outcome["exit"]))
+        return True, ("program.erbc %s（%s；%s 腿 %d ms）"
+                      % (program, human_bytes(program.stat().st_size),
+                         outcome["leg"], outcome["compile_wall_ms"]))
 
     def _run_pack(self, profile_cfg: Path) -> tuple:
         copy_engine_report(self.repo, self.log)
@@ -904,6 +961,571 @@ def compile_corpus(repo: Path, profile: str, build_root: Path, erbc_dir: Path,
                   % (program.is_file(), manifest.is_file()))
         code = 1
     return code, (program if program.is_file() else None), tail
+
+
+# ------------------------------------------------------------------ 编译腿（Rust / Kotlin）
+
+# Rust 编译器（Kotera/tools/erbcc-rs）：cargo build --release 的产物，没编过就不存在 ——
+# 缺它只是「Rust 腿不可用」，绝不是流水线的前提（没有它整链照旧走 Kotlin）。
+RUST_EXE_REL = Path("Kotera") / "tools" / "erbcc-rs" / "target" / "release" / (
+    "erbcc.exe" if os.name == "nt" else "erbcc")
+# 冻结排序键表缓存根：build/erbcc-rs-data/<corpus 路径 sha256 前 16>/
+RUST_DATA_ROOT_REL = Path("build") / "erbcc-rs-data"
+# 一份可用的键表目录必须有这四件（上游 dump-load-order.ps1 的产物；缺一 Rust 腿就 fail-closed）。
+RUST_DATA_FILES = ("ja-jp-collation-keys.tsv", "load-order-erb.txt",
+                   "load-order-erh.txt", "load-order-manifest.json")
+RUST_DUMP_SCRIPT_REL = Path("Kotera") / "tools" / "erbcc-rs" / "gen" / "dump-load-order.ps1"
+# 键表的参照序只能来自真实 Kotlin LabelTable，故生成器要 Kotlin 侧 installDist（只读引用）。
+RUST_INSTALL_DIST_REL = Path("Kotera") / "tools" / "erbcc" / "build" / "install" / "erbcc"
+LEG_CACHE_NAME = "leg-cache.json"
+# pack 的 --engine-config 通道要的引擎缺口报告（D11 必填）；Kotlin 腿由 gradle 任务落在这里。
+ENGINE_REPORT_REL = Path("Kotera") / "tools" / "erbcc" / "build" / "engine-report.json"
+COMPILER_CHOICES = ("auto", "rust", "kotlin")
+# Rust 腿的两道闸（撞上任一条就记「该语料与 Rust 腿不兼容」，下次不再试）。
+RUST_GATE_UNCOVERED = "未覆盖语句"
+RUST_GATE_STRICT = "严格档解析失败"
+# 第三道：产物与登记的对拍基线不一致（或压根没登记）—— 换编译器/改分派面后会自动命中。
+RUST_GATE_PARITY = "未登记对拍/对拍不一致"
+# allowlist 在册 => compat 档；Rust 腿还没有 compat 档（degraded 降级臂在另一路）。
+RUST_NO_COMPAT_REASON = "allowlist 在册 ⇒ Rust 暂无 compat 档"
+# 「已证逐字节相等」的 port+profile 登记表：Rust 腿 exit 0 不等于产物与 Kotlin 腿同语义
+# （缺省实参垫位、语句族、meta 段都可能悄悄不同），所以 auto 只放行登记过且本次产物 sha
+# 与登记值逐字节相等的组合；否则一律回退 Kotlin，绝不静默出语义不同的包。
+RUST_PARITY_REL = Path("batch") / "rust-parity.tsv"
+# 出包新鲜度闸（CMP-66 换代后的 runRustManifestFreshnessGate）要的就是这一行；Kotlin 腿由
+# gradle doLast 追，Rust 腿没有 —— build_all 在 Rust 编译成功后按同一算法补上（算法不抄第二份，
+# 直接 import Kotera/devtools/rustcc_entry.py 的 patch_assets_digest）。
+CORPUS_DIGEST_LINE = "corpus-patches-digest"
+
+# 「Rust 腿在本进程里已被证明交接不了 engine-report」的备忘（键 = 仓根）。
+# 一旦探明，同一批次后面的 port 不必每个都白试一次 Rust 编译。
+_LEG_MEMO: dict = {}
+# erbcc --help 的 usage 文本里有没有 --engine-report（键 = 二进制路径；随 Kotera 升级自动失效）。
+_RUST_REPORT_CAPABLE: dict = {}
+
+
+def rust_exe(repo: Path) -> Path:
+    return repo / RUST_EXE_REL
+
+
+def read_rust_parity(repo: Path) -> dict:
+    """读 batch/rust-parity.tsv：`(id, profile) -> {三件名: sha256}`。
+
+    文件缺席 = 空表（谁都没登记对拍 ⇒ `--compiler auto` 一律走 Kotlin），这是**合法**状态，
+    不报错；格式错（列数不足 / sha 不是 64 位小写 hex）直接 SetupError —— 这是闸的数据，
+    坏表比没表危险（坏表会让不该放行的产物被当成"已对拍"）。
+    """
+    path = repo / RUST_PARITY_REL
+    table: dict = {}
+    if not path.is_file():
+        return table
+    for lineno, raw in enumerate(path.read_text(encoding="utf-8").splitlines(), 1):
+        line = raw.rstrip()
+        if not line.strip() or line.lstrip().startswith("#"):
+            continue
+        fields = line.split("\t")
+        if fields[0].strip() == "id":   # 表头
+            continue
+        if len(fields) < 5:
+            raise SetupError("batch/rust-parity.tsv 第 %d 行列数不足（要 5+ 列）：%r"
+                             % (lineno, line[:80]))
+        pid, profile = fields[0].strip(), fields[1].strip()
+        shas = [f.strip().lower() for f in fields[2:5]]
+        for s in shas:
+            if len(s) != 64 or any(c not in "0123456789abcdef" for c in s):
+                raise SetupError("batch/rust-parity.tsv 第 %d 行 sha 不是 64 位小写 hex：%r"
+                                 % (lineno, s))
+        table[(pid, profile)] = {"program.erbc": shas[0], "program.meta": shas[1],
+                                 "program.stmt.idx": shas[2]}
+    return table
+
+
+def check_rust_parity(erbc_dir: Path, expect: dict) -> tuple:
+    """产物三件与登记 sha 逐字节比；返回 (ok, detail)。缺件按不一致处理。"""
+    bad = []
+    for name, want in expect.items():
+        path = Path(erbc_dir) / "erbc.v1" / name
+        if not path.is_file():
+            bad.append("%s 缺件" % name)
+            continue
+        got = hashlib.sha256(path.read_bytes()).hexdigest()
+        if got != want:
+            bad.append("%s %s ≠ 登记 %s" % (name, got[:12], want[:12]))
+    return (not bad), "；".join(bad)
+
+
+def _abs_path(path) -> str:
+    """绝对化但**不解析链接**：staging 镜像里的 ERB 可能是 junction，解析到原语料就等于
+    把补丁丢了（隔离红线）；这里只要「同一台机器上同一路径稳定」就够。"""
+    return os.path.abspath(str(path))
+
+
+def rust_data_key(corpus_erb: Path) -> str:
+    """键表缓存目录名：语料 ERB 绝对路径（大小写归一）的 sha256 前 16 位。"""
+    norm = os.path.normcase(_abs_path(corpus_erb)).encode("utf-8")
+    return hashlib.sha256(norm).hexdigest()[:16]
+
+
+def rust_data_dir(repo: Path, corpus_erb: Path) -> Path:
+    return repo / RUST_DATA_ROOT_REL / rust_data_key(corpus_erb)
+
+
+def rust_data_ready(path: Path) -> bool:
+    """键表目录是否可用（四件齐且非空）：缺一件在 Rust 侧就是 missing-collation-key 硬错。"""
+    for name in RUST_DATA_FILES:
+        item = Path(path) / name
+        if not item.is_file() or item.stat().st_size <= 0:
+            return False
+    return True
+
+
+def rust_keytable_prereq_problems(repo: Path) -> str:
+    """生成键表的前置缺什么（生成器 / Kotlin installDist / pwsh），按缺的逐条给原因。"""
+    problems = []
+    if not (repo / RUST_DUMP_SCRIPT_REL).is_file():
+        problems.append("缺生成器 %s" % RUST_DUMP_SCRIPT_REL.as_posix())
+    if not (repo / RUST_INSTALL_DIST_REL / "lib").is_dir():
+        problems.append("缺 Kotlin installDist %s（参照序必须来自真实 Kotlin LabelTable）"
+                        % RUST_INSTALL_DIST_REL.as_posix())
+    if shutil.which("pwsh") is None:
+        problems.append("PATH 里没有 pwsh（PowerShell 7）")
+    return "；".join(problems)
+
+
+def ensure_rust_keytable(repo: Path, corpus_erb: Path, env: dict,
+                         log: RunLog | None) -> tuple:
+    """取该语料的冻结排序键表目录；缓存 miss 就按上游生成器现场生成。
+
+    缓存命中判据只认「四件齐 + 非空」（生成器自带 load-order-manifest.json 记录输入哈希）；
+    语料改名/加文件后旧键表会缺名，Rust 腿 fail-closed，调用方按失败回退 Kotlin。
+
+    @return (目录 or None, 失败原因)。任何失败都只意味着「Rust 腿不可用」，绝不向上抛。
+    """
+    target = rust_data_dir(repo, corpus_erb)
+    if rust_data_ready(target):
+        return target, ""
+    problems = rust_keytable_prereq_problems(repo)
+    if problems:
+        return None, problems
+    java_home = (env.get("JAVA_HOME") or "").strip()
+    if not java_home or not (Path(java_home) / "bin" / "java.exe").is_file():
+        return None, "缺 JAVA_HOME（生成键表要起一次 JVM 取真实 LabelTable 参照序）"
+    tmp = target.with_name("%s.tmp-%d" % (target.name, os.getpid()))
+    _rmtree(tmp)
+    cmd = [
+        shutil.which("pwsh") or "pwsh", "-NoProfile", "-File",
+        str(repo / RUST_DUMP_SCRIPT_REL),
+        "-CorpusRoot", _abs_path(corpus_erb),
+        "-ErbccInstallDist", str((repo / RUST_INSTALL_DIST_REL).resolve()),
+        "-JdkHome", java_home,
+        "-OutDir", str(tmp),
+    ]
+    if log is not None:
+        log.write("[leg] 键表缓存 miss，现场生成：%s" % target)
+    code, tail = run_streaming(cmd, repo, env,
+                               log if log is not None else RunLog(None))
+    if code != 0 or not rust_data_ready(tmp):
+        reason = "键表生成失败（exit %s）：%s" % (code, tail[-1] if tail else "无输出")
+        _rmtree(tmp)
+        return None, reason
+    target.parent.mkdir(parents=True, exist_ok=True)
+    _rmtree(target)
+    os.replace(tmp, target)
+    if log is not None:
+        keys = sum(1 for _ in (target / "load-order-erb.txt").open(
+            encoding="utf-8", errors="replace"))
+        log.write("[leg] 键表已冻结到 %s（.erb 排序键 %d 条）" % (target, keys))
+    return target, ""
+
+
+def leg_cache_path(repo: Path) -> Path:
+    return repo / RUST_DATA_ROOT_REL / LEG_CACHE_NAME
+
+
+def read_leg_cache(repo: Path) -> dict:
+    """读「哪些语料撞过 Rust 闸」的缓存；坏文件当空缓存（宁可多试一次，不误判）。"""
+    try:
+        data = json.loads(leg_cache_path(repo).read_text(encoding="utf-8"))
+    except (OSError, json.JSONDecodeError):
+        return {"schema": 1, "ports": {}}
+    if not isinstance(data, dict) or not isinstance(data.get("ports"), dict):
+        return {"schema": 1, "ports": {}}
+    data.setdefault("schema", 1)
+    return data
+
+
+def record_leg_cache(repo: Path, port_id: str, gate: str, exe_sha256: str,
+                     profile: str = "") -> None:
+    """记/清某 port 的 Rust 闸结果（gate 为空 = 清掉）。写不下只影响「下次多试一次」。"""
+    cache = read_leg_cache(repo)
+    ports = cache.setdefault("ports", {})
+    if not gate:
+        if ports.pop(port_id, None) is not None:
+            _write_leg_cache(repo, cache)
+        return
+    ports[port_id] = {"gate": gate, "exe_sha256": exe_sha256,
+                      "profile": profile, "at": now_stamp()}
+    _write_leg_cache(repo, cache)
+
+
+def _write_leg_cache(repo: Path, cache: dict) -> None:
+    path = leg_cache_path(repo)
+    try:
+        path.parent.mkdir(parents=True, exist_ok=True)
+        tmp = path.with_name("%s.tmp-%d" % (path.name, os.getpid()))
+        tmp.write_text(json.dumps(cache, ensure_ascii=False, indent=2, sort_keys=True) + "\n",
+                       encoding="utf-8", newline="\n")
+        os.replace(tmp, path)
+    except OSError:
+        pass
+
+
+def plan_rust_leg(repo: Path, port_id: str, build_root: Path, allowlist: Path | None,
+                  env: dict, log: RunLog | None, probe_keytable: bool) -> dict:
+    """**auto 选腿规则的唯一实现**（dry-run 与真跑共用同一判决，不会漂移）。
+
+    auto 走 **rust** 当且仅当下面四条同时成立（缺一条就走 kotlin，原因逐条写进返回值的
+    blocker 字段；日志与 build-result.fallback_reason 直接用这句话）::
+
+        ① 二进制在 -- <repo>/Kotera/tools/erbcc-rs/target/release/erbcc[.exe]
+        ② 键表目录可得 -- build/erbcc-rs-data/<corpus 路径 sha256 前 16>/ 四件齐；
+           probe_keytable=True（真跑）时缺就按 gen/dump-load-order.ps1 现场冻结，
+           False（dry-run）只报「待生成」，绝不写盘。
+        ③ allowlist 为空 -- Rust 腿暂时**没有 compat 档**（degraded 降级臂在另一路），
+           在册就必须走 Kotlin 的 -PcompileMode=compat -PallowParseFailures。
+        ④ 上次该语料没因「未覆盖语句」闸失败 -- 读 build/erbcc-rs-data/leg-cache.json；
+           没有缓存就**试一次**，撞闸即回退 Kotlin 并记原因，本次不再试（下次同二进制也不再试）。
+           缓存条目绑 rust_exe_sha256：换了二进制（语句族补齐后重新 release）自动作废重试。
+
+    另有一条**不参与选腿**的交接检查（见 compile_port）：Rust 腿到现在还没有
+    --engine-report 接线，而 pack 的 --engine-config 通道要 D11 引擎缺口报告
+    （devtools/pack_release.py:engine_report_problems）=> Rust 编完后若报告缺、且二进制
+    不支持该开关，就在同一次尝试里当场回退 Kotlin 重编（一次试探；本进程后续 port 直接
+    Kotlin，不再重复这一跳）。这条不进 ①-④ 是因为「先编出 Rust 产物」本身有价值：
+    语句族/兼容面的缺口只有真编一遍才看得见。
+
+    @return dict: leg(rust|kotlin) / reason / blocker / data_dir / data_ready /
+                  exe_path / exe_sha256
+    """
+    corpus_erb = Path(build_root) / "ERB"
+    info = {
+        "leg": "kotlin", "reason": "", "blocker": "", "data_dir": "",
+        "data_ready": False, "exe_path": str(rust_exe(repo)), "exe_sha256": "",
+    }
+    blockers = []
+    exe = rust_exe(repo)
+    if not exe.is_file():
+        blockers.append("① 缺 Rust 编译器二进制 %s（先 cargo build --release）"
+                        % RUST_EXE_REL.as_posix())
+    else:
+        info["exe_sha256"] = sha256_file(exe)
+    if allowlist is not None:
+        blockers.append("③ %s" % RUST_NO_COMPAT_REASON)
+    data_dir = rust_data_dir(repo, corpus_erb)
+    if probe_keytable:
+        got, why = ensure_rust_keytable(repo, corpus_erb, env, log)
+        if got is None:
+            blockers.append("② 键表目录不可得：%s" % why)
+            info["data_dir"] = str(data_dir)
+        else:
+            info["data_dir"] = str(got)
+            info["data_ready"] = True
+    else:
+        info["data_ready"] = rust_data_ready(data_dir)
+        info["data_dir"] = str(data_dir)
+        if not info["data_ready"]:
+            prereq = rust_keytable_prereq_problems(repo)
+            if prereq:  # dry-run：前置就缺 => 真跑也生成不出来，按阻断报
+                blockers.append("② 键表目录不可得：%s" % prereq)
+    entry = (read_leg_cache(repo).get("ports") or {}).get(port_id) or {}
+    if (entry.get("gate") and info["exe_sha256"]
+            and entry.get("exe_sha256") == info["exe_sha256"]):
+        blockers.append("④ 上次该语料撞「%s」闸（%s）：本次不再试"
+                        % (entry.get("gate"), entry.get("at", "?")))
+    if blockers:
+        info["blocker"] = "；".join(blockers)
+        info["reason"] = info["blocker"]
+        return info
+    info["leg"] = "rust"
+    info["reason"] = ("① 二进制在（sha %s）② 键表 %s ③ allowlist 空 ④ 无未覆盖语句失败缓存"
+                      % (info["exe_sha256"][:12],
+                         "已有" if info["data_ready"] else "待生成"))
+    return info
+
+
+def rust_supports_engine_report(repo: Path, env: dict, log: RunLog | None) -> bool:
+    """Rust 腿是否已接 --engine-report（pack 的 D11 交接面；一次/进程缓存）。
+
+    探测读 Rust CLI 的 usage 文本（--help 在 Kotera cwd 下必出，退出码不算数）：
+    出现该开关即视为已接线。Kotera 升级后探测结论自动跟着变，不用改本脚本。
+    """
+    exe = str(rust_exe(repo))
+    if exe in _RUST_REPORT_CAPABLE:
+        return _RUST_REPORT_CAPABLE[exe]
+    if not Path(exe).is_file():
+        _RUST_REPORT_CAPABLE[exe] = False
+        return False
+    try:
+        proc = subprocess.run([exe, "--help"], cwd=str(repo / "Kotera"),
+                              capture_output=True, text=True, encoding="utf-8",
+                              errors="replace", timeout=120, env=env)
+        text = (proc.stdout or "") + (proc.stderr or "")
+    except (OSError, subprocess.SubprocessError) as exc:
+        if log is not None:
+            log.write("[leg] 读 Rust usage 失败（按「未接 --engine-report」处理）：%s" % exc)
+        text = ""
+    capable = "--engine-report" in text
+    _RUST_REPORT_CAPABLE[exe] = capable
+    return capable
+
+
+def compile_command_rust(repo: Path, profile: str, build_root: Path, erbc_dir: Path) -> list:
+    """Rust 腿的 compile 命令行（dry-run 打印与真跑共用同一条）。
+
+    cwd 必须是 <repo>/Kotera：erbcc 要从仓内 core-vm 编译器源码标记算 compiler-digest
+    （清单里那一行），在仓外跑会直接报「找不到仓库根」。
+
+    `--engine-report`（D11 交接面，2026-12-10 接线）：落点与 Kotlin 腿的 gradle 任务**同一个
+    文件**（ENGINE_REPORT_REL = Kotera/tools/erbcc/build/engine-report.json），因此
+    `copy_engine_report` 与 pack 的 `--engine-config` 通道无需知道这次是哪条腿编的 ——
+    报告由本条腿从自己的编译面产出（不是复用盘上的旧件）。Rust 侧用法见
+    `tools/erbcc-rs/src/engine_report.rs`；Kotlin 侧同一形状见 `EngineProfileView.kt`。
+    """
+    return [
+        str(rust_exe(repo)), "compile",
+        "--corpus", _abs_path(Path(build_root) / "ERB"),
+        "--out", _abs_path(erbc_dir),
+        "--engine-profile", profile,
+        "--engine-report", _abs_path(repo / ENGINE_REPORT_REL),
+    ]
+
+
+def compile_corpus_rust(repo: Path, profile: str, build_root: Path, erbc_dir: Path,
+                        env: dict, log: RunLog, data_dir: Path) -> tuple:
+    """跑 Rust 腿编语料；返回 (exit_code, program.erbc 路径或 None, tail)。
+
+    env 里必须带 ERBCC_RS_DATA_DIR（该语料的冻结排序键表）：Rust 腿对表外文件名是
+    fail-closed 硬错，所以键表是硬前置，这里不做二次兜底（走 ensure_rust_keytable）。
+    产物口径与 Kotlin 腿逐字相同：<erbc_dir>/erbc.v1/{program.erbc,program.meta,
+    program.stmt.idx,manifest.txt}（四件套；pack 只认这套路径）。
+    """
+    erbc = Path(erbc_dir)
+    erbc.mkdir(parents=True, exist_ok=True)
+    cmd = compile_command_rust(repo, profile, build_root, erbc)
+    run_env = corpus_env(env, build_root)
+    run_env["ERBCC_RS_DATA_DIR"] = str(data_dir)
+    code, tail = run_streaming(cmd, repo / "Kotera", run_env, log)
+    program = erbc / "erbc.v1" / "program.erbc"
+    manifest = erbc / "erbc.v1" / "manifest.txt"
+    if code == 0 and not (program.is_file() and manifest.is_file()):
+        log.write("[compile] Rust 退出 0 但产物不全：program.erbc=%s manifest=%s"
+                  % (program.is_file(), manifest.is_file()))
+        code = 1
+    return code, (program if program.is_file() else None), tail
+
+
+def append_corpus_patch_digest(repo: Path, erbc_dir: Path, log: RunLog) -> bool:
+    """给 Rust 腿产物的 manifest 补上 Kotlin 腿 doLast 写的 `corpus-patches-digest` 行。
+
+    为什么必须有：出包链的新鲜度闸（`devtools/rust_manifest_freshness.py`）以这一行证明
+    「产物对应当前语料补丁表」，缺行直接判红（实测症状 = eraqueenaplus 用 Rust 腿编过后
+    pack 报「manifest 没有 corpus-patches-digest 行（旧编译器产物）」而整体 FAIL）。
+
+    算法不抄第二份：直接加载 `Kotera/devtools/rustcc_entry.py` 的 `patch_assets_digest`
+    （u32be 帧 + posix 相对路径，逐字复刻 buildSrc PatchAssets），与 Kotlin 腿同源。
+    返回 True = manifest 里已有该行（本次补写或原本就有）。
+    """
+    v1 = Path(erbc_dir) / "erbc.v1"
+    manifest = v1 / "manifest.txt"
+    if not manifest.is_file():
+        log.write("[compile] 警告：manifest 缺席，无法补 corpus-patches-digest（%s）" % manifest)
+        return False
+    data = manifest.read_bytes()
+    if CORPUS_DIGEST_LINE.encode("ascii") + b" " in data:
+        return True
+    entry = repo / "Kotera" / "devtools" / "rustcc_entry.py"
+    try:
+        spec = importlib.util.spec_from_file_location("_eratw_rustcc_entry", entry)
+        module = importlib.util.module_from_spec(spec)
+        spec.loader.exec_module(module)
+        patches_dir = repo / "Kotera" / module.CORPUS_PATCHES_DIR_REL
+        digest_hex, files = module.patch_assets_digest(patches_dir, repo / "Kotera")
+    except Exception as exc:                      # noqa: BLE001 —— 补不上就如实回退，不静默
+        log.write("[compile] 警告：corpus-patches-digest 计算失败（%s: %s）"
+                  % (type(exc).__name__, exc))
+        return False
+    if not digest_hex:
+        log.write("[compile] 警告：语料补丁表缺席（%s），digest 为空" % patches_dir)
+        return False
+    manifest.write_bytes(data + ("%s %s\n" % (CORPUS_DIGEST_LINE, digest_hex)).encode("utf-8"))
+    log.write("[compile] 已补 corpus-patches-digest %s（%d 个资产文件）"
+              % (digest_hex[:12], files))
+    return True
+
+
+def classify_rust_failure(tail: list) -> str:
+    """Rust 腿失败归类：认得的两道闸给短名（写缓存/回报用），其余给 tail 末行。"""
+    text = "\n".join(tail)
+    if "fail-closed：语料含" in text or "未支持语句" in text:
+        return RUST_GATE_UNCOVERED
+    if "严格档拒落盘" in text:
+        return RUST_GATE_STRICT
+    return tail[-1].strip()[:160] if tail else "无输出"
+
+
+def compile_port(repo: Path, port_id: str, profile: str, build_root: Path, erbc_dir: Path,
+                 env: dict, log: RunLog, allowlist: Path | None,
+                 compiler: str = "auto") -> dict:
+    """按 --compiler 选腿编语料；Rust 腿任何失败都在同一次尝试内回退 Kotlin。
+
+    返回记账 dict（build-result.json 的 compiler_leg / rust_exe_sha256 /
+    compile_wall_ms / fallback_reason 直接取这里）::
+
+        {"leg": "rust"|"kotlin", "exit": int, "program": Path|None,
+         "reason": "为什么这条腿（选腿原因）",
+         "fallback_reason": "为什么回退（空 = 没回退）",
+         "rust_exe_sha256": str, "compile_wall_ms": int, "data_dir": str,
+         "legs": [{"leg":..., "exit":..., "wall_ms":...}, ...]}
+
+    铁律：Rust 腿不可用/失败绝不判红整条流水线 —— 一定要有 Kotlin 腿的结果；可回退原因
+    逐条留痕：①缺二进制 ②键表生成失败/前置缺 ③allowlist 在册 ④上次撞未覆盖语句闸，
+    外加「Rust 产物交接不了 engine-report（D11）」这一条。
+    """
+    compiler = (compiler or "auto").strip().lower()
+    if compiler not in COMPILER_CHOICES:
+        raise SetupError("--compiler 只能是 %s，收到 %r"
+                         % ("|".join(COMPILER_CHOICES), compiler))
+    memo = _LEG_MEMO.setdefault(str(repo), {})
+    result = {
+        "leg": "kotlin", "exit": 1, "program": None, "reason": "",
+        "fallback_reason": "", "rust_exe_sha256": "", "compile_wall_ms": 0,
+        "data_dir": "", "legs": [],
+    }
+    fallback_reason = ""
+    want_rust = compiler in ("auto", "rust")
+    if want_rust and memo.get("engine_report"):
+        want_rust = False
+        result["reason"] = memo["engine_report"]
+    if want_rust:
+        plan = plan_rust_leg(repo, port_id, build_root, allowlist, env, log,
+                             probe_keytable=True)
+        result["rust_exe_sha256"] = plan.get("exe_sha256", "")
+        result["data_dir"] = plan.get("data_dir", "")
+        if plan["leg"] != "rust":
+            result["reason"] = plan["reason"]
+            log.write("[leg] %s ⇒ Kotlin 腿（%s）"
+                      % ("--compiler rust 显式指定，但 Rust 腿不可用"
+                         if compiler == "rust" else "auto 选腿：kotlin", plan["reason"]))
+        else:
+            result["reason"] = plan["reason"]
+            log.write("[leg] 编译腿：rust（%s）" % plan["reason"])
+            started = time.time()
+            code, program, tail = compile_corpus_rust(
+                repo, profile, build_root, erbc_dir, env, log, plan["data_dir"])
+            wall_ms = int((time.time() - started) * 1000)
+            result["legs"].append({"leg": "rust", "exit": code, "wall_ms": wall_ms})
+            if code == 0:
+                # 对拍闸（防静默语义漂移）：Rust 腿 exit 0 只说明"编得过"，不说明产物与
+                # Kotlin 腿逐字节相同。只放行 batch/rust-parity.tsv 登记过、且本次实际产物
+                # 三件 sha 与登记值逐字节相等的 port+profile；没登记或对不上就回退 Kotlin
+                # （--compiler rust 显式指定时只警告不拦，责任在调用方）。
+                expect = read_rust_parity(repo).get((port_id, profile))
+                parity_ok, parity_detail = (True, "")
+                if expect is None:
+                    parity_ok = False
+                    parity_detail = ("batch/rust-parity.tsv 无 %s/%s 行（该 port+profile 的 Rust "
+                                     "产物尚未登记对拍）" % (port_id, profile))
+                else:
+                    parity_ok, parity_detail = check_rust_parity(erbc_dir, expect)
+                    if not parity_ok:
+                        parity_detail = "对拍不一致：" + parity_detail
+                if not parity_ok:
+                    if compiler == "rust":
+                        log.write("[leg] 警告：--compiler rust 强制用 Rust 腿，但%s —— "
+                                  "产物未经逐字节核对" % parity_detail)
+                    else:
+                        fallback_reason = (parity_detail + " ⇒ 防静默语义漂移，回退 Kotlin 重编"
+                                           "（要让该组合走 Rust，先按 docs/RUST-CHAIN.md §4 "
+                                           "双跑对拍再把三件 sha 登记进 batch/rust-parity.tsv）")
+                        log.write("[leg] %s" % fallback_reason)
+                        record_leg_cache(repo, port_id, RUST_GATE_PARITY,
+                                         plan.get("exe_sha256", ""), profile)
+                # D11 交接面：报告必须由**本次**这条腿产出。Rust 腿不会写 engine-report.json，
+                # 所以盘上若还躺着一份（上一次 Kotlin 编译的旧件）也不能当本次证据 ——
+                # 只有二进制自己接了 --engine-report 才算交接得过去。
+                if parity_ok and rust_supports_engine_report(repo, env, log):
+                    # 出包新鲜度闸要 manifest 里的 corpus-patches-digest 行（Kotlin 腿由
+                    # gradle doLast 追，Rust 腿没有）—— 补不上就走 Kotlin，别让 pack 判红。
+                    if append_corpus_patch_digest(repo, erbc_dir, log):
+                        record_leg_cache(repo, port_id, "", plan.get("exe_sha256", ""))
+                        result.update({"leg": "rust", "exit": 0, "program": program,
+                                       "compile_wall_ms": wall_ms})
+                        log.write("[leg] Rust 腿编过：%s（%d ms）" % (program, wall_ms))
+                        return result
+                    fallback_reason = ("Rust 腿产物的 manifest 补不上 corpus-patches-digest"
+                                       "（出包新鲜度闸会判红）⇒ 回退 Kotlin 重编")
+                    log.write("[leg] %s" % fallback_reason)
+                if not parity_ok:
+                    # 对拍闸已经写好 fallback_reason（且只针对本 port，不记进进程级备忘）；
+                    # 不再往下探 D11，也不会把 engine-report 的结论覆盖掉。
+                    pass
+                else:
+                    stale = (repo / ENGINE_REPORT_REL).is_file()
+                    fallback_reason = (
+                        "Rust 腿无 --engine-report 接线：pack 的 --engine-config 要 D11 引擎缺口报告"
+                        + ("（盘上现有 %s 是上一次 Kotlin 编译的旧件，不能当本次证据）"
+                           % ENGINE_REPORT_REL.as_posix() if stale else "")
+                        + "，Rust 产物交接不了 ⇒ 回退 Kotlin 重编")
+                    memo["engine_report"] = fallback_reason + (
+                        "（本次运行已探明，后续 port 直接 Kotlin）")
+                    log.write("[leg] %s" % fallback_reason)
+            else:
+                gate = classify_rust_failure(tail)
+                if gate in (RUST_GATE_UNCOVERED, RUST_GATE_STRICT):
+                    record_leg_cache(repo, port_id, gate, plan.get("exe_sha256", ""), profile)
+                fallback_reason = "Rust 腿失败（exit %d）：%s" % (code, gate)
+                log.write("[leg] %s ⇒ 回退 Kotlin 腿" % fallback_reason)
+    elif compiler == "kotlin":
+        result["reason"] = "--compiler kotlin（显式指定，不试 Rust 腿）"
+    log.write("[leg] 编译腿：kotlin（%s）" % (result["reason"] or "按规则"))
+    started = time.time()
+    code, program, _tail = compile_corpus(repo, profile, build_root, erbc_dir, env, log,
+                                          allowlist)
+    wall_ms = int((time.time() - started) * 1000)
+    result["legs"].append({"leg": "kotlin", "exit": code, "wall_ms": wall_ms})
+    result.update({"leg": "kotlin", "exit": code, "program": program,
+                   "compile_wall_ms": wall_ms, "fallback_reason": fallback_reason})
+    return result
+
+
+def record_compat_leg(out_dir: Path, leg: str, reason: str) -> None:
+    """out/<id>/compat.txt 里补一行「编译腿: rust|kotlin（原因）」。
+
+    只在 compat.txt 已经存在时写（有补层/补丁/allowlist 的 port）；strict 无 payload 的
+    port 本来就没有这份兼容清单，编译腿读数由 build-result.json 的 compiler_leg 与
+    build.log 的 [leg] 行记账，不凭空前造一份文件出来。
+    """
+    path = out_dir / COMPAT_RECORD_NAME
+    if not path.is_file():
+        return
+    try:
+        lines = path.read_text(encoding="utf-8").splitlines()
+    except OSError:
+        return
+    line = "编译腿: %s（%s）" % (leg or "-", _one_line(reason, 200) if reason else "-")
+    kept = [ln for ln in lines if not ln.startswith("编译腿:")]
+    insert_at = len(kept)
+    for index, ln in enumerate(kept):
+        if ln.startswith("# 镜像根"):
+            insert_at = index + 1
+            break
+    kept.insert(insert_at, line)
+    tmp = out_dir / (COMPAT_RECORD_NAME + ".tmp-%d" % os.getpid())
+    try:
+        tmp.write_text("\n".join(kept) + "\n", encoding="utf-8", newline="\n")
+        os.replace(tmp, path)
+    except OSError:
+        return
 
 
 def copy_engine_report(repo: Path, log: RunLog) -> bool:
@@ -1134,6 +1756,14 @@ def _base_result(repo: Path, row: dict, game_root: Path, started: str,
         "source_corpus_unchanged": unchanged,
         "verify": dict(pipeline.verify) if pipeline is not None else {},
         "pipeline": list(pipeline.stage_log) if pipeline is not None else [],
+        # 编译腿记账（新增字段，不动既有字段与 validate_port 的读法）：
+        # compiler_leg = rust|kotlin（实际出产物的那条腿）；rust_exe_sha256 = Rust 二进制指纹
+        # （空 = 没试/没有二进制）；compile_wall_ms = 该腿墙钟；fallback_reason = 为什么回退。
+        "compiler_leg": "",
+        "rust_exe_sha256": "",
+        "compile_wall_ms": 0,
+        "fallback_reason": "",
+        "compile_legs": [],
         "attempts": [],
         "status": "FAIL",
         "reason": "",
@@ -1227,6 +1857,10 @@ def build_one(repo: Path, row: dict, game_root: Path, out_dir: Path, env: dict,
             "log": attempt_log.name,
             "compile_exit": None,
             "pack_exit": None,
+            "compiler_leg": "",
+            "compile_wall_ms": 0,
+            "fallback_reason": "",
+            "legs": [],
             "status": "PENDING",
             "reason": "",
         }
@@ -1243,6 +1877,11 @@ def build_one(repo: Path, row: dict, game_root: Path, out_dir: Path, env: dict,
             attempt["compile_exit"] = pipeline.compile_exit
             attempt["pack_exit"] = pipeline.pack_exit
             attempt["verify"] = dict(pipeline.verify)
+            # 编译腿记账（--compiler auto|rust|kotlin 的实际结果；回退也在这条上留痕）
+            attempt["compiler_leg"] = pipeline.leg.get("leg", "")
+            attempt["compile_wall_ms"] = pipeline.leg.get("compile_wall_ms", 0)
+            attempt["fallback_reason"] = pipeline.leg.get("fallback_reason", "")
+            attempt["legs"] = list(pipeline.leg.get("legs") or [])
             exit_code = pipeline.pack_exit
             if ok:
                 attempt["status"] = "PASS"
@@ -1286,12 +1925,23 @@ def build_one(repo: Path, row: dict, game_root: Path, out_dir: Path, env: dict,
         if not reason:
             reason = "全部档位尝试完毕仍失败"
     status = "PASS" if chosen and exit_code == 0 else "FAIL"
+    leg_info = pipeline.leg or {}
+    leg_note = leg_info.get("reason", "")
+    if leg_info.get("fallback_reason"):
+        leg_note = ("%s；回退原因：%s" % (leg_note, leg_info["fallback_reason"])
+                    if leg_note else "回退原因：%s" % leg_info["fallback_reason"])
+    record_compat_leg(out_dir, leg_info.get("leg", ""), leg_note)
     result = _base_result(repo, row, game_root, started, manifest, pipeline, profiles, degraded)
     result.update({
         "attempts": attempts,
         "status": status,
         "reason": reason,
         "engine_profile": chosen,
+        "compiler_leg": leg_info.get("leg", ""),
+        "rust_exe_sha256": leg_info.get("rust_exe_sha256", ""),
+        "compile_wall_ms": leg_info.get("compile_wall_ms", 0),
+        "fallback_reason": leg_info.get("fallback_reason", ""),
+        "compile_legs": list(leg_info.get("legs") or []),
         "apk": str(apk) if apk else "",
         "apk_bytes": apk.stat().st_size if apk else 0,
         "sha256": sha,
@@ -1353,13 +2003,20 @@ def print_dry_stages(stages: list, indent: str = "  ") -> None:
                   % (indent, subprocess.list2cmdline([str(x) for x in command])))
 
 
-def dry_run(rows: list, repo: Path, base: Path, out_root: Path) -> int:
-    """只打印固定流水线每一步与实际命令，绝不执行 gradle/pack、绝不写盘。"""
+def dry_run(rows: list, repo: Path, base: Path, out_root: Path,
+            compiler: str = "auto") -> int:
+    """只打印固定流水线每一步与实际命令，绝不执行 gradle/pack、绝不写盘。
+
+    compile 段打印的就是真跑会用的那条命令（含 env ERBCC_RS_DATA_DIR）：选腿判决走
+    plan_rust_leg，与真跑同一份规则；dry-run 只**不生成**键表（probe_keytable=False）。
+    """
     problems = 0
     print("== dry-run：固定流水线 stage -> erb -> patches -> compile -> pack -> verify ==")
     print("仓根：%s" % repo)
     print("游戏根基址：%s" % base)
     print("产物目录：%s" % out_root)
+    print("编译腿：--compiler %s（auto = 二进制在 + 键表可得 + allowlist 空 + 无未覆盖语句缓存）"
+          % compiler)
     print("")
     for row in rows:
         game_root = resolve_game_root(base, row["game_root"])
@@ -1405,7 +2062,8 @@ def dry_run(rows: list, repo: Path, base: Path, out_root: Path) -> int:
             print("  [FAIL] %s" % problem)
             problems += 1
         pipeline = PortPipeline(repo, row, game_root, out_dir, {}, RunLog(None),
-                                manifest, manifest.allowlist.path, {})
+                                manifest, manifest.allowlist.path,
+                                {"compiler": compiler})
         if manifest.has_payload:
             print("  镜像根：%s（原语料不动）" % pipeline.build_root)
         else:
@@ -1638,6 +2296,11 @@ def main(argv=None) -> int:
     parser.add_argument("--require-smoke-harness", action="store_true",
                         help="verify 段 fail-closed：smoke=required 且缺 "
                              "devtools/verify_apk_smoke.py 时判红（默认缺工具只记 unavailable）")
+    parser.add_argument("--compiler", default="auto", choices=list(COMPILER_CHOICES),
+                        metavar="{auto,rust,kotlin}",
+                        help="编译腿（缺省 auto）：auto = 规则见 plan_rust_leg（二进制在 + 键表可得 + "
+                             "allowlist 空 + 无未覆盖语句缓存 => rust，否则 kotlin）；rust = 优先 Rust，"
+                             "失败/交接不了自动回退 Kotlin；kotlin = 只走 gradle compileCorpus")
     args = parser.parse_args(argv)
 
     repo = Path(args.repo_root).resolve() if args.repo_root else repo_root()
@@ -1655,7 +2318,7 @@ def main(argv=None) -> int:
     if args.doctor:
         return doctor(repo, selected, base)
     if args.dry_run:
-        return dry_run(selected, repo, base, out_root)
+        return dry_run(selected, repo, base, out_root, args.compiler)
 
     log_root = repo / "batch" / "logs"
     started = time.time()
@@ -1663,6 +2326,7 @@ def main(argv=None) -> int:
     print("[build_all] 游戏 %d 款%s；产物根 %s"
           % (len(selected), "（--resume 生效）" if args.resume else "", out_root))
     print("[build_all] 提示：出包期间不要同机并行其它 Gradle 构建（会互相拖慢数倍）。")
+    print("[build_all] 编译腿：%s" % args.compiler)
 
     results = []
     setup_error = ""
@@ -1688,7 +2352,8 @@ def main(argv=None) -> int:
                     result = build_one(
                         repo, row, game_root, out_dir, base_env, log,
                         {"require_smoke_harness": args.require_smoke_harness,
-                         "fat_apk": args.fat_apk})
+                         "fat_apk": args.fat_apk,
+                         "compiler": args.compiler})
                 except KeyboardInterrupt:
                     raise
                 except SetupError as exc:

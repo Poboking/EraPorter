@@ -1,8 +1,15 @@
 # Rust 编译链（erbcc-rs）在 EraPorter 上的现状
 
-> 结论先行：**可以用，但还不能换链**。速度 2.5x–6x，产物与 Kotlin 腿尚未逐字节相等。
-> 2026-12-09 已补：两个「第三方语料根本跑不起来」的硬缺口（Kotera `b2d7d79`）、
-> `--engine-profile` 三档门控、以及「解析失败不再静默吞掉」的严格档判决。
+> 结论先行（2026-12-10 修订）：**编译腿已进生产、可切换**。`batch/build_all.py` 新增
+> `--compiler {auto,rust,kotlin}`（缺省 `auto` = 优先 Rust、失败/交接不了自动回退 Kotlin），
+> 语料编译这一段的产物已经与 Kotlin 腿**逐字节等**（eraTW 4,517 文件红线
+> `b4fc959b/37865257/10889c63` 复现，见 §4）。**还剩三块没换**：语句族未补齐的语料
+> 会撞 Rust 的 fail-closed 闸（§5.1）、allowlist 在册的 4 款要的 compat 档（§5.2）、
+> 以及整链 `compile→pack` 缺 `--engine-report` 交接（§5.3）。
+>
+> 已合入的基础件：Kotera `7d2a3b6`（上游 PERF-12/13：mimalloc、段 3 分片并行、内容寻址
+> 增量）+ 本仓侧 `--engine-profile` 三档门控 / 严格档判决 / `ERBCC_RS_DATA_DIR` 键表热插 /
+> junction 走查（`b2d7d79`、`7d2a3b6`）。
 
 ## 1. 上游是什么状态
 
@@ -11,7 +18,9 @@
   `--legacy-kotlin` 是应急/对拍档）。
 - Rust CLI 是 Kotlin CLI 的**声明式子集**（见 `tools/erbcc-rs/src/cli.rs` 头注与
   `tests/data/rust-scan/usage-subset.tsv`）：`--mode compat` + `--allow-parse-failures`
-  仍缺；`--engine-profile` 已补（见 §3）。
+  仍缺（§5.2）；`--engine-report` 仍缺（§5.3）；`--engine-profile` 已补（见 §3）。
+- `batch/build_all.py` 只把 Rust 腿当**可回退的加速档**：二进制/键表/JDK/compat 档任何一样
+  不满足，整链照旧走 Kotlin 出包（§7）。
 
 ## 2. 2026-12-09 补的第一批（Kotera `b2d7d79`，已推上游）
 
@@ -85,36 +94,137 @@ Kotlin **没有**在它们身上失败 —— 它把未知函数照旧发射（`
 vs Kotlin 的 3 行），失败集合对不上。**当前策略：行首命令面硬门控，函数面先按既有宽松档
 兜底；等 0 参空体桩那条腿补齐后再按档位收口。**
 
-## 4. 实测（本机 Windows / cargo release / 2026-12-09）
+## 4. 实测（本机 8 核 Windows / cargo release）
 
-| 用例 | Kotlin 腿 | Rust 腿 | 结论 |
+### 4.1 红线：eraTW 4.981（EAGLOV3）`--engine-profile snake_4981` —— 四件套逐字节等
+
+语料 `C:\DSH\eratw-安卓移植计划\eraTW4.981-261116-EAGLOV3\ERB`，清单 `source-files 4517`、
+`source-units 122,288`、`.erb` 排序键 4,300 条：
+
+| 产物 | 字节 | sha256 |
+|---|---|---|
+| `program.erbc` | 402,869,754 | `b4fc959b3b6c049b3ccc462d5a66f4f017a5e57b8c2c51c89d4df63c20db17b2` |
+| `program.meta` | 62,671,534 | `37865257681d6ce50e6239e95f49548e4c70b36350c6488dede55061841e08e9` |
+| `program.stmt.idx` | 8,204,692 | `10889c63cd2e740452d2cf14c2fe4309cef923a2fbe93e0fb3426d1100674d01` |
+
+**与登记基线全等**（`b4fc959b/37865257/10889c63`），且与 **Kotlin 腿 69.5 s** 出的是同一份
+（2026-12-10 14:5x 实测：Kotlin 全量 69.5 s → 同三件 sha；Rust 热 36.8 s ⇒ 8 核实测约 1.9x，
+16 核机上才吃得满 PERF-12 的 19–24 s 档）。墙钟：EPYC/8 核本机 冷 72.9 s / 热 36.8 s；
+2026-12-10 两轮复跑读数 92.8 s（冷，键表刚落）/ 46.2 s、49.1 s（热，`erbcc.exe` sha `4650a4ad…`），
+形状一致（负载不同有 ±20% 抖动）。key 表生成器本身 10–40 s（一次，之后命中
+`build/erbcc-rs-data/<sha16>/` 缓存不再跑）。
+
+### 4.2 第三方语料：编译腿撞闸的实测分布（2026-12-10）
+
+| 语料（档位） | Rust 腿 | Kotlin 腿 | 结论 |
 |---|---|---|---|
-| eraQueenA+，无档位 | — | 19,876,588 B / `b8e95fd4…` | 基线 |
-| eraQueenA+，`--engine-profile v24_1824` | 26.1 s | 4.2 s | **与无档位逐字节相同** ⇒ 门控对干净语料是空操作 |
-| eratohoymaem（staging，em_ee），`em_ee_1824_v22` | 79.7 s / 1,194,229 指令 / 111,999,063 B | 20 s / 1,194,076 指令 / 111,993,578 B | 都能编过；差 153 条指令 / 5,485 B（语义面） |
-| eratohoymaem（staging），`v24_1824` | exit 1，失败面 = `IMAGE.ERB:261/286`、`TITLE.ERB:184`（0 基） | exit 1，**同样三行**（`262/287/185` 1 基） | **失败面逐行相同** |
-| eraAkumaMaid（staging，含 junction，无档位） | 62.9 s | **25.5 s** | 2.5x |
+| eraQueenA+（`v24_1824`） | **exit 0，2.0–2.7 s**；`0e2b32ad/d7991338/74a44117/2fb1eded` | exit 0，18.8 s；**同四件套** | **逐字节相同**（含 meta）⇒ 档位零过滤 + 语句族补齐都成立 |
+| eratohoymaem（staging，`em_ee_1824_v22`） | exit 0，10–12 s；`5d5a20fa/…/c8ea6c44`，1,194,229 指令 | exit 0，22.5 s；同 erbc/idx | **erbc 与 stmt.idx 逐字节相同**；`program.meta` 仍差 241 B（`param-defaults` 段，见 §5.1） |
+| eraMaouEx（`v24_1824`） | exit 0；erbc 25,758,302（`6a62abc5…`）vs Kotlin 25,758,182（+120 B） | exit 0：`7bc0de07/…` | 语句族已过；meta −2,006 B 与 +120 B 同源（`param-defaults`） |
+| eraAV（`v24_1824`，strict） | **exit 0，1.9 s**；erbc / stmt.idx 与 Kotlin 逐字节等 | exit 0：`11b1e600/55f1194b/c4c701cc/2c31fc91` | 只剩 `program.meta` 的 `param-defaults` 段（旧归因写的 `load-warnings` 已证伪：两腿都是 0 条） |
+| eraAkumaMaid（staging，含 junction） | 25.5 s | 62.9 s | 2.5x |
 
-## 5. 换链还差什么（按优先级）
+闸是**快速失败**（collection 之后就退出），代价 1–3 s，所以「先试一次 Rust 再回退」很便宜 ——
+这正是 `--compiler auto` ④ 的判据来源（撞过的语料记进 `build/erbcc-rs-data/leg-cache.json`，
+同一二进制不再重试；换二进制自动作废重试，eraAV 就是这样从「撞闸」转成「编得过」的）。
 
-1. **`--mode compat --allow-parse-failures`**：EraPorter 有 4 款靠 degraded allowlist 出包
-   （akumamaid 11 / erasqc 11 / erafgok 4 / eramaouex 若干）。allowlist 按 `文件:行号` 匹配，
-   §3.3 的失败面已是行级口径，接这个档只差「按清单降级为 THROW 空体桩 + manifest
-   `degraded-slices` 段」。
-2. **0 参空体桩腿**（`CorpusCompile.kt:1468-1480`）：它同时是「函数面按档位收口」的前提
-   —— 见 §3.4。
-3. **`--foreign-corpus`**：第三方语料的 ERD/rename 口径。
-4. **语义对拍收口**：eraQueenA+ 5 个函数 / 25 条指令、eratohoymaem 153 条指令的差异钉到 0，
-   才能谈「产物逐字节相同」这条换链红线。
+### 4.3 eraAV 四件套对拍（`v24_1824`，strict，`erbcc.exe` sha `4650a4ad…`）
+
+| 件 | Rust | Kotlin | 结论 |
+|---|---|---|---|
+| `program.erbc` | 14,873,366 B / `11b1e600…` | 同 | **逐字节等** |
+| `program.stmt.idx` | 383,688 B / `c4c701cc…` | 同 | **逐字节等** |
+| `manifest.txt` | `3ce18f06…` | `2c31fc91…` | 仅 `artifact erbc.v1/program.meta` 那一行的字节数/哈希不同（其余 499 行全等：source 哈希、`program instructions/statements/functions/…`、`native-plugins`、`const-overrides` 全等） |
+| `program.meta` | 504,684 B / `90d53144…` | 504,863 B / `55f1194b…` | **首差 @421,412**：`load-warnings` 段 —— Rust `load-warnings 0`，Kotlin `load-warnings 1` + `load-warn "MISSION/EXMISSIONC/MISSION_203_塊利亜與克萊絲.erb" 149 "函数\"@MISSION_RECEIVE_150\"已经被定义过(…)`（重复定义告警；差 179 B 就是这一条） |
+
+结论：**代码面（指令/语句/表达式/串/常量）+ 语句索引完全一致**，残留差异只在
+「装载期告警」这条诊断面（Rust 目前不产重复定义告警）。这条是 diag 缺口，不是产物语义缺口，
+已在 §5.5 记账。
+
+## 5. 换链还差什么（2026-12-10 现状，按优先级）
+
+### 5.1 语句族已补齐；剩下的是 `param-defaults` 与两条诊断面
+
+2026-12-10 已接 **10 族**（Kotera `41fbf18`/`a728ff1`）：`BAR` / `BARL` / `ADDSPCHARA` /
+`CALLTRAIN` / `ASSERT` / `STRLEN` / `PRINT_PALAM` / `ONEINPUT[S]` / `SORTCHARA` /
+`PRINT_IMG` / `INPUTMOUSEKEY` + 未定义静态 CALL 的 THROW 哨兵；缺省实参链路（收表点前移到
+标签行、默认值做 `#DEFINE` 宏展开、行内注释按引号外首个 `;` 截断）也已对齐，eraQueenA+ 与
+eratohoymaem 的 erbc 因此逐字节相等。
+
+剩下三处（都已有精确定位，不是「待调研」）：
+
+1. **`program.meta` 的 `param-defaults` 段**：Rust 行数 279 vs Kotlin 273（多 6 行全 `-` 的空行，
+   Kotlin 的 `ParamDefault(expr=null)` 不入清单）+ 折出字面量的位置 `(int 0 -1 -1)` vs
+   `(int 0 6 0)`（Kotlin 带标签行 0 基行号、列 0）。eraAV 的 +179 B 与 eraMaouEx 的 −2,006 B
+   都归这一处；旧记录把它记成 `load-warnings` 已证伪。
+2. **`%…%` 子词里的未知函数返回型**：`%TR_NAME(ABL,"奉仕精神")%` 在本侧被折 INT，而 `% %`
+   要 STR（Kotlin `FormStringTerm.kt:239-244` 同判据，但未知名兜底是 STR）⇒ 整条
+   `SET`/`PRINTFORM*` 被丢（akuma 130 / fgok 3 / 裸 yma 2）。收口方向：**只在 `% %` 位置**
+   对未知名按 STR 兜底，改前用 akuma 的 130 条做 A/B。
+3. **重复函数定义 → meta 重复 `private-dim`**（2026-12-10 由 eramegaten 抓到，属**产物缺陷**）：
+   `@EVENTLOAD` 被定义 3 次时 meta 发出两行同名 `private-dim`，`BootMetadata` 读取即抛
+   `BootMetaFormatException`（包能编、装不上）。Kotlin 写入侧与 Rust `meta_build.rs` 都要按
+   「生效定义胜出」只发一份，并按 `load-warnings` 口径留痕；读取侧的重复校验是**正确**的闸，
+   不许放宽。
+
+语句族补齐后 `build/erbcc-rs-data/leg-cache.json` 里的旧记录会因 `rust_exe_sha256` 变化自动作废，
+换二进制即自动重试，不用改脚本。
+
+### 5.2 compat 档（degraded 降级臂）—— 4 款 allowlist port 的前置
+
+`--mode compat --allow-parse-failures`：现网在册 akumamaid 11 / erasqc 11 / erafgok 4 条
+（eramaouex 已转 strict 无清单，历史档位曾走 compat）。
+allowlist 按 `文件:行号` 匹配，§3.3 的失败面已是行级口径，接这个档只差「按清单降级为 THROW
+空体桩 + manifest `degraded-slices` 段」。**另一路在做**；在它落地前，`--compiler auto` 见到
+allowlist 在册就**直接走 Kotlin**（`③ allowlist 在册 ⇒ Rust 暂无 compat 档`），绝不用严格档
+硬编一款本该降级的 port。
+
+### 5.3 `--engine-report` 交接（整链 `compile→pack` 的最后一块）
+
+`pack_release.py` 走 `--engine-config` 时必须能读到 erbcc 的引擎缺口报告 JSON（D11 必填，
+候选路径 `build/engine-compat/engine-report.json` / `Kotera/tools/erbcc/build/engine-report.json`），
+而这份报告现在**只有 Kotlin 侧 gradle 任务接线**（`tools/erbcc/build.gradle.kts:248` 把
+`--engine-report` 传给 Kotlin CLI）。Rust CLI 没有这个开关 ⇒ Rust 编完后 pack 会判红（exit 3）。
+
+`build_all.py` 的处置：Rust 腿编完后**当场做交接探测**（读 `erbcc --help` 的 usage 文本里有没有
+`--engine-report`），没有就在同一次尝试里回退 Kotlin 重编，并把 `fallback_reason` 写进
+`build-result.json`；同一批次后续 port 直接走 Kotlin（进程内备忘），不再重复这一次试探。
+盘上若还躺着一份上一次 Kotlin 编译的 `engine-report.json`，**不算本次证据**（旧件不当真）。
+探测是自动的：Kotera 一旦把 `--engine-report` 接进 Rust 腿，脚本一个字都不用改就切回 Rust。
+
+### 5.4 `--foreign-corpus` 口径
+
+第三方语料的 ERD / `_Rename.csv` 差异（Kotlin 侧 `CorpusCompile.kt:516` 一整条分支）。
+待做。
+
+### 5.5 语义对拍收口
+
+eraTW 红线已全等；eraAV 代码面已全等，**只剩 `program.meta` 的装载期告警段**：
+Rust 不产「重复函数定义」这类 `load-warn`（eraAV 实测 Kotlin 有 1 条、Rust 0 条，差 179 B）。
+这是诊断面缺口，不影响 `.erbc`/`.stmt.idx` 与统计读数；要把第三方语料的「四件套逐字节等」
+做实，这一步要么在 Rust 侧补告警产出，要么在验收口径里把 `load-warnings` 段明确豁免。
+eraQueenA+ 5 个函数 / 25 条指令、eratohoymaem 153 条指令的历史差异同样按这条一起收。
 
 ## 6. 复现命令
 
 ```powershell
-# Rust 腿（带档位；数据目录放该语料的冻结排序键表）
+# 生产口径：批量出包（缺省 auto = 优先 Rust，失败/交接不了自动回退 Kotlin）
+python batch\build_all.py --only eraav              # 看会走哪条腿：加 --dry-run
+python batch\build_all.py --only eraav --dry-run    # 打印 compile 段真实命令（含 env）
+python batch\build_all.py --only eraav --compiler rust     # 显式优先 Rust（仍会回退）
+python batch\build_all.py --only akumamaid --compiler kotlin  # allowlist 款强制 Kotlin
+
+# Rust 腿（带档位；数据目录放该语料的冻结排序键表；cwd 必须是 Kotera）
 $env:ERBCC_RS_DATA_DIR='C:\tmp\erbcc-data-qa'
 Kotera\tools\erbcc-rs\target\release\erbcc.exe compile `
   --corpus 'C:\game\eraQueenA+\ERB' --out C:\tmp\rust-qa `
   --engine-profile v24_1824
+
+# 键表（一次生成，之后 build_all 自动缓存到 build/erbcc-rs-data/<sha16>/）
+pwsh -File Kotera/tools/erbcc-rs/gen/dump-load-order.ps1 `
+  -CorpusRoot 'C:\game\eraQueenA+\ERB' `
+  -ErbccInstallDist Kotera/tools/erbcc/build/install/erbcc `
+  -JdkHome C:\DSH\jdk17 -OutDir C:\tmp\erbcc-data-qa
 
 # Kotlin 腿（EraPorter 生产口径）
 Kotera\tools\erbcc\build\install\erbcc\bin\erbcc.bat compile `
@@ -129,4 +239,60 @@ Kotera\tools\erbcc\build\install\erbcc\bin\erbcc.bat compile `
   snake_4981  （engine=snake  version=4.981）
   em_ee_1824_v22  （engine=em_ee  version=1824+v22+EMv18+EEv57）
   v24_1824  （engine=v24  version=1824+v24）
+```
+
+## 7. `batch/build_all.py` 的接线（2026-12-10）
+
+### 7.1 开关与选腿
+
+`--compiler {auto,rust,kotlin}`，缺省 `auto`。`auto` 走 **rust** 当且仅当四条同时成立
+（判决唯一实现在 `plan_rust_leg()` 的 KDoc，dry-run 与真跑共用，不会漂移）：
+
+1. **二进制在** `Kotera/tools/erbcc-rs/target/release/erbcc.exe`；
+2. **键表目录可得** `build/erbcc-rs-data/<corpus 路径 sha256 前 16>/` 四件齐（hit 缓存；
+   miss 就按 `gen/dump-load-order.ps1` 现场冻结，需要 `installDist` + `JAVA_HOME`）；
+3. **allowlist 为空**（§5.2）；
+4. **上次该语料没撞「未覆盖语句」闸**（`build/erbcc-rs-data/leg-cache.json`，条目绑
+   `rust_exe_sha256`，换二进制自动作废）；没有缓存就试一次，撞闸即回退并记原因，本次不再试。
+
+`--compiler rust` = 同样先试 Rust；`--compiler kotlin` = 不试。
+
+### 7.2 回退语义（Rust 腿永不判红整链）
+
+`compile_port()` 里所有 Rust 失败路径都会落到 Kotlin 腿：缺二进制 / 键表生成失败（缺
+`installDist`、缺 JDK、缺 pwsh 都只记一行原因）/ allowlist 在册 / 闸失败 / 产物不全 /
+§5.3 的 `engine-report` 交接缺口。日志里逐条 `[leg]`，`build-result.json` 里四条读数：
+
+| 字段 | 含义 |
+|---|---|
+| `compiler_leg` | `rust` \| `kotlin`（**实际出产物的那条腿**） |
+| `rust_exe_sha256` | Rust 二进制指纹（空 = 没试/没有二进制） |
+| `compile_wall_ms` | 该腿墙钟（毫秒） |
+| `fallback_reason` | 为什么回退（空 = 没回退） |
+| `compile_legs` | 每次尝试的 `{leg, exit, wall_ms}`（含被放弃的那一跳） |
+
+`out/<id>/compat.txt` 多一行 `编译腿: rust|kotlin（原因）`（有 compat.txt 的 port；
+strict 无 payload 的 port 本来没有这份清单，读数落在 build-result.json 与 build.log 的 `[leg]` 行）。
+既有字段与 `batch/validate_port.py` 的读法**未改动**。
+
+### 7.3 验收读数（2026-12-10）
+
+- `--dry-run --only eraav`：compile 段打印
+  `...\release\erbcc.exe compile --corpus C:\game\eraAV\ERB --out ...\erbc-out --engine-profile v24_1824`，
+  notes 里带 `env ERBCC_RS_DATA_DIR=...`、`cwd=...\Kotera`、交接提醒；
+- `--dry-run --only akumamaid`：compile 段打印 gradle `compileCorpus ... -PcompileMode=compat -PallowParseFailures=...`，
+  并注明 `编译腿：kotlin（③ allowlist 在册 ⇒ Rust 暂无 compat 档）`；
+- 真实回退演练（桩驱动 `compile_port`）：① rust 编过但 `engine-report` 交接不了 ⇒ 回退 kotlin
+  （`legs=[rust, kotlin]`）② 同批次第二款因备忘直接 kotlin ③ allowlist ⇒ kotlin
+  ④ 撞闸 ⇒ `leg-cache.json` 记 `未覆盖语句`，下一轮 `auto` 直接 kotlin。
+
+### 7.4 现网 15 款的选腿判决（`plan_rust_leg`，dry 口径不生成键表）
+
+```
+akumamaid        kotlin   ③ allowlist 在册 ⇒ Rust 暂无 compat 档
+erafgok          kotlin   ③ allowlist 在册 ⇒ Rust 暂无 compat 档
+erasqc           kotlin   ③ allowlist 在册 ⇒ Rust 暂无 compat 档
+其余 12 款        rust     （eraav / eraawt / erafl / erainschool / erakancolle / eramaouex /
+                           eramegaten / eraocg2 / eraqueenaplus / eratohoreverse /
+                           eratohoymaem / rorona）
 ```

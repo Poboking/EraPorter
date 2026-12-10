@@ -458,8 +458,12 @@ class GameAssetInstallerTest {
      * `LOADTEXT("bad/bad_apple{count}.txt")`（1..6573）。少了它 DEMO 空帧全速循环，
      * 真机上首页被清空 + 高频抖动（2026-10-22 DevTools 实证空帧行）。
      *
-     * `ERB/` 只随包 ERD 数据表（缺表时用户变量第 3 个下标不能用字符串指定，
-     * 运行期直接 CodeEE，2026-11-03 真机 4.981 新游戏实证），不随 ERB 源码。
+     * `ERB/` 只随包**运行期数据文件**（缺 ERD 表时用户变量第 3 个下标不能用字符串指定，
+     * 运行期直接 CodeEE，2026-11-03 真机 4.981 新游戏实证；缺 xml/txt 时 `@KOJO_XML_REGISTER`
+     * 抛「指定的路径存在错误」，eraFL 2026-12-10 实证），不随 ERB 源码。
+     *
+     * `XML/` 是 eraFL 系的技能/敌人表（`@SKILL_XML_LOAD` 开局 LOADTEXT/ENUMFILES）：缺目录时
+     * `XML_DOCUMENT` 在位置 0 抛「缺少根元素」，与 plugins/ 缺目录同一类死法。
      */
     @Test
     fun `DATA_DIRS 覆盖运行期读的 plugins 目录`() {
@@ -471,9 +475,13 @@ class GameAssetInstallerTest {
             "DATA_DIRS 缺 bad/：首启不会解包 BADAPPLE 要读的文本帧",
             GameAssetInstaller.DATA_DIRS.contains("bad"),
         )
+        assertTrue(
+            "DATA_DIRS 缺 XML/：首启不会解包 @SKILL_XML_LOAD 要读的技能/敌人表",
+            GameAssetInstaller.DATA_DIRS.contains("XML"),
+        )
         assertEquals(
-            "CSV/resources/sound/plugins/bad/ERB 六类语料目录不许被顺手删掉",
-            listOf("CSV", "resources", "sound", "plugins", "bad", "ERB"),
+            "CSV/resources/sound/plugins/bad/ERB/XML 七类语料目录不许被顺手删掉",
+            listOf("CSV", "resources", "sound", "plugins", "bad", "ERB", "XML"),
             GameAssetInstaller.DATA_DIRS,
         )
     }

@@ -1,0 +1,37 @@
+# ports/eramegaten/compat.yaml —— 唯一兼容声明（COMPAT-ARCH-CONTRACT v1 / schema 1）
+# engine.profile = 实际出包印章 em_ee_1824_v22（out/eramegaten/build-result.json、MANIFEST.tsv）。
+# 换档依据（2026-12-10 实读）：v24_1824 档 13 条解析失败切片，其中 #DIM RESULTF ×2
+#   （@K5794_1_GET_OHATSU / @K5794_1_SET_OHATSU）只因 v24/em_ee 档把 RESULTF 判为 FREE 之外的
+#   保留名而失败；em_ee_1824_v22 档同语料 9 条 ⇒ 换档拿掉 4 条（2 条失败行 + 2 条毒化切片头）。
+# 剩余 9 条 = 5 条 ArgSubscriptOnlyConst（原版四树同拒，入 allowlist 降级）
+#            + 4 条 画像合成.ERB 行首笔误（本文件 patches 修之，不入 allowlist、不降级）。
+schema: 1
+id: eramegaten
+engine:
+  profile: em_ee_1824_v22
+  try: [em_ee_1824_v22, v24_1824, snake_4981]
+compat:
+  # 无原生扩展补层
+  erb: []
+  patches:
+    - path: 01-gazo-arearyo-label-space.patch
+      reason: >-
+        関数/画像エディット用ライブラリ/画像合成.ERB:44 的 @ 后面多了一个半角空格
+        （"@ 画像領域初期化(…)"），是全语料 8,396 个 .ERB/.ERH 里唯一一条 "@"+空白 的函数定义行。
+        四棵原版 C# 树的 ParseLabelLine 都是「ShiftNext() 去掉 @ 后走 LexicalAnalyzer」，
+        词法器跳过空白 ⇒ 原版把这行正常识别成函数 @画像領域初期化（em LogicalLineParser.cs:294-300 /
+        cs:322-329 / skia:333-340 / v24:297-304），函数可用、3 处调用
+        （画像合成.ERB:15/16、画像表示.ERB:30）正常。Kotera 侧预扫描 CorpusScan.kt:157
+        只认 "@"+字母/下划线，于是把这行留在了上一个函数 @合成画像生成 的切片里：
+        形参 グラフィックID 无定义 ⇒ 4 条解析失败并毒化 @合成画像生成。
+        故按「对齐原版」修 1 个字符（不是降级、不是新增语义）。TODO(verify)：若 Kotera 预扫描
+        放宽为「@ 后允许空白」，本补丁应撤下（届时 画像領域初期化 由编译器自行识别）。
+      anchor: "関数/画像エディット用ライブラリ/画像合成.ERB:44（@ 后的半角空格；hunk @@ -41,7 +41,7 @@，改动行在新侧第 44 行）"
+      files: ["関数/画像エディット用ライブラリ/画像合成.ERB"]
+      scope: runtime
+      expected_removed_failures: 4
+allowlist:
+  # 5 条在册降级切片：CARD_BATTLE 系列的 ArgSubscriptOnlyConst（原版四树同拒）
+  file: parse-allowlist.tsv
+verification:
+  smoke: required

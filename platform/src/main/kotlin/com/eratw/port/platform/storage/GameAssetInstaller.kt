@@ -1965,16 +1965,28 @@ class GameAssetInstaller(
          * DEMO 空帧全速循环——真机上表现为「首页被清空 + 高频抖动」（2026-10-22
          * DevTools 实证：displayLines 出现 `<font face='黑体'></font></p>` 空帧行）。
          *
-         * `ERB/` 只随包**ERD 数据表**（ERB 目录里的 .ERD 文件，不是 ERB 源码）：原版在
-         * `<游戏根>/ERB` 下扫后缀 .ERD 的文件建关键字表（`ErhLoader.cs:342-388`），本侧
-         * `UserKeywordTables.discover(gameRoot)` 同口径。缺表时用户变量的第 3 个下标
-         * 不能用字符串指定，运行期直接 CodeEE（2026-11-03 真机 4.981 新游戏
-         * `INITIALIZEBEFORETRAIN` 报「未找到 ERD 表 SEMEN_MATRIX.csv」）。
+         * `ERB/` 只随包**运行期数据文件**（不是 ERB 源码：源码由编译产物 erbc.v1 取代）：
+         * ① 后缀 .ERD 的关键字表 —— 原版在 `<游戏根>/ERB` 下扫 .ERD 建表
+         * （`ErhLoader.cs:342-388`），本侧 `UserKeywordTables.discover(gameRoot)` 同口径；
+         * 缺表时用户变量的第 3 个下标不能用字符串指定，运行期直接 CodeEE（2026-11-03 真机
+         * 4.981 新游戏 `INITIALIZEBEFORETRAIN` 报「未找到 ERD 表 SEMEN_MATRIX.csv」）。
+         * ② xml/txt 数据文件 —— `@KOJO_XML_REGISTER` 逐角色 `EXISTFILE("ERB/口上/<角色>/
+         * KOJO_K*.xml")`、`ENUMFILES(…"KOJO_K99_COMBAT*")` 分片、QUEST 地图数据的
+         * `.xml`+`.txt` 一对（eraFL 2026-12-10：只有 ERD 时进正片即
+         * 「@KOJO_XML_REGISTER指定的路径存在错误」）。解包面按**整棵 ERB 树**走
+         * （[walkTree] 不做后缀过滤），故这里只需目录名 —— 包里有哪条就落哪条。
          *
-         * 列表须与 `app/build.gradle.kts` 的 `stagedDataDirs`（+ ERD 单独一段）保持一致。
+         * `XML/` 是 eraFL 系的技能/敌人/素質表（`@SKILL_XML_LOAD` 开局
+         * `LOADTEXT "XML/ENEMY_DATA.xml"` + `ENUMFILES("XML","TOKEN*.xml")`），缺目录时
+         * `LOADTEXT` 得空串 ⇒ `XML_DOCUMENT` 在位置 0 抛「缺少根元素」中止开局
+         * （与 plugins/ 缺目录同一类死法）。eraTW 系语料没有这个目录，[walkTree] 对不存在的
+         * 目录是空表 ⇒ 无副作用。
+         *
+         * 列表须与 `app/build.gradle.kts` 的 `stagedDataDirs` + `runtimeDataDirs` +
+         * StageGameAssetsTask 的 2b 段（ERB 运行期文件）保持一致。
          */
         val DATA_DIRS: List<String> =
-            listOf("CSV", "resources", "sound", "plugins", "bad", "ERB")
+            listOf("CSV", "resources", "sound", "plugins", "bad", "ERB", "XML")
 
         /**
          * 首启档要按**内容**而非长度判陈旧的文本目录（见 [GameAssetInstaller.contentStale]）。

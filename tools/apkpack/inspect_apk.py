@@ -60,7 +60,10 @@ MUST_BE_STORED = {"webp", "png", "jpg", "jpeg", "gif", "ogg", "mp3", "wav", "erb
 # 装机即玩的六类条目（与 GameAssetInstaller.DATA_DIRS + 程序产物 + 配置标志文件同源）。
 # plugins/ 是运行期读的：ERB/SYSTEM.ERB:96-97 每局开局都 LOADTEXT("plugins/tw_csv_chs.xml")
 # 喂给 MAP_FROMXML，缺它开局就在 @INIT_NG_OR_LOAD 抛「XML 解析错误（位置 0）」。
-BUNDLED_DIRS = ("CSV", "resources", "sound", "plugins")
+# 2026-12-10 扩三目录：bad/（随包坏件占位）、ERB/（运行期资源白名单 xml/txt + .ERD 表）、
+# XML/（eraFL 的 SKILL/ENEMY/TALENT 数据）—— 与 GameAssetInstaller.DATA_DIRS 七类同源，
+# 否则本核验器的「staging 与打包之间掉过条目」会误报（eraFL 实测 -9.18 MB / -277 条）。
+BUNDLED_DIRS = ("CSV", "resources", "sound", "plugins", "bad", "ERB", "XML")
 # staging 落在 assets 根的配置件（与 app/build.gradle.kts 的 stagedConfigFiles 同源）。
 BUNDLED_CONFIGS = ("emuera.config", "default.config", "fixed.config")
 

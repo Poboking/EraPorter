@@ -77,6 +77,7 @@ import kotlin.math.abs
 
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
+import androidx.compose.runtime.withFrameNanos
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -95,6 +96,8 @@ import androidx.compose.ui.graphics.Path
 import androidx.compose.ui.graphics.StrokeCap
 import androidx.compose.ui.graphics.StrokeJoin
 import androidx.compose.ui.graphics.drawscope.Stroke
+import androidx.compose.ui.focus.FocusRequester
+import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.focus.onFocusChanged
 import androidx.compose.ui.input.key.Key
 import androidx.compose.ui.input.key.KeyEventType
@@ -2019,6 +2022,20 @@ private fun InputBar(
     val focusManager = LocalFocusManager.current
     val keyboard = LocalSoftwareKeyboardController.current
     val copy = PortraitShellCopy.of(UiPrefs.settingsLanguage(LocalContext.current))
+    // 展开即取焦（原版文本框常驻且就在键盘焦点上：`MainWindow.cs:112`、`:210`、
+    // `:727-728`，全仓没有一处 `Visible`/焦点切换）。移植侧收起态只剩一枚底边抓手，
+    // 「框浮出来了但焦点还在画布上」等于**框在、键不来**，玩家还得再点一下框 —— 那一步
+    // 没有任何视觉暗示，正是「标题屏点不动」里最隐蔽的一环（eraKanColle 姓名输入那次
+    // `INPUTS_SELECT` 等待：`InputAutoOpen` 只负责把条浮出来，软键盘要靠这里抬）。
+    // 只在输入条进入组合时跑一次：收起 → 再展开是新的一次组合，会再取一次焦。
+    val fieldFocus = remember { FocusRequester() }
+    LaunchedEffect(Unit) {
+        // 先等这一帧的挂载落地：节点还没 attach 时 `requestFocus` 会抛
+        // 「FocusRequester is not initialized」/ IllegalStateException。这一发只是
+        // 「顺手把软键盘抬起来」，失败不该把整块壳层带走（下次展开会再来一次）。
+        withFrameNanos { }
+        runCatching { fieldFocus.requestFocus() }
+    }
     // 初值取「已经过了冷却」：`0` 在刚开机的 250ms 窗口里会让第一次提交被吃掉。
     var lastSubmitAt by remember { mutableLongStateOf(-SUBMIT_DEBOUNCE_MS) }
 
@@ -2069,6 +2086,7 @@ private fun InputBar(
             },
             modifier = Modifier
                 .weight(1f)
+                .focusRequester(fieldFocus)
                 .onFocusChanged { state.inputFocused = it.isFocused }
                 .onPreviewKeyEvent { event ->
                     if (event.type == KeyEventType.KeyDown &&
