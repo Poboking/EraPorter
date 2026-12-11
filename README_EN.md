@@ -26,6 +26,49 @@ standalone on desktop.
 
 ---
 
+## Ready-made Android builds (for players)
+
+**Latest release:** https://github.com/Poboking/EraPorter/releases/latest
+
+15 era games, each with its **own package name** (they can be installed side by side). Every APK was individually smoke-tested on an emulator: installs, cold-starts, reaches actual gameplay, advances, no in-game script errors, no app-level FATAL.
+
+| Game | Package | Size |
+|---|---|---|
+| eraAkumaMaid | `com.eraporter.akumamaid` | 107.5 MiB |
+| eraAV | `com.eraporter.eraav` | 40.3 MiB |
+| eraAWT | `com.eraporter.eraawt` | 45.2 MiB |
+| eraFGOK | `com.eraporter.erafgok` | 78.8 MiB |
+| eraFL | `com.eraporter.erafl` | 61.7 MiB |
+| eraInSchool | `com.eraporter.erainschool` | 49.7 MiB |
+| eraKanColle | `com.eraporter.erakancolle` | 75.1 MiB |
+| eraMaouEx | `com.eraporter.eramaouex` | 42.3 MiB |
+| eraMegaten | `com.eraporter.eramegaten` | 220.8 MiB |
+| eraOCG2 | `com.eraporter.eraocg2` | 194.3 MiB |
+| eraQueenA+ | `com.eraporter.eraqueena` | 42.5 MiB |
+| eraSQC | `com.eraporter.erasqc` | 165.8 MiB |
+| eratohoReverse | `com.eraporter.eratohoreverse` | 45.8 MiB |
+| eratohoYMAEM | `com.eraporter.eratohoymaem` | 71.6 MiB |
+| Rorona | `com.eraporter.rorona` | 198.7 MiB |
+
+### Install
+
+1. Allow "install unknown apps" and tap the APK. **minSdk 21 (Android 5.0+)**, ABI `arm64-v8a` / `armeabi-v7a`.
+2. First launch unpacks bundled game data into app-private storage (10–60 s; longer for eraMegaten / eraOCG2 / eraSQC), then the game reaches its title screen.
+3. All 15 packages coexist; a newer build with the same package name upgrades in place.
+
+### Verify (optional)
+
+- The release ships `MANIFEST.tsv` with per-package `sha256` / byte size / version / package name / engine profile.
+- Signature is the release cert `CN=eratw-android-port` (`apksigner verify --print-certs`).
+
+### Known limitations
+
+- **eraMegaten**: five functions the original engine itself rejects (`ArgSubscriptOnlyConst`) are degraded to "calling throws" stubs per the allowlist; normal play does not reach them.
+- All measurements come from an Android emulator (AVD `eratw_api34`, x86_64 + `libndk_translation`) plus desktop vmdbg; **real-device differences are not covered yet**.
+- 8 of the 15 ports are compiled by this repo's own Rust compiler (only allowed when its artifacts are byte-identical to the Kotlin leg); players are unaffected — it only changes build speed.
+
+---
+
 ## Repository Layout
 
 | Path | Description |

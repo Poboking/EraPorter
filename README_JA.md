@@ -26,6 +26,49 @@
 
 ---
 
+## 配布パッケージ（プレイヤー向け）
+
+**最新リリース：** https://github.com/Poboking/EraPorter/releases/latest
+
+15 タイトルを、**それぞれ独立したパッケージ名**で収録（同じ端末に並べてインストール可能）。全 APK はエミュレータで個別にスモークテスト済み：インストール → コールドスタート → 本編到達 → 進行 → スクリプト赤文字なし → アプリプロセスの FATAL なし。
+
+| タイトル | パッケージ名 | サイズ |
+|---|---|---|
+| eraAkumaMaid | `com.eraporter.akumamaid` | 107.5 MiB |
+| eraAV | `com.eraporter.eraav` | 40.3 MiB |
+| eraAWT | `com.eraporter.eraawt` | 45.2 MiB |
+| eraFGOK | `com.eraporter.erafgok` | 78.8 MiB |
+| eraFL | `com.eraporter.erafl` | 61.7 MiB |
+| eraInSchool | `com.eraporter.erainschool` | 49.7 MiB |
+| eraKanColle | `com.eraporter.erakancolle` | 75.1 MiB |
+| eraMaouEx | `com.eraporter.eramaouex` | 42.3 MiB |
+| eraMegaten | `com.eraporter.eramegaten` | 220.8 MiB |
+| eraOCG2 | `com.eraporter.eraocg2` | 194.3 MiB |
+| eraQueenA+ | `com.eraporter.eraqueena` | 42.5 MiB |
+| eraSQC | `com.eraporter.erasqc` | 165.8 MiB |
+| eratohoReverse | `com.eraporter.eratohoreverse` | 45.8 MiB |
+| eratohoYMAEM | `com.eraporter.eratohoymaem` | 71.6 MiB |
+| Rorona | `com.eraporter.rorona` | 198.7 MiB |
+
+### インストール
+
+1. 「提供元不明のアプリ」を許可して APK をタップ。**minSdk 21（Android 5.0 以上）**、ABI は `arm64-v8a` / `armeabi-v7a`。
+2. 初回起動時に同梱データをアプリ専用領域へ展開します（10〜60 秒。eraMegaten / eraOCG2 / eraSQC はさらに長め）。その後にタイトル画面へ。
+3. 15 個は共存可能。同じパッケージ名の新しいビルドは上書きアップデートになります。
+
+### 検証（任意）
+
+- リリースに `MANIFEST.tsv` を同梱：各パッケージの `sha256` / バイト数 / バージョン / パッケージ名 / エンジンプロファイル。
+- 署名は配布証明書 `CN=eratw-android-port`（`apksigner verify --print-certs` で確認可）。
+
+### 既知の制限
+
+- **eraMegaten**：原版エンジン自体が拒否する 5 関数（`ArgSubscriptOnlyConst`）は、許容リストに従って「呼ぶと例外」のスタブに降格しています。通常のプレイ経路では通りません。
+- 計測値はすべて Android エミュレータ（AVD `eratw_api34`、x86_64 + `libndk_translation`）とデスクトップ vmdbg によるもの。**実機の機種差は未検証**です。
+- 15 本のうち 8 本は本リポジトリ自作の Rust コンパイラでビルド（成果物が Kotlin 経路とバイト一致した場合のみ許可）。プレイヤー側の挙動は変わらず、ビルド速度だけが変わります。
+
+---
+
 ## リポジトリ構成
 
 | パス | 概要 |
