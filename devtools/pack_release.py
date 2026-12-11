@@ -2378,6 +2378,28 @@ def git_head() -> str:
     return sha + ("-dirty" if st.stdout.strip() else "")
 
 
+def ascii_artifact_stem(stem: str, out_dir: str = "") -> str:
+    """归档名必须是 ASCII：非 ASCII 游戏名（如 eratw魔王改版）走 gh/HTTP 上传会被截断。
+
+    2026-12-11 实测：eratw魔王改版-1.0.0+1-….apk 经 PowerShell 调 gh 上传后资产名变成
+    eratw.-1.0.0+1-….apk（中文被吃掉，只剩一个点）。包内显示名不受影响（那是 appLabel）。
+
+    规则：只留 [A-Za-z0-9._+-]，其余折叠成 -；整段被清空则退回 out_dir 的 port id
+    （out/<id>，天然 ASCII），再不行用 game。
+    """
+    if stem.isascii():
+        safe = re.sub(r"[^A-Za-z0-9._+-]+", "-", stem).strip("-")
+        if safe:
+            return safe
+    # 非 ASCII（或清洗后为空）：直接用 port id —— out/<id> 天然 ASCII 且有语义，
+    # 比把中文压成 'eratw' 更能区分（魔王改版的 stem 是 'eratw魔王改版'，压完只剩 'eratw'）。
+    port = os.path.basename(os.path.normpath(out_dir or ARTIFACT_DIR))
+    safe = re.sub(r"[^A-Za-z0-9._+-]+", "-", port).strip("-")
+    if safe:
+        return safe
+    return "game"
+
+
 def archive_apk(kind: str, out_dir: str = "",
                 stem: str = shell_profile.ARTIFACT_STEM_FALLBACK,
                 version: tuple | None = None) -> str:
@@ -2391,6 +2413,10 @@ def archive_apk(kind: str, out_dir: str = "",
     name_v, code_v = version if version else version_from_gradle()
     dst_dir = out_dir or ARTIFACT_DIR
     os.makedirs(dst_dir, exist_ok=True)
+    stem_ascii = ascii_artifact_stem(stem, dst_dir)
+    if stem_ascii != stem:
+        print(f"[pack] 归档名 ASCII 化：{stem!r} → {stem_ascii!r}（包内显示名不变）")
+        stem = stem_ascii
     # 归档名里含 sha 前 8 位，先写临时文件，拿到 sha 后才 os.replace 成正式名。
     # 临时名带 pid：两个出包进程并发落同一目录时不会互相踩掉对方的半截文件。
     tmp = os.path.join(dst_dir, f".pack-archive-{os.getpid()}.tmp")
