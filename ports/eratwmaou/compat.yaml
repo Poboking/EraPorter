@@ -1,0 +1,15 @@
+# ports/eratwmaou/compat.yaml —— 唯一兼容声明（COMPAT-ARCH-CONTRACT v1 / schema 1）
+# engine.profile = 声明档位 snake_4981（eraTW 4.98x 系同引擎：语料自带 Skia 4.98x 形态的
+# emuera.config + setting.json；等出包印章回填后再与 out/eratwmaou/build-result.json 对齐）；
+# engine.try = batch/games.tsv 的 engine_try 回退顺序。
+# strict：无 compat/erb 补层、无 patches 补丁、无 allowlist（解析面全绿才允许发出）。
+schema: 1
+id: eratwmaou
+engine:
+  profile: snake_4981
+  try: [snake_4981, v24_1824, em_ee_1824_v22]
+compat:
+  erb: []
+  patches: []
+verification:
+  smoke: required
