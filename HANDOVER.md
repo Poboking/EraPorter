@@ -1,0 +1,123 @@
+# HANDOVER — EraPorter 长途任务交接（2026-12-11 15:30）
+
+接手者只需读这一份。所有判据都有可执行命令，别靠记忆。
+
+## 0. 现状一句话
+
+**17 款 era 游戏全部打包成独立安卓 APK 并发布（v1.1.3，19 资产 / 2 640 MB）；Rust 编译链已换链并对 8 款实行「三件逐字节相等」准入门禁；四条闸全绿；剩 4 项 backlog（都不阻塞发布）。**
+
+## 1. 仓库与远端
+
+| 项 | 值 |
+|---|---|
+| 工作目录 | `C:\DSH\eratw-public\EraPorter`（引擎是子模块 `Kotera/`） |
+| EraPorter 远端 main | `36ce4028f5c49e889bbcd4cfe98338d3bb0850d6` |
+| Kotera 远端 main | `5300cf3019c499e1e084738551383160ad665b2a` |
+| 发布 | `v1.1.3-batch-20261211` = Latest（17 APK + MANIFEST + SMOKE-SUMMARY） |
+| 推送上通道 | **`github.com:443` 在本机不可达**，一律用 `python devtools\gh_api_push.py --repo Poboking/<Repo> --worktree <dir> --branch main [--include-submodules]`（走 api.github.com；`gh` 已登录 Poboking） |
+
+## 2. 开工先跑这四条（任何改动前/后都跑）
+
+```powershell
+cd C:\DSH\eratw-public\EraPorter
+Get-Process java,qemu-system-x86_64-headless -ErrorAction SilentlyContinue | Stop-Process -Force   # 红线要 ~9 GB
+python batch\gates.py                  # 1 manifest + 2 对拍登记审计 + 3 eraTW 红线  （实测 ~37 s，全 PASS 才算健康）
+python batch\gates.py --with-validate  # 再加 4：17 款声明闸（~58 s）
+```
+
+单独跑：`python batch\redline_check.py`（红线）/ `python batch\parity_audit.py`（8 款登记复验）/ `python batch\validate_port.py --all` / `python batch\manifest.py --check`。
+
+## 3. 17 款 port 现状
+
+| id | 游戏 | 包名 | 版本 | 引擎档 | 腿 | 体积 |
+|---|---|---|---|---|---|---|
+| akumamaid | eraAkumaMaid | com.eraporter.akumamaid | 1.0.8+9 | v24_1824 | Kotlin | 107.5 MiB |
+| eraav | eraAV | com.eraporter.eraav | 1.0.6+7 | v24_1824 | Rust | 40.3 MiB |
+| eraawt | eraAWT | com.eraporter.eraawt | 1.0.4+5 | v24_1824 | Rust | 45.2 MiB |
+| erafgok | eraFGOK | com.eraporter.erafgok | 1.0.3+4 | v24_1824 | Kotlin | 78.8 MiB |
+| erafl | eraFL | com.eraporter.erafl | 1.0.9+10 | em_ee_1824_v22 | Rust | 61.7 MiB |
+| erainschool | eraInSchool | com.eraporter.erainschool | 1.0.3+4 | v24_1824 | Kotlin | 49.7 MiB |
+| erakancolle | eraKanColle | com.eraporter.erakancolle | 1.0.4+5 | v24_1824 | Kotlin | 75.1 MiB |
+| eramaouex | eraMaouEx | com.eraporter.eramaouex | 1.0.4+5 | v24_1824 | Rust | 42.3 MiB |
+| eramegaten | eraMegaten | com.eraporter.eramegaten | 1.0.2+3 | em_ee_1824_v22 | Kotlin | 220.8 MiB |
+| eraocg2 | eraOCG2 | com.eraporter.eraocg2 | 1.0.3+4 | em_ee_1824_v22 | Rust | 194.3 MiB |
+| eraqueenaplus | eraQueenA+ | com.eraporter.eraqueena | 1.0.4+5 | v24_1824 | Rust | 42.5 MiB |
+| erasqc | eraSQC | com.eraporter.erasqc | 1.0.3+4 | em_ee_1824_v22 | Kotlin | 165.8 MiB |
+| eratohoreverse | eratohoReverse | com.eraporter.eratohoreverse | 1.0.9+10 | v24_1824 | Rust | 45.8 MiB |
+| eratohoymaem | eratohoYMAEM | com.eraporter.eratohoymaem | 1.0.2+3 | em_ee_1824_v22 | Rust | 71.6 MiB |
+| eratwmaou | eratw魔王改版 | com.eraporter.eratwmaou | 1.0.0+1 | snake_4981 | Kotlin | 725.6 MiB |
+| eratwt4 | eratw画蛇添足版4.980 | com.eraporter.eratwt4 | 1.0.0+1 | snake_4981 | Kotlin | 474.6 MiB |
+| rorona | Rorona | com.eraporter.rorona | 1.0.3+4 | em_ee_1824_v22 | Kotlin | 198.7 MiB |
+
+## 4. Rust 编译链：门槛与现状
+
+- **准入闸**：`batch/rust-parity.tsv` 登记 8 款（eraav / eraawt / erafl / eramaouex / eraocg2 / eraqueenaplus / eratohoreverse / eratohoymaem）。只有「本次产物三件 sha == 登记值」才允许 `auto` 走 Rust，否则自动回退 Kotlin 并记 `RUST_GATE_PARITY`。
+- **红线**：eraTW 4.981（`eraTW4.981-261116-EAGLOV3`，档 `snake_4981`）三件 = `b4fc959b…` / `37865257…` / `10889c63…`，基线在 `batch/redline-expected.json`。**任何 erbcc-rs 改动必须红线 PASS 才准交。**
+- **对拍纪律**：`ERBCC_META_SCAN_CACHE=0` + `ERBCC_PARSE_CACHE=0`（缓存键不含二进制 digest，会给出假绿/假红）；cwd 必须在 `Kotera` 仓根（否则 `compiler-digest` 算不出）。
+- **已知缺口**：Rust 无 compat 档 ⇒ `akumamaid / erafgok / erasqc / eramegaten` 只能走 Kotlin；选腿规则 ③ 已改成**能力探测**（读 `--help` 有没有 `--allow-parse-failures`），将来 Rust 接上时 `build_all` 一行不用改。见 `docs/RUST-CHAIN.md §10`。
+
+## 5. 出包与冒烟
+
+```powershell
+python batch\build_all.py --only <id>            # 单款；--compiler auto|rust|kotlin；--dry-run 只打印
+python batch\build_all.py --resume               # 断点续跑
+# 冒烟（必须 pwsh 7，powershell 5.1 会按 ANSI 解码直接语法崩）
+pwsh -NoProfile -File out\emulator-smoke2\logs\smoke2.ps1 -Ids "<id>" -SkipBoot
+```
+
+- 模拟器：AVD `eratw_api34`（x86_64 + `libndk_translation`，arm64 包可装）；adb `C:\DSH\android-sdk\platform-tools\adb.exe`；冷启参数 `-no-window -no-audio -no-boot-anim -no-snapshot -gpu swiftshader_indirect -memory 4096`。
+- harness 已收仓：`devtools/smoke/smoke2.ps1`（含「二级菜单追层」：OPTION_RE 认 开始游戏/開始遊戲/スタート/START，最多连点 2 层）；运行时用的是 `out\emulator-smoke2\logs\smoke2.ps1`，两者保持同步。
+- 判据：A 首屏 → B 进正片（diff/正文/canvas 墨迹三选一）→ C 推进；**红词命中即 FAIL**；FATAL 只算被测 app pid。
+
+## 6. 踩过的坑（照做能省几小时）
+
+1. **内存**：eraTW 全量编译峰值 ~9 GB。跑红线/大包前先杀 java + qemu，OOM 表现是 `memory allocation of N bytes failed`，重试 2–3 次通常就过。
+2. **gradle 必须单飞**：本机 8 核 16 GB，两路并发会出现 `zip END header not found`、Kotlin `RAW_FIR→TYPES`、`Could not pack tree 'classpathSnapshotDir'` 这类**假崩**；并发还会把上一轮产物清掉。
+3. **对拍必关缓存**：见 §4。
+4. **控制台乱码 ≠ 数据损坏**：cp936 控制台把 UTF-8 显示成乱码过两次，判别一律用 codepoint / 字节比对。改 `batch/games.tsv` 用 **Python utf-8 读写**，别用 PowerShell `Set-Content`。
+5. **中文文件名**：`build_all` 已把非 ASCII 归档名 ASCII 化（退回 `out/<id>` 的 port id），包内显示名仍是中文。
+6. **`git update-index --cacheinfo` + `git commit` 写在同一段 PowerShell 里会静默不生效**（报 `no changes added`）⇒ 拆成两次独立调用。
+7. **子模块 pin**：api-push 打的是 squash 提交，本地子仓 HEAD 与远端 sha 不同 ⇒ 用索引里的值（`--include-submodules` 已修好，会打印 `S gitlink ...`）。
+8. **冒烟 harness 只认 pwsh 7**。
+9. **fast-path 陷阱**：远端提交不在本地 git 时，`gh_api_push` 走 blob 逐路径比对（慢路径）—— 该路径原本不比对 gitlink，已修。
+
+## 7. 遗留 backlog（含根因，按价值排序）
+
+### 7.1 eraTW 系「口上/剧本设定」屏页脚伪按钮点不动（玩家手感，值得修）
+- **现象**：`［退出］/［下一页］/［跳转首页］` 点了没反应；`keyevent 66/62` 无效；`BACK` 直接退桌面。同屏列表项点击正常。
+- **根因（已实测，不是推测）**：引擎侧 `chips`/`hits` 全对（`DevTools tap 1005 1000 → 命中并提交`）；断在 **UI 壳输入面板层** —— 输入条是底部**覆盖层**（`app/.../ShellUi.kt:1644-1650`）盖住 `y≥740`，而页脚伪按钮在 `y=856…984`；`InputAutoOpen` **只有浮出没有收回**，交完名字后条一直挂着；放大器是 `Kotera/render/.../LeanOptionFilter.kt:59-63` + `RailOptionRules.kt:63` 的 `hideUnnumbered` 让右栏也不收这些无编号按钮；`MainActivity` 无 `OnBackPressedCallback`。
+- **修法**：① `InputAutoOpen` 加对称收起（`!needsTyping` 满一个 settle 就去）② `onBackPressedDispatcher` 接 BACK（面板展开先收面板 → 否则 `dispatchKey(KEYCODE_ESCAPE)` + `submitSkip` → 都没有才 `finish()`）③（可选、风险高）`hideUnnumbered` 不得藏唯一通路。
+- 详细记录在 `FAILURES.md` 末节。
+
+### 7.2 第 18 款「eratw 原生官方版 4.842」试制
+- 语料 `C:\game\eratw原生官方版4.842`，`scan_game.py` 已过（failures 0 / warnings 1）。照 `ports/eratwt4/` 抄三件即可，约 20 分钟（422 文件级语料，Kotlin 腿）。
+
+### 7.3 Rust compat 档 M0（不紧急）
+- `docs/RUST-CHAIN.md §10`：三步走（M0 接口就位 → 先单独合入覆盖闸 carve-out 并用红线证明零漂移 → M1 只做「行级失败 ⇒ 整切片 THROW 桩」）。已裁决**现在不做**。
+
+### 7.4 真机矩阵（BLOCKED）
+- 本机只有模拟器；所有读数来自 AVD + 桌面 vmdbg。有真机接入后优先补。
+
+## 8. 新会话开工清单
+
+1. `cd C:\DSH\eratw-public\EraPorter`；`git status` 应为干净（只可能有 `M Kotera` 的 sha 显示差异，内容同树）。
+2. 跑 `python batch\gates.py`，三步全 PASS 再动手。
+3. 要改编译器 → 只碰 `Kotera/tools/erbcc-rs/**`，改完跑 `gates.py` + `cargo test --offline --lib`。
+4. 要加游戏 → `batch/games.tsv` 登记 → `ports/<id>/` 三件 → `build_all --only <id> --compiler kotlin` → `validate_port --port` → 冒烟 → `gates.py`。
+5. 要发版 → `manifest.py --check` → `gh release create/upload`（见 §1 通道）→ 旧版标「已被取代」。
+
+## 9. 关键文件索引
+
+| 文件 | 作用 |
+|---|---|
+| `batch/build_all.py` | 出包主流程（选腿 / 键表 / 对拍闸 / 版本账本） |
+| `batch/gates.py` | 组合闸（manifest + 登记审计 + 红线 [+ validate]） |
+| `batch/redline_check.py` + `batch/redline-expected.json` | eraTW 主语料红线闸与基线 |
+| `batch/parity_audit.py` | 8 款登记用当前二进制复验 |
+| `batch/validate_port.py` | 17 款声明闸 inv0–inv7 |
+| `batch/rust-parity.tsv` | 对拍登记表（准入名单 + 三件 sha） |
+| `devtools/smoke/smoke2.ps1` | 冒烟 harness（收仓版） |
+| `devtools/gh_api_push.py` | api.github.com 推送（含 gitlink 支持） |
+| `devtools/pack_release.py` | gradle 参数 / 五步体检 / 归档（`ascii_artifact_stem` 在此） |
+| `docs/RUST-CHAIN.md` | Rust 链全部口径（§8 收口、§9 闸、§10 compat） |
+| `PACK-REPORT.md` / `FAILURES.md` / `MANIFEST.tsv` | 出包报告 / 已知缺陷 / 产物清单 |
