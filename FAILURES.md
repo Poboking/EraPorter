@@ -141,3 +141,25 @@
 3. `03`–`08`：`item` / `name` / `i` / `input` 四个保留名按函数切片改名（`item_` / `name_` / `i_` / `input_`），17 个函数恢复可用。
 
 验收：`编译：文件 1239 切片 44714 成功 44731 失败 0 解析失败切片 0`；APK `eratohoYMAEM-1.0.0+1-…-d4267e77.apk` 75,044,447 B；vmdbg 冒烟 load/config/probe 全绿。
+
+---
+
+## 已知缺陷（未修，2026-12-11 记录）：eraTW 系「口上/剧本设定」屏的页脚伪按钮点不动
+
+**现象**（`eratwt4` / `eratwmaou` 两款复现）：进「口上/剧本设定」屏后，右侧剧本列表项可点（选中态变色正常），但页脚 `［退出］` / `［下一页］` / `［跳转首页］` 这类伪按钮点不动；`keyevent 66/62` 也无效；`BACK` 直接退回桌面。
+
+**根因（已用工程自带 DevTools 通道在 debuggable 构建上实测，不是推测）**：
+
+1. **引擎侧一切正常**：`chips` 里这些伪按钮全在（`#1000 origin=EXPLICIT label=［跳转首页］`、`#1100 origin=HTML label=［退出］` …）；`hits` 几何正确（`row=26 y=856 col=[0,20)=1000 …`、`row=30 y=984 col=[0,16)=1100`）；`DevTools tap 1005 1000 → 命中并提交: 0`。
+2. **断点在 UI 壳的输入面板层**：输入条是底部**覆盖层**（`app/.../ShellUi.kt:1644-1650`，为规避 IME 逐帧重排刻意不占版面），浮起时盖住画布 `y≥740`，而页脚伪按钮正好在 `y=856…984`；`hits` 报 `viewH=1080 / windowRows=34` ⇒ 画布没为面板让位，那几行永远在面板底下。
+3. **它为什么一直浮着**：`InputAutoOpen` 只有「浮出」（`needsTyping`），没有「收回」判据。现场序列 = `INPUTS` 问名字（无芯片 ⇒ 正确浮出）→ 交完后脚本前进到满屏可点选项页 ⇒ 条不收、输入框保持 focus，`ShellUi.kt:1338` 的 5 s 自动收（`!inputFocused`）也不触发。
+4. **放大器**：右栏不列这些按钮 —— `Kotera/render/.../LeanOptionFilter.kt:59-63` 要求「屏上自带编号」，`［退出］/［跳转首页］` 都没有（`RailOptionRules.kt:63` 的 `hideUnnumbered`）⇒ 画布被盖 + 右栏不收，两条通路同时断。
+5. **BACK 未接**：`MainActivity` 没有 `onBackPressed`/`OnBackPressedCallback`，`ComponentActivity` 缺省 finish ⇒ 直接回桌面。原版对应语义见 `MainWindow.cs:1415-1422`（Esc → `PressEnterKey(mesSkip:true)`），移植侧已有现成口 `GameHost.submitSkip` / `dispatchKey`。
+
+**修法（收敛在两层，别在调用点打补丁）**：
+
+1. `InputAutoOpen` 加**对称的收起半边**：换到 `!needsTyping` 的页面且满一个 `SETTLE_MS` ⇒ `inputVisible=false`。这一处修好所有 eraTW 系页脚伪按钮。
+2. `onBackPressedDispatcher.addCallback`：面板展开先收面板；否则 `dispatchKey(KEYCODE_ESCAPE)` + `submitSkip("")` 当一次取消/回退；都没有可回退层级才 `finish()`。
+3. （可选、风险更高）右栏 `hideUnnumbered` 不得藏「唯一通路」—— 先不做。
+
+**影响面**：只影响这两款 eraTW 4.98x 系 port 的该屏操作手感，**不影响进正片与正常游玩**，故未阻塞 v1.1.2 / v1.1.3 发布。复现截图：`C:\DSH\tmp-hitreg\before-koujou2.png` 等（本地，不入仓）。
