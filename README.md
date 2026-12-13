@@ -20,7 +20,7 @@
 
 **最新发布：** https://github.com/Poboking/EraPorter/releases/latest
 
-15 款游戏，**各自独立包名**（可同时装在同一台手机上，互不覆盖）。每个包都已单独打过一遍模拟器首事件冒烟：装得上、冷启动、进得了正片、能推进、无脚本红字、被测进程无 FATAL。
+18 款游戏，**各自独立包名**（可同时装在同一台手机上，互不覆盖）。每个包都已单独打过一遍模拟器首事件冒烟：装得上、冷启动、进得了正片、能推进、无脚本红字、被测进程无 FATAL。
 
 | 游戏 | 包名 | 体积 | 版本 |
 |---|---|---|---|
@@ -38,13 +38,16 @@
 | eraSQC | `com.eraporter.erasqc` | 165.8 MiB | 1.0.2+3 |
 | eratohoReverse | `com.eraporter.eratohoreverse` | 45.8 MiB | 1.0.8+9 |
 | eratohoYMAEM | `com.eraporter.eratohoymaem` | 71.6 MiB | 1.0.1+2 |
+| eratw魔王改版 | `com.eraporter.eratwmaou` | 725.6 MiB | 1.0.0+1 |
+| eratw画蛇添足版4.980 | `com.eraporter.eratwt4` | 474.6 MiB | 1.0.0+1 |
+| eratk魔改版11.06 | `com.eraporter.eratk` | 236.7 MiB | 1.0.1+2 |
 | Rorona | `com.eraporter.rorona` | 198.7 MiB | 1.0.2+3 |
 
 ### 怎么装
 
 1. 手机允许「安装未知应用」后点装即可；**minSdk 21（Android 5.0+）**，ABI `arm64-v8a` / `armeabi-v7a`。
 2. 首次启动会把随包数据解到应用私有目录（大包 10–60 s，eraMegaten / eraOCG2 / eraSQC 更久），之后从标题进游戏。
-3. 15 个包可并存；同一个包名的新版本直接覆盖升级。
+3. 18 个包可并存；同一个包名的新版本直接覆盖升级。
 
 ### 怎么校验（可选但推荐）
 
@@ -56,7 +59,7 @@
 
 - **eraMegaten**：原版即拒的 5 个函数（`ArgSubscriptOnlyConst`）按降级清单变成「调用即报错」的桩，正常玩法路径不经过。
 - 目前全部读数来自 Android 模拟器（AVD `eratw_api34`，x86_64 + `libndk_translation`）与桌面 vmdbg；**真机机型差异尚未覆盖**，遇到问题请附机型 + 日志。
-- 编译腿：15 款里有 8 款走本仓自研的 Rust 编译器（产物与 Kotlin 腿**逐字节相同**才允许），其余走 Kotlin 腿；这条对玩家无感，只影响出包速度。
+- 编译腿：18 款里有 8 款走本仓自研的 Rust 编译器（产物与 Kotlin 腿**逐字节相同**才允许），其余走 Kotlin 腿；这条对玩家无感，只影响出包速度。
 
 ---
 

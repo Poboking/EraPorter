@@ -1,0 +1,24 @@
+# ports/eratk/compat.yaml —— 唯一兼容声明（COMPAT-ARCH-CONTRACT v1 / schema 1）
+# engine.profile = 声明档位 em_ee_1824_v22：语料随包引擎是 Emuera.NET 1824+v24+EMv18+EEv56
+# （+EM 与 +EE 同现），scan_game.py 据此把 em_ee 排在首位；另两款档位留作回退。
+# 1 份声明式补丁修掉语料自带的唯一解析失败面（原语料未改，原语料哈希见 out/eratk/compat.txt）：
+#   SYSTEM/NEWLOOP_Protectorate.ERB 的周回重置把整数 0 赋给 #DIMS 字符串数组
+#   （原版 ArgumentParser.cs:1813-1817 的 NotMatchTwoArg 同拒，PC 侧靠
+#   emuera.config「関数が見つからない警告の扱い:IGNORE」静默吞掉）⇒ 改成 "" 后函数恢复可用。
+# 本款不带 allowlist、不带 compat/erb 补层：strict 编译，degraded = 0。
+schema: 1
+id: eratk
+engine:
+  profile: em_ee_1824_v22
+  try: [em_ee_1824_v22, v24_1824, snake_4981]
+compat:
+  erb: []
+  patches:
+    - path: 01-goods-executed-str-reset.patch
+      reason: "SYSTEM/NEWLOOP_Protectorate.ERB 的 @NEWLOOP_RESET_VARS_EXECUTE 里 `VARSET NAME_AFTER_GOODS_EXECUTED, 0` 把整数 0 赋给 #DIMS SAVEDATA 二维字符串数组（SLG/SLG_VARIABLE_EXECUTE.ERH:11），原版 ArgumentParser.cs:1813-1817 按 GetOperandType 不等判 NotMatchTwoArg（level 2 错误），该切片整段不可用；语料是 AI 生成、作者不会代码，PC 侧只因 emuera.config 的「関数が見つからない警告の扱い:IGNORE」才没暴露。改成 \"\" 按原意清空字符串数组，@NEWLOOP_RESET_VARS_EXECUTE（周回重置）恢复可用。"
+      anchor: "SYSTEM/NEWLOOP_Protectorate.ERB:62（`VARSET NAME_AFTER_GOODS_EXECUTED, 0` 行；hunk @@ -58,7 +58,7 @@，改动行为新侧第 62 行）；同目录声明 SLG/SLG_VARIABLE_EXECUTE.ERH:11；原版同拒锚 reference/emuera-cs/MinorShift.Emuera.GameProc.Function/ArgumentParser.cs:1813-1817"
+      files: ["SYSTEM/NEWLOOP_Protectorate.ERB"]
+      scope: runtime
+      expected_removed_failures: 1
+verification:
+  smoke: required

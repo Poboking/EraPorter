@@ -4,7 +4,7 @@
 
 ## 0. 现状一句话
 
-**17 款 era 游戏全部打包成独立安卓 APK 并发布（v1.1.3，19 资产 / 2 640 MB）；Rust 编译链已换链并对 8 款实行「三件逐字节相等」准入门禁；四条闸全绿；剩 4 项 backlog（都不阻塞发布）。**
+**18 款 era 游戏全部打包成独立安卓 APK 并发布（v1.1.3，19 资产 / 2 640 MB；eratk 于 2026-12-13 补齐，尚未进 Release）；Rust 编译链已换链并对 8 款实行「三件逐字节相等」准入门禁；四条闸全绿；剩 4 项 backlog（都不阻塞发布）。**
 
 ### 0.1 2026-12-13 引擎同步（Kotera `5300cf30` → `1543e29f`）
 
@@ -21,6 +21,17 @@
 - **本仓改动**：① `batch/parity_audit.py` 新增 `--dual`（同语料再跑 Kotlin 腿四件互比；登记表只证明「Rust 没漂」，证明不了「与 Kotlin 仍等」）；② `batch/rust-parity.tsv` 两行 `verified_at` → 2026-12-13，备注写清四件字节数与倍数；③ `docs/RUST-CHAIN.md` §5.1 条目关闭（写明收口提交与读数）、§5.5 补注、§9 写 `--dual` 用法。**引擎侧零改动**（不需动子模块）。
 - **同批实测未登记**：erainschool / erakancolle 四件仍不等（erbc 差 1,596 B / 70 B，属语句族/编码面残差）；rorona 两腿同拒；eramegaten 语料根是 `eraMegaten/data`，本批未跑。
 - **复验命令**：`$env:JAVA_HOME='C:\DSH\jdk17'; python batch\parity_audit.py --only erafl,eramaouex --dual`。
+
+### 0.3 2026-12-13 第 18 款 eratk（eraTohoK 魔改版 11.06测试版）适配
+
+- **语料**：`C:\game\eratk 魔改版 11.06测试版\strong eratk 2`（根下还套一层 ⇒ `games.tsv` 的 `game_root` 必须写到 `strong eratk 2`；`scan_game.py` 只对 `data/` 这类点名，不点名它）。8031 文件 / 314.9 MiB；ERB 3122（63.3 MB）/ CSV 209 / resources 716（176.5 MB）；非 ASCII 文件名 71%。
+- **引擎档**：随包 exe 是 `Emuera.NET 1824+v24+EMv18+EEv56.exe`（+EM 与 +EE 同现）⇒ 首选 `em_ee_1824_v22`，回退 `v24_1824 → snake_4981`。**em_ee 与 v24 两档都能 0 失败编过**（v24 的 GETNUM/RELATION 方言差异本语料零命中：`GETNUM(NICKNAME|MASTERNAME)`、`RELATION:1:` 各 0 处）。
+- **唯一适配缺陷（语料笔误，不是引擎缺陷）**：`ERB/SYSTEM/NEWLOOP_Protectorate.ERB:62` 的 `VARSET NAME_AFTER_GOODS_EXECUTED, 0` 把整数 0 赋给 `#DIMS SAVEDATA` 二维字符串数组（声明在 `ERB/SLG/SLG_VARIABLE_EXECUTE.ERH:11`）。原版同拒：`reference/emuera-cs/MinorShift.Emuera.GameProc.Function/ArgumentParser.cs:1813-1817` 按 `GetOperandType()` 不等判 `NotMatchTwoArg`（level 2）⇒ `@NEWLOOP_RESET_VARS_EXECUTE` 整切片不可用。PC 侧从未暴露，只因语料 `emuera.config` 写着「関数が見つからない警告の扱い:IGNORE」。修法 = 声明式补丁改成 `""`（`ports/eratk/compat/patches/01-goods-executed-str-reset.patch`，fuzz 0、反向可还原），周回重置函数恢复可用。
+- **读数**：`:tools:erbcc:compileCorpus`（em_ee_1824_v22，kotlin 腿）3122 文件 / 19436 切片 / **失败 0 / 解析失败切片 0** / 事件入口 2（27.2 s）；`program.erbc` 100,925,579 B；APK `out/eratk/eratk-1.0.1+2-825068d-dirty-full-ccbe27bc.apk` 236.7 MiB（248,242,998 B）sha256 `ccbe27bc…`；`validate_port --port eratk` **8/8 PASS**（含 inv2 补丁 pristine 预演、inv5 源语料哈希 `c4a5d5374d4d` 三次一致）。
+- **模拟器冒烟**：`smoke2.ps1 -Ids eratk` PASS —— A 首屏「eratk魔改版11.06 · 使用说明」→ B 正片（剧本选择页，diff 94.2% / 墨迹 3.4% / 正文 177 行）→ C 选「幻想郷大戦（新手推荐❤）」+「继续 ▶」推进；红词 0 / 被测 pid FATAL 0。
+- **踩坑（新会话别再撞）**：① 连跑两次 `build_all` 会留下多个 Gradle/Kotlin daemon，本机 15.8 GB 内存会被吃到只剩 0.7 GB，下一次 `:core-vm:compileKotlin` 直接**无输出退 -1（4294967295）**——这不是引擎缺陷，是 OOM；开跑前 `Get-Process java | Stop-Process -Force`。② 上一轮被中断的构建会留下写坏的 `render-api/build/libs/*.jar`，报 `Could not create ZIP`——良性的假崩，杀掉 daemon 后重跑即可。③ 补丁 body 行必须带**行首空格前缀 + 语料原始的 CR**，漏了空格报「非法 hunk 行」，用 `batch/compat_model.verify_patch_on_pristine()` 先预演再跑全量。
+- **未做**：没进 Release（v1.1.3 仍是 17 款），没在真机上复验（本机只有模拟器）；Rust 腿未接（新语料 `CLOTH` 等装载序键未冻结，`erbcc-rs` 会 fail-closed 报 `missing-collation-key`）。
+
 
 ### 0.3 2026-12-13 两条长悬优化落地：Gradle build cache + erbcc 新鲜度闸
 
@@ -55,7 +66,7 @@ python batch\gates.py --with-validate  # 再加 4：17 款声明闸（~58 s）
 
 单独跑：`python batch\redline_check.py`（红线）/ `python batch\parity_audit.py`（8 款登记复验）/ `python batch\validate_port.py --all` / `python batch\manifest.py --check`。
 
-## 3. 17 款 port 现状
+## 3. 18 款 port 现状
 
 | id | 游戏 | 包名 | 版本 | 引擎档 | 腿 | 体积 |
 |---|---|---|---|---|---|---|
@@ -75,6 +86,7 @@ python batch\gates.py --with-validate  # 再加 4：17 款声明闸（~58 s）
 | eratohoymaem | eratohoYMAEM | com.eraporter.eratohoymaem | 1.0.2+3 | em_ee_1824_v22 | Rust | 71.6 MiB |
 | eratwmaou | eratw魔王改版 | com.eraporter.eratwmaou | 1.0.0+1 | snake_4981 | Kotlin | 725.6 MiB |
 | eratwt4 | eratw画蛇添足版4.980 | com.eraporter.eratwt4 | 1.0.0+1 | snake_4981 | Kotlin | 474.6 MiB |
+| eratk | eratk魔改版11.06 | com.eraporter.eratk | 1.0.1+2 | em_ee_1824_v22 | Kotlin | 236.7 MiB |
 | rorona | Rorona | com.eraporter.rorona | 1.0.3+4 | em_ee_1824_v22 | Kotlin | 198.7 MiB |
 
 ## 4. Rust 编译链：门槛与现状
@@ -119,7 +131,7 @@ pwsh -NoProfile -File out\emulator-smoke2\logs\smoke2.ps1 -Ids "<id>" -SkipBoot
 - **修法**：① `InputAutoOpen` 加对称收起（`!needsTyping` 满一个 settle 就去）② `onBackPressedDispatcher` 接 BACK（面板展开先收面板 → 否则 `dispatchKey(KEYCODE_ESCAPE)` + `submitSkip` → 都没有才 `finish()`）③（可选、风险高）`hideUnnumbered` 不得藏唯一通路。
 - 详细记录在 `FAILURES.md` 末节。
 
-### 7.2 第 18 款「eratw 原生官方版 4.842」试制
+### 7.2 第 19 款「eratw 原生官方版 4.842」试制
 - 语料 `C:\game\eratw原生官方版4.842`，`scan_game.py` 已过（failures 0 / warnings 1）。照 `ports/eratwt4/` 抄三件即可，约 20 分钟（422 文件级语料，Kotlin 腿）。
 
 ### 7.3 Rust compat 档 M0（不紧急）
