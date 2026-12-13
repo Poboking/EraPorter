@@ -22,6 +22,18 @@
 - **同批实测未登记**：erainschool / erakancolle 四件仍不等（erbc 差 1,596 B / 70 B，属语句族/编码面残差）；rorona 两腿同拒；eramegaten 语料根是 `eraMegaten/data`，本批未跑。
 - **复验命令**：`$env:JAVA_HOME='C:\DSH\jdk17'; python batch\parity_audit.py --only erafl,eramaouex --dual`。
 
+### 0.3 2026-12-13 两条长悬优化落地：Gradle build cache + erbcc 新鲜度闸
+
+- **`gradle.properties` 开 `org.gradle.caching=true`**：此前只有 `devtools/pack_release.py` 自带 `--build-cache`，人工
+  `gradlew :app:compileDebugKotlin` / 单测是冷跑（11m09s）。现在本地 build cache 对所有人手/脚本的 Gradle 调用生效，
+  缓存目录 `%GRADLE_USER_HOME%/caches/build-cache-1`。实测 `:render-canvas:clean + :render-canvas:compileDebugKotlin`
+  第二次 `FROM-CACHE`（2m17s → 秒级任务执行，时间几乎全在配置与 Kotera buildSrc）。
+- **`batch/build_all.py` 选腿 ① 加新鲜度**：`Kotera/**/*.rs|*.toml` 最新 mtime 比 `erbcc.exe` 新 ⇒ 真跑先
+  `cargo build --release --offline` 重编一次，失败记 ①b 回退 Kotlin（`--no-rust-rebuild` 可直接关掉）。
+  动机：升 pin 后 git checkout 把源码 mtime 刷成当前时间而 exe 还是旧的，产物/对拍/红线全拿同一个旧 exe 比，查不出来。
+- **实测**：touch `src/main.rs` ⇒ `stale=True`（落后 1 分钟）；真跑口径自动重编 9.0 s ⇒ `stale=False`、sha 从 `c0a1bac1…`
+  变 `9c4f92ed…`；`--no-rust-rebuild` 下 erafl 三档全 `腿=kotlin`、理由 ①b。
+
 ## 1. 仓库与远端
 
 | 项 | 值 |

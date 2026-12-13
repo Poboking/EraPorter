@@ -18,7 +18,8 @@
     3) patches  按 compat.yaml 顺序应用 compat/patches/*.patch（fuzz=0，失败即停）
     4) compile  编译腿可选（--compiler auto|rust|kotlin，缺省 auto）：
                 rust = Kotera/tools/erbcc-rs 的 erbcc[.exe]（Rust 无 compat 档；
-                allowlist 在册 / 缺二进制 / 缺键表 / 上次撞未覆盖语句闸 => 一律回退 Kotlin）；
+                allowlist 在册 / 缺二进制 / 二进制比源码旧 / 缺键表 / 上次撞未覆盖语句闸
+                => 一律回退 Kotlin）；
                 kotlin = :tools:erbcc:compileCorpus（allowlist 在册 => compat 档 + degraded 留痕）
     5) pack     devtools/pack_release.py 第三方通道（--foreign-corpus --offline ...）
     6) verify   sha/bytes/aapt2/zip 由 pack 体检兜底；vmdbg 冒烟 = 预留钩子
@@ -570,6 +571,8 @@ class PortPipeline:
         self.config = dict(config or {})
         # 编译腿（--compiler auto|rust|kotlin；缺省 auto = 规则见 plan_rust_leg 的 KDoc）。
         self.compiler = str(self.config.get("compiler") or "auto").strip().lower()
+        # 源码比 erbcc.exe 新时，真跑路径先自动重编一次（--no-rust-rebuild 关掉）
+        self.rebuild_stale = bool(self.config.get("rust_rebuild", True))
         # 本档的编译记账（compile_port 的返回值：leg/exit/wall_ms/fallback_reason）。
         self.leg: dict = {}
         # PERF-PACK-SPEED R3：大块素材后置追加（-PeratwFatApk + pack_release --fat-apk）。
@@ -684,7 +687,8 @@ class PortPipeline:
         保证「打印出来的命令 = 真跑会用的那条」。
         """
         plan = plan_rust_leg(self.repo, self.row["id"], self.build_root, self.allowlist,
-                             self.env, None, probe_keytable=False)
+                             self.env, None, probe_keytable=False,
+                             rebuild_stale=self.rebuild_stale)
         notes = []
         if self.compiler == "kotlin":
             leg = dict(plan, leg="kotlin",
@@ -695,6 +699,10 @@ class PortPipeline:
                          % (plan["data_dir"],
                             "" if plan["data_ready"]
                             else "（dry-run 不生成；真跑会先按 gen/dump-load-order.ps1 冻结键表）"))
+            if plan.get("stale"):
+                notes.append("Rust 二进制陈旧（%s）：真跑会先 cargo build --release --offline "
+                             "重编再编语料（--no-rust-rebuild 则直接回退 Kotlin）"
+                             % plan["stale_detail"])
             notes.append("cwd=%s（compiler-digest 要读仓内 core-vm 源码标记）"
                          % (self.repo / "Kotera"))
             notes.append("D11 交接：Rust 腿已接 --engine-report（报告落 %s，与 Kotlin 腿同一个"
@@ -780,7 +788,7 @@ class PortPipeline:
         """compile 段：按 --compiler 选腿；Rust 失败/交接不了 => 同一次尝试内回退 Kotlin。"""
         outcome = compile_port(self.repo, self.row["id"], profile, self.build_root,
                                self.erbc_dir, self.env, self.log, self.allowlist,
-                               self.compiler)
+                               self.compiler, self.rebuild_stale)
         self.leg = outcome
         self.compile_exit = outcome["exit"]
         program = outcome["program"]
@@ -969,6 +977,16 @@ def compile_corpus(repo: Path, profile: str, build_root: Path, erbc_dir: Path,
 # 缺它只是「Rust 腿不可用」，绝不是流水线的前提（没有它整链照旧走 Kotlin）。
 RUST_EXE_REL = Path("Kotera") / "tools" / "erbcc-rs" / "target" / "release" / (
     "erbcc.exe" if os.name == "nt" else "erbcc")
+# Rust 二进制的新鲜度（2026-12-13）：只查「exe 在不在」会**静默用旧编译器** —— 升子模块
+# pin 时 git checkout 把源码 mtime 刷成当前时间，exe 还是上一版编出来的，选腿 ① 只问存在性
+# 就放行，产物/对拍/红线全拿同一个旧 exe 比，谁都不报错。判据取 mtime 因果序（源码最新
+# mtime 比 exe mtime 新 = 陈旧），与 cargo 自己的重编判定同源；「切回旧分支、内容同但时间
+# 新」只会触发一次空转（cargo 秒回 Finished），代价可忽略。
+RUST_SRC_ROOT_REL = Path("Kotera")
+RUST_SRC_SUFFIXES = (".rs", ".toml")
+RUST_SRC_SKIP_DIRS = {"target", "build", ".git", ".gradle", "node_modules", ".cargo"}
+RUST_STALE_TOLERANCE_S = 2.0   # 文件系统时间粒度与编译写盘抖动的余量
+RUST_REBUILD_CMD = ("cargo", "build", "--release", "--offline")
 # 冻结排序键表缓存根：build/erbcc-rs-data/<corpus 路径 sha256 前 16>/
 RUST_DATA_ROOT_REL = Path("build") / "erbcc-rs-data"
 # 一份可用的键表目录必须有这四件（上游 dump-load-order.ps1 的产物；缺一 Rust 腿就 fail-closed）。
@@ -1005,10 +1023,102 @@ _LEG_MEMO: dict = {}
 _RUST_REPORT_CAPABLE: dict = {}
 # 同一条路子：compat 档能力探测（读 --help 里有没有 --allow-parse-failures），一次/进程缓存。
 _RUST_COMPAT_CAPABLE: dict = {}
+# exe（路径 + mtime + size）-> (stale, detail)：一次/进程缓存，同一进程 17 款不重复扫源码树。
+_RUST_STALE_MEMO: dict = {}
 
 
 def rust_exe(repo: Path) -> Path:
     return repo / RUST_EXE_REL
+
+
+def rust_source_newest(repo: Path) -> tuple[float, str]:
+    """Kotera 里最新一份编译输入（`*.rs` / `*.toml`）的 mtime 与相对路径。
+
+    扫整个子模块而不是只扫 `tools/erbcc-rs/src`：erbcc-rs 的依赖（core 等 crate）也在
+    `Kotera/` 下，core 改一行同样要重编。跳 `target`/`build`/`.git` 等生成目录，
+    本仓只有 100 出头个 .rs，全扫一次毫秒级。
+    """
+    root = repo / RUST_SRC_ROOT_REL
+    newest, rel = 0.0, ""
+    if not root.is_dir():
+        return newest, rel
+    for dirpath, dirnames, filenames in os.walk(root):
+        dirnames[:] = [d for d in dirnames if d not in RUST_SRC_SKIP_DIRS]
+        for name in filenames:
+            if not name.endswith(RUST_SRC_SUFFIXES):
+                continue
+            try:
+                st = (Path(dirpath) / name).stat()
+            except OSError:
+                continue
+            if st.st_mtime > newest:
+                newest, rel = st.st_mtime, (Path(dirpath) / name).relative_to(repo).as_posix()
+    return newest, rel
+
+
+def rust_exe_stale(repo: Path, exe: Path) -> tuple[bool, str]:
+    """二进制是否比源码旧；`(True, 人话说明)` 即「不许拿它编」。
+
+    缺 exe / 读不到 mtime 一律按**不陈旧**（缺二进制那条由 ① 自己报，别在这里双报）。
+    """
+    try:
+        st = exe.stat()
+    except OSError:
+        return False, ""
+    key = (str(exe), st.st_mtime, st.st_size)
+    if key in _RUST_STALE_MEMO:
+        return _RUST_STALE_MEMO[key]
+    newest, rel = rust_source_newest(repo)
+    if not rel or newest <= st.st_mtime + RUST_STALE_TOLERANCE_S:
+        out = (False, "")
+    else:
+        out = (True, "%s（%s）比二进制（%s）新，落后 %s"
+               % (rel, time.strftime("%m-%d %H:%M", time.localtime(newest)),
+                  time.strftime("%m-%d %H:%M", time.localtime(st.st_mtime)),
+                  _human_lag(newest - st.st_mtime)))
+    _RUST_STALE_MEMO[key] = out
+    return out
+
+
+def _human_lag(seconds: float) -> str:
+    if seconds < 3600:
+        return "%d 分钟" % max(1, int(seconds // 60))
+    if seconds < 86400:
+        return "%.1f 小时" % (seconds / 3600.0)
+    return "%d 天" % int(seconds // 86400)
+
+
+def rebuild_rust_exe(repo: Path, env: dict, log: RunLog | None) -> tuple[bool, str]:
+    """源码比二进制新时重编一次（`cargo build --release --offline`，cwd=tools/erbcc-rs）。
+
+    只在**真跑**路径调用（dry-run 绝不写盘/不编译）。失败不改选腿的其它四条：调用方记
+    ①b 阻断并回退 Kotlin —— fail-closed：宁可用慢腿，也不拿旧编译器出包。
+    """
+    crate = repo / "Kotera" / "tools" / "erbcc-rs"
+    cargo = shutil.which(RUST_REBUILD_CMD[0]) or str(
+        Path.home() / ".cargo" / "bin" / ("cargo.exe" if os.name == "nt" else "cargo"))
+    cmd = [cargo] + list(RUST_REBUILD_CMD[1:])
+    if log is not None:
+        log.write("[leg] Rust 二进制陈旧 ⇒ 自动重编：%s（cwd=%s）"
+                  % (" ".join(cmd), crate.as_posix()))
+    started = time.time()
+    try:
+        proc = subprocess.run(cmd, cwd=str(crate), capture_output=True, text=True,
+                              encoding="utf-8", errors="replace", timeout=900, env=env)
+    except (OSError, subprocess.SubprocessError) as exc:
+        return False, "调不起 cargo（%s）" % exc
+    wall_ms = int((time.time() - started) * 1000)
+    if proc.returncode != 0:
+        lines = ((proc.stderr or "") + (proc.stdout or "")).strip().splitlines()
+        return False, "cargo build 退出 %d（%d ms）：%s" % (
+            proc.returncode, wall_ms, " / ".join(lines[-8:]) or "(无输出)")
+    exe = rust_exe(repo)
+    if not exe.is_file():
+        return False, "cargo build 退出 0 但 %s 仍不在" % RUST_EXE_REL.as_posix()
+    if log is not None:
+        log.write("[leg] 重编完成（%d ms），新 sha %s"
+                  % (wall_ms, sha256_file(exe)[:12]))
+    return True, "已重编（%d ms）" % wall_ms
 
 
 def read_rust_parity(repo: Path) -> dict:
@@ -1184,13 +1294,19 @@ def _write_leg_cache(repo: Path, cache: dict) -> None:
 
 
 def plan_rust_leg(repo: Path, port_id: str, build_root: Path, allowlist: Path | None,
-                  env: dict, log: RunLog | None, probe_keytable: bool) -> dict:
+                  env: dict, log: RunLog | None, probe_keytable: bool,
+                  rebuild_stale: bool = True) -> dict:
     """**auto 选腿规则的唯一实现**（dry-run 与真跑共用同一判决，不会漂移）。
 
-    auto 走 **rust** 当且仅当下面四条同时成立（缺一条就走 kotlin，原因逐条写进返回值的
+    auto 走 **rust** 当且仅当下面几条同时成立（缺一条就走 kotlin，原因逐条写进返回值的
     blocker 字段；日志与 build-result.fallback_reason 直接用这句话）::
 
-        ① 二进制在 -- <repo>/Kotera/tools/erbcc-rs/target/release/erbcc[.exe]
+        ① 二进制在**且不过期** -- <repo>/Kotera/tools/erbcc-rs/target/release/erbcc[.exe]
+           存在；若 Kotera 里任何 *.rs/*.toml 比它新（升 pin 后忘重编的典型形态）：
+             - 真跑 + rebuild_stale：先 `cargo build --release --offline` 重编一次（900 s 上限），
+               成功即继续按新 sha 走 rust，失败记 ①b 阻断并回退 Kotlin；
+             - 关掉重编（--no-rust-rebuild）或缺 cargo：直接 ①b 阻断回退 Kotlin；
+             - dry-run：不编不写盘，只把「真跑会先重编」写进 notes。
         ② 键表目录可得 -- build/erbcc-rs-data/<corpus 路径 sha256 前 16>/ 四件齐；
            probe_keytable=True（真跑）时缺就按 gen/dump-load-order.ps1 现场冻结，
            False（dry-run）只报「待生成」，绝不写盘。
@@ -1222,6 +1338,27 @@ def plan_rust_leg(repo: Path, port_id: str, build_root: Path, allowlist: Path | 
                         % RUST_EXE_REL.as_posix())
     else:
         info["exe_sha256"] = sha256_file(exe)
+        # ①b 新鲜度：源码比二进制新 = 不许拿它编（旧编译器编出来的包/对拍都查不出问题）。
+        stale, stale_detail = rust_exe_stale(repo, exe)
+        if stale:
+            info["stale"] = True
+            info["stale_detail"] = stale_detail
+            if not rebuild_stale:
+                blockers.append("①b Rust 二进制陈旧（%s）：已关自动重编，先跑 %s"
+                                % (stale_detail, " ".join(RUST_REBUILD_CMD)))
+            elif probe_keytable:
+                ok, why = rebuild_rust_exe(repo, env, log)
+                if not ok:
+                    blockers.append("①b Rust 二进制陈旧（%s）且自动重编失败：%s"
+                                    % (stale_detail, why))
+                else:
+                    info["rebuilt"] = why
+                    info["exe_sha256"] = sha256_file(exe)
+                    # 能力探测/交接备忘按 exe 路径缓存，换了二进制必须失效重探
+                    _RUST_REPORT_CAPABLE.pop(str(exe), None)
+                    _RUST_COMPAT_CAPABLE.pop(str(exe), None)
+            else:
+                info["rebuilt_pending"] = True   # dry-run：只声明「真跑会先重编」
     # ③ 从「硬编码规则」改成「能力探测」：今天二进制没有 --allow-parse-failures，行为与旧的
     # 硬编码完全一致；将来 Rust 真接上 compat 档时本脚本一行不用改，也不会再出现「编译器侧
     # 已支持、Python 侧仍回退」的漂移（2026-12-11 侦察结论：compat 档暂不做，但闸先松开）。
@@ -1253,8 +1390,9 @@ def plan_rust_leg(repo: Path, port_id: str, build_root: Path, allowlist: Path | 
         info["reason"] = info["blocker"]
         return info
     info["leg"] = "rust"
-    info["reason"] = ("① 二进制在（sha %s）② 键表 %s ③ allowlist 空 ④ 无未覆盖语句失败缓存"
+    info["reason"] = ("① 二进制在（sha %s%s）② 键表 %s ③ allowlist 空 ④ 无未覆盖语句失败缓存"
                       % (info["exe_sha256"][:12],
+                         "；源码更新已自动重编" if info.get("rebuilt") else "",
                          "已有" if info["data_ready"] else "待生成"))
     return info
 
@@ -1407,7 +1545,7 @@ def classify_rust_failure(tail: list) -> str:
 
 def compile_port(repo: Path, port_id: str, profile: str, build_root: Path, erbc_dir: Path,
                  env: dict, log: RunLog, allowlist: Path | None,
-                 compiler: str = "auto") -> dict:
+                 compiler: str = "auto", rebuild_stale: bool = True) -> dict:
     """按 --compiler 选腿编语料；Rust 腿任何失败都在同一次尝试内回退 Kotlin。
 
     返回记账 dict（build-result.json 的 compiler_leg / rust_exe_sha256 /
@@ -1440,7 +1578,7 @@ def compile_port(repo: Path, port_id: str, profile: str, build_root: Path, erbc_
         result["reason"] = memo["engine_report"]
     if want_rust:
         plan = plan_rust_leg(repo, port_id, build_root, allowlist, env, log,
-                             probe_keytable=True)
+                             probe_keytable=True, rebuild_stale=rebuild_stale)
         result["rust_exe_sha256"] = plan.get("exe_sha256", "")
         result["data_dir"] = plan.get("data_dir", "")
         if plan["leg"] != "rust":
@@ -2036,11 +2174,12 @@ def print_dry_stages(stages: list, indent: str = "  ") -> None:
 
 
 def dry_run(rows: list, repo: Path, base: Path, out_root: Path,
-            compiler: str = "auto") -> int:
-    """只打印固定流水线每一步与实际命令，绝不执行 gradle/pack、绝不写盘。
+            compiler: str = "auto", rust_rebuild: bool = True) -> int:
+    """只打印固定流水线每一步与实际命令，绝不执行 gradle/pack/绝不给 cargo 重编、绝不写盘。
 
     compile 段打印的就是真跑会用的那条命令（含 env ERBCC_RS_DATA_DIR）：选腿判决走
-    plan_rust_leg，与真跑同一份规则；dry-run 只**不生成**键表（probe_keytable=False）。
+    plan_rust_leg，与真跑同一份规则；dry-run 只**不生成**键表、**不重编**陈旧二进制
+    （probe_keytable=False），后者只在 notes 里声明「真跑会先 cargo build」。
     """
     problems = 0
     print("== dry-run：固定流水线 stage -> erb -> patches -> compile -> pack -> verify ==")
@@ -2095,7 +2234,7 @@ def dry_run(rows: list, repo: Path, base: Path, out_root: Path,
             problems += 1
         pipeline = PortPipeline(repo, row, game_root, out_dir, {}, RunLog(None),
                                 manifest, manifest.allowlist.path,
-                                {"compiler": compiler})
+                                {"compiler": compiler, "rust_rebuild": rust_rebuild})
         if manifest.has_payload:
             print("  镜像根：%s（原语料不动）" % pipeline.build_root)
         else:
@@ -2330,9 +2469,13 @@ def main(argv=None) -> int:
                              "devtools/verify_apk_smoke.py 时判红（默认缺工具只记 unavailable）")
     parser.add_argument("--compiler", default="auto", choices=list(COMPILER_CHOICES),
                         metavar="{auto,rust,kotlin}",
-                        help="编译腿（缺省 auto）：auto = 规则见 plan_rust_leg（二进制在 + 键表可得 + "
-                             "allowlist 空 + 无未覆盖语句缓存 => rust，否则 kotlin）；rust = 优先 Rust，"
-                             "失败/交接不了自动回退 Kotlin；kotlin = 只走 gradle compileCorpus")
+                        help="编译腿（缺省 auto）：auto = 规则见 plan_rust_leg（二进制在且新鲜 + 键表"
+                             "可得 + allowlist 空 + 无未覆盖语句缓存 => rust，否则 kotlin）；"
+                             "rust = 优先 Rust，失败/交接不了自动回退 Kotlin；"
+                             "kotlin = 只走 gradle compileCorpus")
+    parser.add_argument("--no-rust-rebuild", action="store_true",
+                        help="Rust 二进制比源码旧时不自动 cargo build（只记 ①b 阻断并回退 Kotlin）；"
+                             "缺省是真跑前先重编一次，避免拿旧编译器出包")
     args = parser.parse_args(argv)
 
     repo = Path(args.repo_root).resolve() if args.repo_root else repo_root()
@@ -2350,7 +2493,8 @@ def main(argv=None) -> int:
     if args.doctor:
         return doctor(repo, selected, base)
     if args.dry_run:
-        return dry_run(selected, repo, base, out_root, args.compiler)
+        return dry_run(selected, repo, base, out_root, args.compiler,
+                       rust_rebuild=not args.no_rust_rebuild)
 
     log_root = repo / "batch" / "logs"
     started = time.time()
@@ -2385,7 +2529,8 @@ def main(argv=None) -> int:
                         repo, row, game_root, out_dir, base_env, log,
                         {"require_smoke_harness": args.require_smoke_harness,
                          "fat_apk": args.fat_apk,
-                         "compiler": args.compiler})
+                         "compiler": args.compiler,
+                         "rust_rebuild": not args.no_rust_rebuild})
                 except KeyboardInterrupt:
                     raise
                 except SetupError as exc:

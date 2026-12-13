@@ -444,3 +444,25 @@ python batch\gates.py --with-validate  # 再加 15 款声明闸（最贵）
 顺序刻意按「便宜的先跑」排，任一步红立刻停：`manifest --check`（2 s）→ `parity_audit`（12 s）→ `redline_check`（25 s，峰值 9 GB）→ `validate_port --all`（默认关）。
 
 **任何 erbcc-rs 改动的交付前动作就是这一条**（而不是各自记着跑哪几条）。2026-12-11 首跑：三步全 PASS，累计 38.5 s。
+
+### 9.3 二进制新鲜度：选腿 ① 的第五个条件（2026-12-13）
+
+`plan_rust_leg` 原先只问「erbcc.exe 在不在」，于是**升子模块 pin 后忘记 `cargo build` 会静默用旧编译器**：`git checkout`
+把 `Kotera/**/*.rs` 的 mtime 刷成当前时间，exe 还是上一版，产物、对拍、红线全拿同一个旧 exe 比 —— 三个闸都查不出来。
+
+现在的判据与动作：
+
+- **判据**：`Kotera/` 下任何 `*.rs` / `*.toml`（跳 `target`/`build`/`.git`）的**最新 mtime 比 exe 新 2 s 以上**即「陈旧」；
+  与 cargo 自己的重编判定同源，切回旧分支那种「内容同、时间新」只会触发一次空转（cargo 秒回 `Finished`）。
+- **真跑**（`probe_keytable=True`）：先 `cargo build --release --offline`（cwd `Kotera/tools/erbcc-rs`，900 s 上限），成功即按
+  新 sha 继续走 rust；失败记 **①b** 阻断并回退 Kotlin（fail-closed：宁可用慢腿，不拿旧编译器出包）。
+- **`--no-rust-rebuild`**：关掉自动重编，陈旧就直接 ①b 回退 Kotlin（CI/断电风险环境用）。
+- **dry-run**：不编不写盘，只在 notes 里写「真跑会先重编」。
+
+```powershell
+# 只看当前一句话读数（会扫一遍 Kotera 源码树，100 出头个文件，毫秒级）
+python -c "import sys;sys.path.insert(0,'batch');import build_all as b;from pathlib import Path;print(b.rust_exe_stale(Path('.').resolve(), b.rust_exe(Path('.').resolve())))"
+```
+
+2026-12-13 实测：`touch Kotera/tools/erbcc-rs/src/main.rs` ⇒ 报「陈旧 1 分钟」；真跑口径自动重编 9.0 s 后 stale=False；
+`--no-rust-rebuild` 下三档全部 `腿=kotlin` 且理由为 ①b。
