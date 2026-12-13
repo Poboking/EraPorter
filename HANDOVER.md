@@ -50,7 +50,7 @@
 | 项 | 值 |
 |---|---|
 | 工作目录 | `C:\DSH\eratw-public\EraPorter`（引擎是子模块 `Kotera/`） |
-| EraPorter 远端 main | `4b2b6a4b7d1c3bc303a6700eac98452929cf61a3`（文档对齐：补兼容矩阵与 18 款游戏清单；此前 `9fa81a0`） |
+| EraPorter 远端 main | `822850867c09dec095f34f44acbc336649235350`（文档对齐：补兼容矩阵与 18 款游戏清单；此前 `9fa81a0`） |
 | Kotera 远端 main | `1543e29f3a7cf463b66178ca170229d116a23ff1`（2026-12-13 同步；此前 `5300cf30`） |
 | 发布 | `v1.1.3-batch-20261211` = Latest（17 APK + MANIFEST + SMOKE-SUMMARY） |
 | 推送上通道 | **`github.com:443` 直连不通**；本机 Clash 开在 `http://127.0.0.1:7890`，所以：拉取用 `git -c http.proxy=http://127.0.0.1:7890 fetch/pull`（子模块各自加），推送一律用 `python devtools\gh_api_push.py --repo Poboking/<Repo> --worktree <dir> --branch main [--include-submodules]`（走 api.github.com，直连可用；`gh` 已登录 Poboking） |
