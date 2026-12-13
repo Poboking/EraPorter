@@ -1,8 +1,43 @@
+<div align="center">
+
+<img src="assets/logo.svg" width="120" alt="EraPorter" />
+
 # EraPorter
 
-**erATW Pocket 的冻结 fork，外加一套「批量打包工具 + 每游戏 profile」。**
+**一款款 era 游戏，各自装进各自独立的安卓包里。**
 
-> 其他语言：[English](README_EN.md) / [日本語](README_JA.md)
+<sub>18 款在册 · 独立包名 · 同机共存 · 不跑模拟器 · 工程上是 eratw-pocket 的冻结 fork（批量打包工具 + 每游戏 profile）</sub>
+
+简体中文 · [English](README_EN.md) · [日本語](README_JA.md)
+
+<p>
+<a href="https://github.com/Poboking/EraPorter/releases/latest"><img alt="release" src="https://img.shields.io/github/v/release/Poboking/EraPorter?style=for-the-badge&label=release&labelColor=6E4BFF&color=1FD3E6"></a>
+<a href="#成品包玩家直接下这份"><img alt="18 APKs" src="https://img.shields.io/badge/APKs-18-3B7DFF?style=for-the-badge"></a>
+<a href="LICENSE"><img alt="GPL-3.0" src="https://img.shields.io/badge/license-GPL--3.0-6E4BFF?style=for-the-badge"></a>
+</p>
+
+<p>
+<img alt="Android 5.0+ / API 21" src="https://img.shields.io/badge/Android_5.0%2B-API_21-3DDC84?style=flat-square&logo=android&logoColor=white">
+<a href="https://github.com/Poboking/Kotera"><img alt="engine: Kotera (MIT)" src="https://img.shields.io/badge/engine-Kotera_%C2%B7_MIT-8B5CF6?style=flat-square"></a>
+<img alt="Kotlin 2.0.20" src="https://img.shields.io/badge/Kotlin-2.0.20-7F52FF?style=flat-square&logo=kotlin&logoColor=white">
+<img alt="Jetpack Compose" src="https://img.shields.io/badge/UI-Jetpack_Compose-4285F4?style=flat-square&logo=jetpackcompose&logoColor=white">
+</p>
+
+<p>
+<img alt="Rust leg parity 8/18" src="https://img.shields.io/badge/Rust_parity-8%2F18-DEA584?style=flat-square&logo=rust&logoColor=black">
+<img alt="gates 4/4 PASS" src="https://img.shields.io/badge/gates-4%2F4_PASS-brightgreen?style=flat-square">
+<img alt="smoke 18/18 PASS" src="https://img.shields.io/badge/smoke-18%2F18_PASS-success?style=flat-square">
+<img alt="last commit" src="https://img.shields.io/github/last-commit/Poboking/EraPorter?style=flat-square&color=8B5CF6">
+</p>
+
+<p>
+<img alt="status: frozen" src="https://img.shields.io/badge/status-frozen-9CA3AF?style=flat-square">
+<img alt="no emulator required" src="https://img.shields.io/badge/no_emulator-required-FF69B4?style=flat-square">
+<img alt="no telemetry" src="https://img.shields.io/badge/telemetry-none-11A97A?style=flat-square">
+<img alt="made with coffee + ERB" src="https://img.shields.io/badge/made_with-%E2%98%95_%2B_ERB-6F4E37?style=flat-square">
+</p>
+
+</div>
 
 本仓把 [eratw-pocket](https://github.com/Poboking/eratw-pocket) 的安卓壳层（Compose UI / 资源解包 / 存档 / 音频 / 设置）
 与引擎仓 [Kotera](https://github.com/Poboking/Kotera)（以 `Kotera/` 子模块检出）组合起来，并新增

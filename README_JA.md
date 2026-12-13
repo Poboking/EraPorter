@@ -1,26 +1,41 @@
 <div align="center">
 
-# EraTW Pocket
+<img src="assets/logo.svg" width="120" alt="EraPorter" />
 
-[简体中文](README.md) | [English](README_EN.md) | **日本語**
+# EraPorter
 
-[![License: GPL-3.0](https://img.shields.io/badge/license-GPL--3.0-263146?style=flat-square)](LICENSE)
-[![CI](https://github.com/Poboking/eratw-pocket/actions/workflows/ci.yml/badge.svg)](https://github.com/Poboking/eratw-pocket/actions/workflows/ci.yml)
-![Platform](https://img.shields.io/badge/platform-Android_5.0%2B_API_21-3DDC84?style=flat-square)
-![Kotlin](https://img.shields.io/badge/Kotlin-2.0.20-7F52FF?style=flat-square)
-![Jetpack Compose](https://img.shields.io/badge/UI-Jetpack_Compose-4285F4?style=flat-square)
-![PRs Welcome](https://img.shields.io/badge/PRs-welcome-brightgreen?style=flat-square)
-![players](https://img.shields.io/endpoint?url=https%3A%2F%2Feratw-android.asia%2Fplayers)
-![active today](https://img.shields.io/endpoint?url=https%3A%2F%2Feratw-android.asia%2Fplayers%3Fmetric%3Dactive)
-![downloads](https://img.shields.io/github/downloads/Poboking/eratw-pocket/total)
+**18 タイトルの era ゲームを、それぞれ独立したパッケージで。**
 
-**EraTW の Android ネイティブ移植版。**
+<sub>同一端末に並べてインストール可 · エミュレータ不要 · eratw-pocket の凍結フォーク（一括パッケージャ + ゲーム別プロファイル）</sub>
 
-エミュレータを使わず、EraTW をスマホでネイティブに動かすためのプロジェクトです。
-このリポジトリが担うのはシェルだけ：Compose UI、アセット展開、セーブ、オーディオ、
-設定。ゲームの意味論はすべて [Kotera](https://github.com/Poboking/Kotera)
-が扱い、両リポジトリの間に意味論レベルの結合はありません。エンジンは
-デスクトップ上で単独検証できます。
+[简体中文](README.md) · [English](README_EN.md) · **日本語**
+
+<p>
+<a href="https://github.com/Poboking/EraPorter/releases/latest"><img alt="release" src="https://img.shields.io/github/v/release/Poboking/EraPorter?style=for-the-badge&label=release&labelColor=6E4BFF&color=1FD3E6"></a>
+<a href="#配布パッケージプレイヤー向け"><img alt="18 APKs" src="https://img.shields.io/badge/APKs-18-3B7DFF?style=for-the-badge"></a>
+<a href="LICENSE"><img alt="GPL-3.0" src="https://img.shields.io/badge/license-GPL--3.0-6E4BFF?style=for-the-badge"></a>
+</p>
+
+<p>
+<img alt="Android 5.0+ / API 21" src="https://img.shields.io/badge/Android_5.0%2B-API_21-3DDC84?style=flat-square&logo=android&logoColor=white">
+<a href="https://github.com/Poboking/Kotera"><img alt="engine: Kotera (MIT)" src="https://img.shields.io/badge/engine-Kotera_%C2%B7_MIT-8B5CF6?style=flat-square"></a>
+<img alt="Kotlin 2.0.20" src="https://img.shields.io/badge/Kotlin-2.0.20-7F52FF?style=flat-square&logo=kotlin&logoColor=white">
+<img alt="Jetpack Compose" src="https://img.shields.io/badge/UI-Jetpack_Compose-4285F4?style=flat-square&logo=jetpackcompose&logoColor=white">
+</p>
+
+<p>
+<img alt="Rust leg parity 8/18" src="https://img.shields.io/badge/Rust_parity-8%2F18-DEA584?style=flat-square&logo=rust&logoColor=black">
+<img alt="gates 4/4 PASS" src="https://img.shields.io/badge/gates-4%2F4_PASS-brightgreen?style=flat-square">
+<img alt="smoke 18/18 PASS" src="https://img.shields.io/badge/smoke-18%2F18_PASS-success?style=flat-square">
+<img alt="last commit" src="https://img.shields.io/github/last-commit/Poboking/EraPorter?style=flat-square&color=8B5CF6">
+</p>
+
+<p>
+<img alt="status: frozen" src="https://img.shields.io/badge/status-frozen-9CA3AF?style=flat-square">
+<img alt="no emulator required" src="https://img.shields.io/badge/no_emulator-required-FF69B4?style=flat-square">
+<img alt="no telemetry" src="https://img.shields.io/badge/telemetry-none-11A97A?style=flat-square">
+<img alt="made with coffee + ERB" src="https://img.shields.io/badge/made_with-%E2%98%95_%2B_ERB-6F4E37?style=flat-square">
+</p>
 
 </div>
 
