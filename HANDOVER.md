@@ -14,6 +14,14 @@
 - **关键一点**：对拍与红线是在 `cargo build --release --offline` 用**新源码重编** `erbcc.exe`（2m14s）之后跑的，逐字节仍相等 ⇒ 上游 erbcc-rs 12-11 增量对产物零漂移。
 - **未做**：没有重出 17 个 APK（pin 变更只影响编译链与 mod-api 面，已发资产未动）。要重出时按 §5 `python batch\build_all.py --resume`，再跑冒烟与 `gates.py`。
 
+### 0.2 2026-12-13 `param-defaults` 收口：复核 + 补「两腿仍等」的复验通道
+
+- **结论**：`program.meta` 的 `param-defaults` 段在 12-11 整包 `67971d5`（meta 三处对齐）+ `e848c28`（eraFL 装载序归因）里就收口了，**不是欠账**。erafl / eramaouex 的生产链也早已走 Rust 腿（`build_all --dry-run` 的 auto 四条全过）。
+- **本轮实测（pin `1543e29f`，两腿当日同源重编）**：erafl `em_ee_1824_v22` 与 eramaouex `v24_1824` 的 `erbc / meta / stmt.idx / manifest` **四件逐字节等**；墙钟 Rust 3.2 s vs Kotlin 16.9 s（5.3x）、1.1 s vs 7.5 s（6.9x）。
+- **本仓改动**：① `batch/parity_audit.py` 新增 `--dual`（同语料再跑 Kotlin 腿四件互比；登记表只证明「Rust 没漂」，证明不了「与 Kotlin 仍等」）；② `batch/rust-parity.tsv` 两行 `verified_at` → 2026-12-13，备注写清四件字节数与倍数；③ `docs/RUST-CHAIN.md` §5.1 条目关闭（写明收口提交与读数）、§5.5 补注、§9 写 `--dual` 用法。**引擎侧零改动**（不需动子模块）。
+- **同批实测未登记**：erainschool / erakancolle 四件仍不等（erbc 差 1,596 B / 70 B，属语句族/编码面残差）；rorona 两腿同拒；eramegaten 语料根是 `eraMegaten/data`，本批未跑。
+- **复验命令**：`$env:JAVA_HOME='C:\DSH\jdk17'; python batch\parity_audit.py --only erafl,eramaouex --dual`。
+
 ## 1. 仓库与远端
 
 | 项 | 值 |
@@ -91,6 +99,8 @@ pwsh -NoProfile -File out\emulator-smoke2\logs\smoke2.ps1 -Ids "<id>" -SkipBoot
 
 ## 7. 遗留 backlog（含根因，按价值排序）
 
+**已关闭**：`program.meta` 的 `param-defaults` 段（12-11 `67971d5` 已收口，2026-12-13 双跑复核见 §0.2）；这解释了「erafl / eramaouex 从 Kotlin 转 Rust 可省 5–45 s」为何无待办——两款早在 Rust 腿上。
+
 ### 7.1 eraTW 系「口上/剧本设定」屏页脚伪按钮点不动（玩家手感，值得修）
 - **现象**：`［退出］/［下一页］/［跳转首页］` 点了没反应；`keyevent 66/62` 无效；`BACK` 直接退桌面。同屏列表项点击正常。
 - **根因（已实测，不是推测）**：引擎侧 `chips`/`hits` 全对（`DevTools tap 1005 1000 → 命中并提交`）；断在 **UI 壳输入面板层** —— 输入条是底部**覆盖层**（`app/.../ShellUi.kt:1644-1650`）盖住 `y≥740`，而页脚伪按钮在 `y=856…984`；`InputAutoOpen` **只有浮出没有收回**，交完名字后条一直挂着；放大器是 `Kotera/render/.../LeanOptionFilter.kt:59-63` + `RailOptionRules.kt:63` 的 `hideUnnumbered` 让右栏也不收这些无编号按钮；`MainActivity` 无 `OnBackPressedCallback`。
@@ -121,7 +131,7 @@ pwsh -NoProfile -File out\emulator-smoke2\logs\smoke2.ps1 -Ids "<id>" -SkipBoot
 | `batch/build_all.py` | 出包主流程（选腿 / 键表 / 对拍闸 / 版本账本） |
 | `batch/gates.py` | 组合闸（manifest + 登记审计 + 红线 [+ validate]） |
 | `batch/redline_check.py` + `batch/redline-expected.json` | eraTW 主语料红线闸与基线 |
-| `batch/parity_audit.py` | 8 款登记用当前二进制复验 |
+| `batch/parity_audit.py` | 登记复验用当前二进制重编 Rust 腿；`--dual` 再跑 Kotlin 腿四件互比（证明「两腿仍逐字节等」） |
 | `batch/validate_port.py` | 17 款声明闸 inv0–inv7 |
 | `batch/rust-parity.tsv` | 对拍登记表（准入名单 + 三件 sha） |
 | `devtools/smoke/smoke2.ps1` | 冒烟 harness（收仓版） |

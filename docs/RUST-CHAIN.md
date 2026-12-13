@@ -151,21 +151,37 @@ vs Kotlin 的 3 行），失败集合对不上。**当前策略：行首命令�
 标签行、默认值做 `#DEFINE` 宏展开、行内注释按引号外首个 `;` 截断）也已对齐，eraQueenA+ 与
 eratohoymaem 的 erbc 因此逐字节相等。
 
-剩下三处（都已有精确定位，不是「待调研」）：
+剩下两处（都已有精确定位，不是「待调研」）：
 
-1. **`program.meta` 的 `param-defaults` 段**：Rust 行数 279 vs Kotlin 273（多 6 行全 `-` 的空行，
-   Kotlin 的 `ParamDefault(expr=null)` 不入清单）+ 折出字面量的位置 `(int 0 -1 -1)` vs
-   `(int 0 6 0)`（Kotlin 带标签行 0 基行号、列 0）。eraAV 的 +179 B 与 eraMaouEx 的 −2,006 B
-   都归这一处；旧记录把它记成 `load-warnings` 已证伪。
-2. **`%…%` 子词里的未知函数返回型**：`%TR_NAME(ABL,"奉仕精神")%` 在本侧被折 INT，而 `% %`
+0. ~~**`program.meta` 的 `param-defaults` 段**~~ —— **2026-12-13 复核：已收口，条目关闭**。
+   收口提交是 12-11 整包里的 `67971d5`（「meta 三处对齐」）：① 只发「至少一位默认值折得出值」的
+   函数行（Kotlin `CallDefaultsCollector` 的 `ParamDefault(expr=null)` 不入清单；此前 Rust 多出
+   6 行全 `-` 的 `(-)` 空行，yma 实测 279 vs 273）；② 折出字面量的位置从 `(int v -1 -1)` 改成
+   **标签行 0 基行号 + 该 token 列**（对齐 Kotlin 的 `(int v <line> <col>)`）；③ 空段/尾逗号
+   `@HAS_CLOTH_TAG(..., TAGS:4 = "",)` 不算形参位，行尾不再多一个 `-`（eraFL +2 B 的来源）。
+   eraFL 的装载序归因另由 `e848c28` 收口。
+   **复验读数（2026-12-13，pin `1543e29f`，两腿当日同源重编）**：
+
+   | port / 档位 | erbc | meta | stmt.idx | manifest | 结论 | 墙钟 |
+   |---|---|---|---|---|---|---|
+   | erafl / `em_ee_1824_v22` | 35,182,840 B | 6,214,524 B | 558,104 B | 214,568 B | 四件逐字节等 | Rust 3.2 s vs Kotlin 16.9 s（5.3x） |
+   | eramaouex / `v24_1824` | 25,758,182 B | 635,948 B | 523,508 B | 33,178 B | 四件逐字节等 | Rust 1.1 s vs Kotlin 7.5 s（6.9x） |
+
+   复验通道 = `python batch\parity_audit.py --only erafl,eramaouex --dual`（`--dual` 本轮新增，见 §9）。
+   两款生产链**早已**走 Rust 腿（`build_all --dry-run` 的 auto 四条全过），本条关掉的是「与 Kotlin
+   仍等」的证明债，不是「至今才切腿」。
+   顺带实测（同批，未登记）：erainschool / erakancolle 四件仍不等（erbc 差 1,596 B / 70 B），
+   属语句族/编码面残差，param-defaults 一处解释不了；rorona 两腿同拒（严格档解析失败）；
+   eramegaten 语料根是 `eraMegaten/data`，本批未跑。
+1. **`%…%` 子词里的未知函数返回型**（编号顺延，原 #2）：`%TR_NAME(ABL,"奉仕精神")%` 在本侧被折 INT，而 `% %`
    要 STR（Kotlin `FormStringTerm.kt:239-244` 同判据，但未知名兜底是 STR）⇒ 整条
    `SET`/`PRINTFORM*` 被丢（akuma 130 / fgok 3 / 裸 yma 2）。收口方向：**只在 `% %` 位置**
    对未知名按 STR 兜底，改前用 akuma 的 130 条做 A/B。
-3. **重复函数定义 → meta 重复 `private-dim`**（2026-12-10 由 eramegaten 抓到，属**产物缺陷**）：
+2. **重复函数定义 → meta 重复 `private-dim`**（编号顺延，原 #3；2026-12-10 由 eramegaten 抓到，属**产物缺陷**）：
    `@EVENTLOAD` 被定义 3 次时 meta 发出两行同名 `private-dim`，`BootMetadata` 读取即抛
    `BootMetaFormatException`（包能编、装不上）。Kotlin 写入侧与 Rust `meta_build.rs` 都要按
    「生效定义胜出」只发一份，并按 `load-warnings` 口径留痕；读取侧的重复校验是**正确**的闸，
-   不许放宽。
+   不许放宽。12-11 整包已含「重复定义私有 `#DIM` 合并」的引擎侧修复，本条待在这条线上复核。
 
 语句族补齐后 `build/erbcc-rs-data/leg-cache.json` 里的旧记录会因 `rust_exe_sha256` 变化自动作废，
 换二进制即自动重试，不用改脚本。
@@ -204,6 +220,9 @@ Rust 不产「重复函数定义」这类 `load-warn`（eraAV 实测 Kotlin 有 
 这是诊断面缺口，不影响 `.erbc`/`.stmt.idx` 与统计读数；要把第三方语料的「四件套逐字节等」
 做实，这一步要么在 Rust 侧补告警产出，要么在验收口径里把 `load-warnings` 段明确豁免。
 eraQueenA+ 5 个函数 / 25 条指令、eratohoymaem 153 条指令的历史差异同样按这条一起收。
+**2026-12-13 补**：erafl（`em_ee_1824_v22`）与 eramaouex（`v24_1824`）的 meta 已含 `load-warnings`
+归因行且与 Kotlin 逐字节等（见 §5.1 表格），说明这条缺口只落在还没被语句族/告警口径覆盖的语料上，
+不再是「登记 8 款都带一段豁免」的全局口径。
 
 ## 6. 复现命令
 
@@ -350,6 +369,16 @@ python batch\redline_check.py --exe <path> --keep   # 换二进制 / 保留产�
 - 三个缓存强制关（`ERBCC_META_SCAN_CACHE` / `ERBCC_PARSE_CACHE` / `ERBCC_DIM_CTX_CACHE`），否则会读到陈旧 meta；
 - 为什么必须固化：红线被改坏过两次，其中一次 lane 自报「不可复现」；实测排除干扰后发现是它自己的改动改变了 eraTW 产物。**任何 erbcc-rs 改动在交给组长前都要跑这条闸**，红了就不许交。
 - 内存：eraTW 全量峰值约 9 GB，先 `Get-Process java | Stop-Process`，必要时重试 2–3 次（OOM 会以 `memory allocation of N bytes failed` 退出）。
+- **「复验登记」与「复验两腿仍等」是两条命令**：`gates.py` 里的 `parity_audit` 只拿**当前**
+  `erbcc.exe` 重编 Rust 腿、比登记 sha —— 它证明的是「Rust 侧没漂」，**证明不了**「与 Kotlin
+  腿仍逐字节等」。后者用 2026-12-13 新增的 `--dual`（同语料再跑一遍 Kotlin 腿，
+  `erbc / meta / stmt.idx / manifest` 四件互比；要 `JAVA_HOME` + `:tools:erbcc:installDist`）：
+
+```powershell
+$env:JAVA_HOME='C:\DSH\jdk17'
+python batch\parity_audit.py --only erafl,eramaouex --dual    # 只验这两款
+python batch\parity_audit.py --dual                            # 全部登记行（staging 仍默认 SKIP）
+```
 
 ## 10. compat 档（degraded 降级臂）：侦察结论 —— **暂不做**，但闸已松开
 
