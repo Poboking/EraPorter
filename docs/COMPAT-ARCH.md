@@ -17,6 +17,55 @@
 
 ---
 
+## 兼容矩阵（引擎档 × 方言 × 在用游戏）
+
+> **快照口径**：本表数字由 `MANIFEST.tsv`（`python batch/manifest.py` 生成）+ 各 `out/<id>/build-result.json`
+> + `ports/<id>/compat.yaml` 汇总；与代码/port 漂移时以这些机器产物为准，再回头修本表。
+
+### 表 1：档位 × 已取证方言分歧（运行期行为）
+
+三 facet 钉死三个**实跑取证**过的引擎分歧；取值与 C# 出处（分叉点本身，非补丁锚）见
+`Kotera/core-vm/src/main/kotlin/com/eratw/port/core/proc/RuntimeCompatibilityProfile.kt:126-130`，
+缺省取值恒等于 eraTW 4.981 实跑口径。档位能力表（函数面 / 行首命令集合）见
+`Kotera/core-vm/src/main/kotlin/com/eratw/port/core/compat/EngineProfileData.kt` 的
+`SNAKE_*` / `EM_EE_*` / `V24_*` 表。
+
+| facet（运行期行为） | `v24_1824` | `em_ee_1824_v22` | `snake_4981`（缺省） |
+|---|---|---|---|
+| 字符串 `>=`/`<=`（`stringCompare`） | `LEGACY_BOTH_LT`（退化成 `<`） | `FIXED` | `FIXED` |
+| `GETNUM` 昵称关键字面（`nicknameKeywords`） | `WITH_NICKNAME_MASTERNAME`（四键同投） | `NAME_CALLNAME_ONLY`（`MASTERNAME` 得 `-1`） | `NAME_CALLNAME_ONLY` |
+| `RELATION` 逆引表是否收 `Mastername`（`relationMastername`） | `INCLUDED`（`RELATION:1:"主人称呼"` 可解析） | `INCLUDED` | `EXCLUDED`（不可解析） |
+| 在用游戏数 | 9 | 7 | 2 |
+
+### 表 2：档位 → 在用游戏 → 适配手段
+
+| id | 游戏 | 引擎档 | 降级切片 | 补丁 | erb 补层 | allowlist |
+|---|---|---|---|---|---|---|
+| akumamaid | eraAkumaMaid | v24_1824 | 11 | 0 | 1 | Y |
+| eraav | eraAV | v24_1824 | 0 | 0 |  |  |
+| eraawt | eraAWT | v24_1824 | 0 | 0 |  |  |
+| erafgok | eraFGOK | v24_1824 | 4 | 0 |  | Y |
+| erainschool | eraInSchool | v24_1824 | 0 | 0 |  |  |
+| erakancolle | eraKanColle | v24_1824 | 0 | 0 |  |  |
+| eramaouex | eraMaouEx | v24_1824 | 0 | 0 |  |  |
+| eraqueenaplus | eraQueenA+ | v24_1824 | 0 | 0 |  |  |
+| eratohoreverse | eratohoReverse | v24_1824 | 0 | 0 |  |  |
+| erafl | eraFL | em_ee_1824_v22 | 0 | 0 |  |  |
+| eramegaten | eraMegaten | em_ee_1824_v22 | 5 | 1 |  | Y |
+| eraocg2 | eraOCG2 | em_ee_1824_v22 | 0 | 0 |  |  |
+| erasqc | eraSQC | em_ee_1824_v22 | 11 | 0 |  | Y |
+| eratk | eratk 魔改版 11.06 | em_ee_1824_v22 | 0 | 1 |  |  |
+| eratohoymaem | eratohoYMAEM | em_ee_1824_v22 | 0 | 8 |  |  |
+| rorona | Rorona | em_ee_1824_v22 | 0 | 1 |  |  |
+| eratwmaou | eratw 魔王改版 | snake_4981 | 0 | 0 |  |  |
+| eratwt4 | eratw 画蛇添足版 4.980 | snake_4981 | 0 | 0 |  |  |
+
+**汇总**：18 款在册；4 款有降级切片共 31 个（akumamaid 11 / erasqc 11 / eramegaten 5 / erafgok 4，
+均有 allowlist 兜底）；4 款带构建期补丁共 11 份（eratohoymaem 8 / eramegaten 1 / eratk 1 / rorona 1）；
+1 款有 erb 补层（akumamaid 的 `COMPAT_TR.ERB`，原生扩展 `TR_NAME`）。
+
+---
+
 ## 2. 三层分离：差异放哪层，是第一个要拍的板
 
 | 层 | 归属 | 表达形式 | 真实例子 | 这一层**不许**放什么 |
@@ -100,7 +149,7 @@ ports/<id>/
       expected_removed_failures: 1
 ```
 
-> 上面是**字段示意**，不是现网在册补丁（当前 15 款 port 的在册补丁数 = 0；见 §9）。
+> 上面是**字段示意**；现网在册补丁见本文开头「兼容矩阵」表 2（当前 18 款中 4 款共 11 份）。
 > patch 文件本体是标准 unified diff，路径写 **ERB 根相对**（如 `a/RORONA/xxx.ERB`），
 > 不要写成 `a/ERB/RORONA/xxx.ERB`（官方模型会按 ERB/ERB/… 找不到文件）。
 

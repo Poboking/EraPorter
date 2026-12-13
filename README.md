@@ -2,6 +2,8 @@
 
 **erATW Pocket 的冻结 fork，外加一套「批量打包工具 + 每游戏 profile」。**
 
+> 其他语言：[English](README_EN.md) / [日本語](README_JA.md)
+
 本仓把 [eratw-pocket](https://github.com/Poboking/eratw-pocket) 的安卓壳层（Compose UI / 资源解包 / 存档 / 音频 / 设置）
 与引擎仓 [Kotera](https://github.com/Poboking/Kotera)（以 `Kotera/` 子模块检出）组合起来，并新增
 `batch/` + `ports/`，用来把多款 era 游戏批量打成**各自独立包名**的 APK。
@@ -22,26 +24,28 @@
 
 18 款游戏，**各自独立包名**（可同时装在同一台手机上，互不覆盖）。每个包都已单独打过一遍模拟器首事件冒烟：装得上、冷启动、进得了正片、能推进、无脚本红字、被测进程无 FATAL。
 
-| 游戏 | 包名 | 体积 | 版本 |
-|---|---|---|---|
-| eraAkumaMaid | `com.eraporter.akumamaid` | 107.5 MiB | 1.0.7+8 |
-| eraAV | `com.eraporter.eraav` | 40.3 MiB | 1.0.4+5 |
-| eraAWT | `com.eraporter.eraawt` | 45.2 MiB | 1.0.3+4 |
-| eraFGOK | `com.eraporter.erafgok` | 78.8 MiB | 1.0.2+3 |
-| eraFL | `com.eraporter.erafl` | 61.7 MiB | 1.0.5+6 |
-| eraInSchool | `com.eraporter.erainschool` | 49.7 MiB | 1.0.2+3 |
-| eraKanColle | `com.eraporter.erakancolle` | 75.1 MiB | 1.0.3+4 |
-| eraMaouEx | `com.eraporter.eramaouex` | 42.3 MiB | 1.0.3+4 |
-| eraMegaten | `com.eraporter.eramegaten` | 220.8 MiB | 1.0.1+2 |
-| eraOCG2 | `com.eraporter.eraocg2` | 194.3 MiB | 1.0.2+3 |
-| eraQueenA+ | `com.eraporter.eraqueena` | 42.5 MiB | 1.0.3+4 |
-| eraSQC | `com.eraporter.erasqc` | 165.8 MiB | 1.0.2+3 |
-| eratohoReverse | `com.eraporter.eratohoreverse` | 45.8 MiB | 1.0.8+9 |
-| eratohoYMAEM | `com.eraporter.eratohoymaem` | 71.6 MiB | 1.0.1+2 |
-| eratw魔王改版 | `com.eraporter.eratwmaou` | 725.6 MiB | 1.0.0+1 |
-| eratw画蛇添足版4.980 | `com.eraporter.eratwt4` | 474.6 MiB | 1.0.0+1 |
-| eratk魔改版11.06 | `com.eraporter.eratk` | 236.7 MiB | 1.0.1+2 |
-| Rorona | `com.eraporter.rorona` | 198.7 MiB | 1.0.2+3 |
+> 下表随 `MANIFEST.tsv` 同步（`python batch/manifest.py` 生成，数字以清单为准）；每包均过模拟器首事件冒烟。
+
+| 游戏 | 包名 | 引擎档 | 体积 | 版本 |
+|---|---|---|---|---|
+| eraAkumaMaid | `com.eraporter.akumamaid` | v24_1824 | 107.5 MiB | 1.0.8+9 |
+| eraAV | `com.eraporter.eraav` | v24_1824 | 40.3 MiB | 1.0.6+7 |
+| eraAWT | `com.eraporter.eraawt` | v24_1824 | 45.2 MiB | 1.0.4+5 |
+| eraFGOK | `com.eraporter.erafgok` | v24_1824 | 78.8 MiB | 1.0.3+4 |
+| eraFL | `com.eraporter.erafl` | em_ee_1824_v22 | 61.7 MiB | 1.0.9+10 |
+| eraInSchool | `com.eraporter.erainschool` | v24_1824 | 49.7 MiB | 1.0.3+4 |
+| eraKanColle | `com.eraporter.erakancolle` | v24_1824 | 75.1 MiB | 1.0.4+5 |
+| eraMaouEx | `com.eraporter.eramaouex` | v24_1824 | 42.3 MiB | 1.0.4+5 |
+| eraMegaten | `com.eraporter.eramegaten` | em_ee_1824_v22 | 220.8 MiB | 1.0.2+3 |
+| eraOCG2 | `com.eraporter.eraocg2` | em_ee_1824_v22 | 194.3 MiB | 1.0.3+4 |
+| eraQueenA+ | `com.eraporter.eraqueena` | v24_1824 | 42.5 MiB | 1.0.4+5 |
+| eraSQC | `com.eraporter.erasqc` | em_ee_1824_v22 | 165.8 MiB | 1.0.3+4 |
+| eratk魔改版11.06 | `com.eraporter.eratk` | em_ee_1824_v22 | 236.7 MiB | 1.0.1+2 |
+| eratohoReverse | `com.eraporter.eratohoreverse` | v24_1824 | 45.8 MiB | 1.0.9+10 |
+| eratohoYMAEM | `com.eraporter.eratohoymaem` | em_ee_1824_v22 | 71.6 MiB | 1.0.2+3 |
+| eratw魔王改版 | `com.eraporter.eratwmaou` | snake_4981 | 725.6 MiB | 1.0.0+1 |
+| eratw画蛇添足版4.980 | `com.eraporter.eratwt4` | snake_4981 | 474.6 MiB | 1.0.0+1 |
+| Rorona | `com.eraporter.rorona` | em_ee_1824_v22 | 198.7 MiB | 1.0.3+4 |
 
 ### 怎么装
 
@@ -117,6 +121,19 @@ sha256/字节数与实物是否一致、PASS 行是否都有 APK（不通过退�
 | `em_ee_1824_v22` | `{"schema":1,"engine":"em_ee","version":"1824+v22+EMv18+EEv57"}` | EM+EE 系列（exe 名含 `+EM`+`+EE`，如 eraSQC） |
 | `snake_4981` | `{"schema":1,"engine":"snake","version":"4.981"}` | eraTW 4.981 / Skia 系列（第三方游戏最后兜底） |
 
+### 兼容矩阵（档位 × 已取证方言分歧）
+
+| 运行期行为 | `v24_1824` | `em_ee_1824_v22` | `snake_4981`（缺省） |
+|---|---|---|---|
+| 字符串 `>=`/`<=` | 退化为 `<` | 修复 | 修复 |
+| `GETNUM(NICKNAME/MASTERNAME, …)` | 可查 | 仅 `NAME`/`CALLNAME`，余者得 `-1` | 仅 `NAME`/`CALLNAME`，余者得 `-1` |
+| `RELATION:1:"主人称呼"` 逆引 | 可解析 | 可解析 | 不可解析 |
+| 在用游戏数 | 9 | 7 | 2 |
+
+三 facet 的取值集合与 C# 出处见 `Kotera/core-vm/src/main/kotlin/com/eratw/port/core/proc/RuntimeCompatibilityProfile.kt:126-130`；
+档位能力表（函数面 / 行首命令）见 `Kotera/core-vm/.../compat/EngineProfileData.kt` 的 `SNAKE_*` / `EM_EE_*` / `V24_*`。
+每游戏的降级切片数、补丁数、erb 补层详表见 [docs/COMPAT-ARCH.md 兼容矩阵](docs/COMPAT-ARCH.md#兼容矩阵)。
+
 `batch/games.tsv` 每行的 `engine_try` 是逗号分隔的回退顺序；`status` 由 build_all 回写 PASS/FAIL，
 失败原因写在 `notes` 的 `run …` 段。
 
@@ -125,7 +142,7 @@ sha256/字节数与实物是否一致、PASS 行是否都有 APK（不通过退�
 - 本仓是「app 仓 + Kotera 子模块」布局，而部分 `devtools/` 脚本按旧单仓路径找 `specs/`。
   `batch/build_all.py` 出包期间会临时把 `<仓根>/specs` 接到 `Kotera/specs`，结束即摘除（不落常驻文件）；
   若 `specs/` 已由人放好则原样使用。出包脚本真被修好后此桥自动变成无害冗余。
-- 默认 `--offline --no-update --allow-debug-sign`：**不上报、不内置更新源**；`--allow-debug-sign` 只是出包脚本的参数名，**不等于用 debug 证书签名**——本批 15 包实测签名证书为发布证书 `CN=eratw-android-port, OU=release, O=eratw-port, C=CN`（`apksigner verify --print-certs` 读数，SHA-256 `e2fad8c6342ca97a…`），仍只适合内测分发。
+- 默认 `--offline --no-update --allow-debug-sign`：**不上报、不内置更新源**；`--allow-debug-sign` 只是出包脚本的参数名，**不等于用 debug 证书签名**——在册 18 包实测签名证书为发布证书 `CN=eratw-android-port, OU=release, O=eratw-port, C=CN`（`apksigner verify --print-certs` 读数，SHA-256 `e2fad8c6342ca97a…`），仍只适合内测分发。
 - 出包期间**不要同机并行其它 Gradle 构建**（会互相拖慢数倍）。
 - 游戏根里的 `.git` / 存档 / 多余文件会被一并考虑进随包资源，发行前建议用干净的玩家树。
 - 签名/版本：第三方包版本线各自从 `1.0.0+1` 起算（`devtools/game-versions.json`），与 eraTW 的包名/版本线互不覆盖。
@@ -136,15 +153,3 @@ sha256/字节数与实物是否一致、PASS 行是否都有 APK（不通过退�
   原作者 Poboking 及贡献者。本仓是 `eratw-pocket@087e9a952` 的冻结 fork。
 - 引擎仓 [Kotera](https://github.com/Poboking/Kotera) 遵循 **MIT**（见 `Kotera/LICENSE`），子模块 pin `1543e29f3a7cf463b66178ca170229d116a23ff1`（`git submodule status` 回读，2026-12-13 上游同步）。
 - 本仓**不包含任何游戏数据**；游戏内容版权归各自原作者，请自行合法获取。
-
----
-
-## English (short)
-
-EraPorter is a frozen fork of eratw-pocket (GPL-3.0) that bundles a batch packaging toolchain for multiple
-era games: each game gets its own Android profile (`ports/<id>/profile.json`, `ports/<id>/engine.config.json`),
-and `python batch/build_all.py` compiles the ERB corpus, builds the APK with the existing
-`devtools/pack_release.py` third-party path, and archives it under `out/<id>/` with sha256 + manifest.
-Requirements: JDK 17, Android SDK, Python 3.10+ with PyYAML, the `Kotera` submodule checked out, and your
-own legally-obtained game data under `C:/game`. This is a one-off frozen project; see FROZEN.md.
-Engine: Kotera (MIT). No game data is included in this repository.
