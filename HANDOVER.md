@@ -1,4 +1,4 @@
-# HANDOVER — EraPorter 长途任务交接（2026-12-11 15:30）
+# HANDOVER — EraPorter 长途任务交接（2026-12-13 更新；原 2026-12-11 15:30）
 
 接手者只需读这一份。所有判据都有可执行命令，别靠记忆。
 
@@ -6,13 +6,21 @@
 
 **17 款 era 游戏全部打包成独立安卓 APK 并发布（v1.1.3，19 资产 / 2 640 MB）；Rust 编译链已换链并对 8 款实行「三件逐字节相等」准入门禁；四条闸全绿；剩 4 项 backlog（都不阻塞发布）。**
 
+### 0.1 2026-12-13 引擎同步（Kotera `5300cf30` → `1543e29f`）
+
+- **来源**：上游 Kotera main `1543e29f`（Merge PR #5 `sync/monorepo-20261211`），含 `fb7523a` 的 12-11 引擎侧整包：core-platform 模块下沉、ABI 35、ManifestCodec `/11` 文案与判据、erbcc-rs 12-11 增量。
+- **本仓改动**：① 子模块 pin 升到 `1543e29f`；② `app/src/main/assets/mod-api-abi-compat.tsv` 补 32–35 四行恒等映射（`ModApi.VERSION` 31→35：`characterRead` / 发现面三件套 / `eraCall` / `characterWrite`+`arrayWrite`，行号照 `ModApi.kt:233-283`）；③ **行为对照基准重采**：`ModImportBehaviorParityTest` 的 `import-behavior-golden.txt` 按新 pin 重采——引擎把 `.assetmap` 写侧 magic 升到 `ERATW-ASSETMAP/2`（新增 `FILE` 路径级覆盖类，读侧 `ACCEPTED_MAGICS` 两版全收），437 行快照里只有 9 条 assetmap digest 变，其余事实一字不差；`BASE_REF` 已登记首采/重采两个提交；④ README / FROZEN / 本文件 pin 同步。**app/platform/mod-host/render-canvas 源码（断言之外）一行未改**——新 face 全部由引擎侧 `ModContextImpl` 装配，壳层只读 `ModApi.VERSION`，编译即通过。
+- **验证读数**：`:app:compileDebugKotlin` BUILD SUCCESSFUL（11m09s，冷态）；`:app:compileDebugUnitTestKotlin` + `:mod-host:test` BUILD SUCCESSFUL（2m53s）；`:app:testDebugUnitTest` **3375 tests / 0 failed / 27 skipped**（6m11s）；`gates.py` 三步 PASS（manifest 5.6s / 对拍 46.1s 7 行成立 / 红线 52.9s，`b4fc959b` / `37865257` / `10889c63` 三件不变）。
+- **关键一点**：对拍与红线是在 `cargo build --release --offline` 用**新源码重编** `erbcc.exe`（2m14s）之后跑的，逐字节仍相等 ⇒ 上游 erbcc-rs 12-11 增量对产物零漂移。
+- **未做**：没有重出 17 个 APK（pin 变更只影响编译链与 mod-api 面，已发资产未动）。要重出时按 §5 `python batch\build_all.py --resume`，再跑冒烟与 `gates.py`。
+
 ## 1. 仓库与远端
 
 | 项 | 值 |
 |---|---|
 | 工作目录 | `C:\DSH\eratw-public\EraPorter`（引擎是子模块 `Kotera/`） |
 | EraPorter 远端 main | `36ce4028f5c49e889bbcd4cfe98338d3bb0850d6` |
-| Kotera 远端 main | `5300cf3019c499e1e084738551383160ad665b2a` |
+| Kotera 远端 main | `1543e29f3a7cf463b66178ca170229d116a23ff1`（2026-12-13 同步；此前 `5300cf30`） |
 | 发布 | `v1.1.3-batch-20261211` = Latest（17 APK + MANIFEST + SMOKE-SUMMARY） |
 | 推送上通道 | **`github.com:443` 在本机不可达**，一律用 `python devtools\gh_api_push.py --repo Poboking/<Repo> --worktree <dir> --branch main [--include-submodules]`（走 api.github.com；`gh` 已登录 Poboking） |
 

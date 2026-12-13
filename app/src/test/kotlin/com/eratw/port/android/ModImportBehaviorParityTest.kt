@@ -667,8 +667,14 @@ class ModImportBehaviorParityTest {
     }
 
     private companion object {
-        /** 基准由重构前的主线提交采集（写进文件头，便于追溯）。 */
-        const val BASE_REF: String = "f9b71172b"
+        /**
+         * 基准由重构前的主线提交采集（写进文件头，便于追溯）。
+         *
+         * 2026-12-13 重采：引擎 pin 5300cf3 → 1543e29 后 `.assetmap` 写侧 magic 升 v2
+         * （`ERATW-ASSETMAP/1` → `/2`，新增 `FILE` 路径级覆盖类），盘面 digest 随之变；
+         * 重采前后 437 行逐行对比只有 9 条 assetmap digest 不同，其余事实一字不差。
+         */
+        const val BASE_REF: String = "f9b71172b（首采）/ 1543e29f（2026-12-13 引擎 pin 重采）"
 
         const val GOLDEN_NAME: String = "import-behavior-golden.txt"
 

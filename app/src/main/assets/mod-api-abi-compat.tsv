@@ -24,7 +24,7 @@
 #   都不满足 compiled > engine，该行永远查不到，写了也是空话。pack-mod 允许 --surface 0 见
 #   tools/modgen/src/main/kotlin/com/eratw/port/modgen/PackModMeta.kt:104，那是「取值从 0 起」
 #   的取值域定义，不是兼容信息。
-# - surface > 24：当前引擎 API 最高 v24（ModApi.kt:182），没有更新的已发布版本可引；新 surface
+# - surface > 35：当前引擎 API 最高 v35（ModApi.kt:285），没有更新的已发布版本可引；新 surface
 #   只能由未来引擎发布时出现，届时补行。
 #
 # 维护：bump ModApi.VERSION 时同一提交在本表补一行「<新版本号><TAB><新版本号>」并注明 KDoc 行号。
@@ -102,3 +102,11 @@
 30	30
 # v31 = 切场景显式信号面 [ModContext.sceneSignal]（SceneSignal.notifySceneChanged），未装配抛 UOE、旧 mod 不调用即不受影响（ModApi.kt:224-230）
 31	31
+# v32 = 角色只读面 [ModContext.characterRead]（CharacterReadApi）+ ModApiCapability.CHARACTER_READ；缺变量抛 IllegalArgumentException、不返哨兵（ModApi.kt:233-243）
+32	32
+# v33 = mod-api 发现面三件套：HookContext.declaredArity / isOmitted、GameStateApi.knownGlobals、EventApi 注册口径（ModApi.kt:245-254）
+33	33
+# v34 = Kotlin → ERB 函数调用面 [ModContext.eraCall]（EraCallApi）+ ModApiCapability.ERA_CALL（ModApi.kt:256-262）
+34	34
+# v35 = 受控写面两条：[ModContext.characterWrite] / [ModContext.arrayWrite] + CHARACTER_WRITE / ARRAY_WRITE + manifest RT2MANIFEST/11 两段授权；同版把 FunctionApi.register / override 恢复为 Unit 旧描述符、新口改名 registerTracked / overrideTracked（ModApi.kt:264-283）
+35	35

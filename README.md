@@ -131,7 +131,7 @@ sha256/字节数与实物是否一致、PASS 行是否都有 APK（不通过退�
 
 - 本仓壳层来自 [eratw-pocket](https://github.com/Poboking/eratw-pocket)，遵循 **GPL-3.0**（见 [LICENSE](LICENSE)），
   原作者 Poboking 及贡献者。本仓是 `eratw-pocket@087e9a952` 的冻结 fork。
-- 引擎仓 [Kotera](https://github.com/Poboking/Kotera) 遵循 **MIT**（见 `Kotera/LICENSE`），子模块 pin `6fffe0e2a4de5b6f15b5dd2c7120e47edd2cfc12`（`git submodule status` 回读）。
+- 引擎仓 [Kotera](https://github.com/Poboking/Kotera) 遵循 **MIT**（见 `Kotera/LICENSE`），子模块 pin `1543e29f3a7cf463b66178ca170229d116a23ff1`（`git submodule status` 回读，2026-12-13 上游同步）。
 - 本仓**不包含任何游戏数据**；游戏内容版权归各自原作者，请自行合法获取。
 
 ---

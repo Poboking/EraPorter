@@ -1,4 +1,4 @@
-# E3-2 导入链行为对照基准（重构前采集：f9b71172b）
+# E3-2 导入链行为对照基准（重构前采集：f9b71172b（首采）/ 1543e29f（2026-12-13 引擎 pin 重采））
 # 生成方式：ModImportBehaviorParityTest 在基准缺失时写盘；改动代码后逐行比对。
 ## case: S01-zip-two-sources
 import[1]:
@@ -26,7 +26,7 @@ import[1]:
 disk: 7 files
   A_HELLO.ERB e95a0884770f522753a72ed571f48ae3f38275fd31a5ebc0ff09ecadb31cc213
   B_EXTRA.ERB d33754fe657013ff0d1ffe2231335fa904633601e6b5e5f62aa6989f0d9a5a52
-  rt2/kojo-79bf3692.assetmap 8c8f6b3b6f5e98cb57f7a17eeb4239231ef942a2890b3e18758277f855726c49
+  rt2/kojo-79bf3692.assetmap 63f73af9228b831160208fa7fcb449a91dadbb15fabfae97836172f84a3dedda
   rt2/kojo-79bf3692.erbm d365fd0d2fd8d3607cca4a0c39d1cf71b3cd3cf64e69ce732a75a7d2bc52a6df
   rt2/kojo-79bf3692.manifest f7bc0d3d2c0a89ffdb8a0f2eceed43e65366cdb2f9e8dc1c19a8cc2028270393
   rt2/kojo-79bf3692.sources 9d86f46ba71fdc1960c6b096f0f20deadd4b0956ffeef93703a91f3883ab7787
@@ -57,7 +57,7 @@ import[1]:
   progress: 
 disk: 6 files
   KOJO_DIRECT.ERB e95a0884770f522753a72ed571f48ae3f38275fd31a5ebc0ff09ecadb31cc213
-  rt2/kojo-b73da095.assetmap 283a68cdb6ce7cb326630568580018914071340ae6809b163cc6c06e0f91792e
+  rt2/kojo-b73da095.assetmap 0b02b6f705f3d983033cc0a15960e157d5da36ffb5721c5eb7ff55cf0cb28dfb
   rt2/kojo-b73da095.erbm d7bd39ad0992bddbf4bcc6a7f83527acfa65dfa1452d16f8586d5d57dbdd1373
   rt2/kojo-b73da095.manifest 4723ae1279bc672262fbf123b607336c3a5f5d983a3948cfe54ecc321736a49c
   rt2/kojo-b73da095.sources c22cd40c628bfcaced56c039210ef25cf367e73b6582adeb6b0cce9dc410e373
@@ -110,7 +110,7 @@ import[2]:
   progress: 
 disk: 6 files
   KOJO_REIMPORT.ERB e95a0884770f522753a72ed571f48ae3f38275fd31a5ebc0ff09ecadb31cc213
-  rt2/kojo-aa169652.assetmap bcecdd0ad090f569137726447fe44d464383a00ca59409df168c0594bbd3d570
+  rt2/kojo-aa169652.assetmap 7de1f217c8dcee06ecac1896d2a454d7c738cb66251b45f62a396fb18039f9b4
   rt2/kojo-aa169652.erbm bc4e7489dc586418e2367ccc46a40958d723ffcd5b23bf40fde87c12a4e58ea3
   rt2/kojo-aa169652.manifest aca3ae005aca7f076988ca5e0c8292da45e43d6e75880166aa157fae70e56853
   rt2/kojo-aa169652.sources b9b7d2455c5db36fa2820544c4f337d788f7e244e18c1f8f7633ff5b2c83b982
@@ -162,7 +162,7 @@ import[1]:
   progress: 
 disk: 6 files
   MIXED.ERB e95a0884770f522753a72ed571f48ae3f38275fd31a5ebc0ff09ecadb31cc213
-  rt2/kojo-eafb164d.assetmap a57f5717b9dc7b3c90280c18450fd95188c0f479ec642edbe90493f5f1469661
+  rt2/kojo-eafb164d.assetmap 47bc479ed87a5a36d0bb8c0a03ec0ae124bd8673bf74a91e50695140d7197c99
   rt2/kojo-eafb164d.erbm c146e89824b7d3e0e91707c31f384efb1421c6828c580f8464daa1158e1cf02b
   rt2/kojo-eafb164d.manifest 28f2bbeb3a9b2cf20ee5687d7a9cb9fd099396f5d8931b59a7179c90fbfe5e5e
   rt2/kojo-eafb164d.sources 91918e2977a26f8d2c6ed035739fc3e27b76c9ad0fbc7020f49ddcd4fee42676
@@ -192,7 +192,7 @@ import[1]:
   detail.codePackOnly: false
   progress: 
 disk: 4 files
-  rt2/kojo-ff5fa603.assetmap dbdab8d84f5b1ff31f33984ac20974e9e6d408ff1021e187846f41505ecaa20b
+  rt2/kojo-ff5fa603.assetmap 9669eea1041d3898a68254078e916cdbace189cc0dcce5d717b56c7a0baea211
   rt2/kojo-ff5fa603.assets/readme.txt 8dcf6aa3a017be4f0617c7873dcd229e10c95815b82e10aac60057a62419b941
   rt2/kojo-ff5fa603.manifest 401cebbbfe4328d01d77d3063e38daff760402fbc5be3f71c9fd5808c5a26f2b
   rt2/kojo-ff5fa603.sources 01ba4719c80b6fe911b091a7c05124b64eeece964e09c058ef8f9805daca546b
@@ -222,7 +222,7 @@ import[1]:
   progress: 
 disk: 6 files
   A_DUP.ERB ad3367dea3c103792e88d8f27ace7a642a9d998e6cfa6fb287587c01d0dda911
-  rt2/kojo-a1046367.assetmap d48aa7da7a8535eba5808fdf6c8a4d3c1be7ea3af21718c8d5c2728258dd9eb1
+  rt2/kojo-a1046367.assetmap 740e34b8ee6d8d636c3d152ca9c04c069785eefdbb738e78d5a2eb39ef9878f6
   rt2/kojo-a1046367.erbm 775f22a3996956c43e2009192d701688c6d9e8479aacdd032cd4ad71642bd1fa
   rt2/kojo-a1046367.manifest 03018f23ce85fa0efb8300180756e2372e941e5e7f3f8bbc677df7c93513f46f
   rt2/kojo-a1046367.sources c6c800ff9ba712533496beafb4b89554f7e2867e06e784c8b5ac5bc6c5f6ece1
@@ -253,7 +253,7 @@ import[1]:
   progress: 
 disk: 7 files
   CHARA_PATCH.ERB e95a0884770f522753a72ed571f48ae3f38275fd31a5ebc0ff09ecadb31cc213
-  rt2/kojo-5cfb8e1a.assetmap d3985b46f625cb83028b9e2b9b716febb27dbeb6cfec3e7b60122b98da4daea5
+  rt2/kojo-5cfb8e1a.assetmap 2e2bff403d005a0a0b1d11ef09154112b48036dab6888de8fcc1ed6c6e8b63df
   rt2/kojo-5cfb8e1a.chara/Chara999.csv 7431d38abbdfc3400c2aed60e7467531e2d890f8d700a0b56cbcf8d2a1173233
   rt2/kojo-5cfb8e1a.erbm f58bd87893ba22b2efcde0718e22e7293e4d3698fd66091f02c91b0afd34058a
   rt2/kojo-5cfb8e1a.manifest 61ed115fb67c05e640c333b6f0e28769b6f2a9594103861dd585f31fe648333b
@@ -349,7 +349,7 @@ import[1]:
   progress: 
 disk: 6 files
   M_KOJO_K99_CRYPTO.ERB cf78f4ea3a88a1243cf7e08bcfb2caa7151cedf0a1bf5a5e1758dcd8d85675d4
-  rt2/kojo-622baa81.assetmap cfe40c8853a4d29382ebe9ef5259f4c55ae8f179fe531815f542b37cb84f6f17
+  rt2/kojo-622baa81.assetmap 4cf88e621487f8d5314b55b40f741755eaa3e3797d622f0a81a3618422f3e819
   rt2/kojo-622baa81.erbm 867d131fc56f767afd66c79b0c59419e6889b16e50ef7a75069d02d6354b6fc5
   rt2/kojo-622baa81.manifest cb134c643560e73fb26e3fd5f819689c7ce01e85910cc7359155b1b86eb240c9
   rt2/kojo-622baa81.sources 3551f4af2a7973ddb5b5687f276a5a6a76983b9f9cf1b27bea52f150bfcc6ff8
@@ -429,7 +429,7 @@ import[1]:
   progress: 
 disk: 6 files
   KOJO_CANCEL3.ERB e95a0884770f522753a72ed571f48ae3f38275fd31a5ebc0ff09ecadb31cc213
-  rt2/kojo-b6c17b74.assetmap 80e367ba50a5cd3a4903de69da05192c328588248fb11b6d17f37428769c27a9
+  rt2/kojo-b6c17b74.assetmap b85360d66390e3025dcd85a4169ca0d71d73fc271be526fdacbbce6e1cfebc33
   rt2/kojo-b6c17b74.erbm 03a504bbebc52d6f1f0f545dcf02602044bdd30954fd00864fd7118b501bb981
   rt2/kojo-b6c17b74.manifest 7288d1a97be8477068183cee96880b319a1f3b70a6f141df9e2eaf4dadd7215e
   rt2/kojo-b6c17b74.sources 1cf5bf44cc8f05da676d780c4eb3c828b6fde326834a909fa8223632520f9c27

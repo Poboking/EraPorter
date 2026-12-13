@@ -5,7 +5,7 @@
 ## 身份
 
 - **fork 自**：`eratw-pocket@087e9a952`（[github.com/Poboking/eratw-pocket](https://github.com/Poboking/eratw-pocket)，GPL-3.0）。
-- **引擎子模块**：`Kotera`，pin `6fffe0e2a4de5b6f15b5dd2c7120e47edd2cfc12`（[github.com/Poboking/Kotera](https://github.com/Poboking/Kotera)，MIT；`git submodule status` 回读值，12-09 引擎同步后）。
+- **引擎子模块**：`Kotera`，pin `1543e29f3a7cf463b66178ca170229d116a23ff1`（[github.com/Poboking/Kotera](https://github.com/Poboking/Kotera)，MIT；`git submodule status` 回读值，2026-12-13 按上游 main 同步：core-platform 下沉、ABI 35、ManifestCodec `/11` 文案收口）。
 - **用途**：给多款 era 游戏批量产出「各自独立包名」的安卓包（`batch/` + `ports/`）。
 - **生命周期**：一次性。打完目标批次即冻结；**不追上游、不 rebase、不长期维护**，上游修复不会自动回流。
 - **分支策略**：只有 `main`（单条 init 提交 + 本批增量），不设 develop/release 线。
