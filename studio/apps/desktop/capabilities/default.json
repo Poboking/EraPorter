@@ -1,0 +1,7 @@
+{
+  "$schema": "../gen/schemas/desktop-schema.json",
+  "identifier": "default",
+  "description": "主窗口只需要核心能力：调用自定义命令 + 收发进度事件。",
+  "windows": ["main"],
+  "permissions": ["core:default"]
+}

@@ -1,0 +1,37 @@
+[workspace]
+resolver = "2"
+members = [
+    "crates/ep-apk",
+    "crates/ep-sign",
+    "crates/ep-toolchain",
+    "crates/ep-game",
+    "crates/ep-cli",
+    "apps/desktop",
+]
+
+# 桌面壳把 base.apk / 内置证书用 include_bytes! 编进 exe，
+# 所以 dev 档也要开优化，否则调试构建能把 6 MB 的东西展开成几十 MB。
+[profile.dev]
+opt-level = 1
+
+[workspace.package]
+version = "0.1.0"
+edition = "2021"
+license = "GPL-3.0-or-later"
+rust-version = "1.80"
+
+[workspace.dependencies]
+sha2 = "0.10"
+flate2 = "1"
+crc32fast = "1"
+rsa = { version = "0.9", features = ["sha2"] }
+rand = "0.8"
+base64 = "0.22"
+serde = { version = "1", features = ["derive"] }
+serde_json = "1"
+
+[profile.release]
+opt-level = "s"
+lto = true
+codegen-units = 1
+panic = "abort"

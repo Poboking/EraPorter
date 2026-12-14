@@ -1,0 +1,16 @@
+[package]
+name = "ep-cli"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+
+[[bin]]
+name = "ep-cli"
+path = "src/main.rs"
+
+[dependencies]
+ep-apk = { path = "../ep-apk" }
+ep-sign = { path = "../ep-sign" }
+ep-toolchain = { path = "../ep-toolchain" }
+ep-game = { path = "../ep-game" }
+serde_json.workspace = true

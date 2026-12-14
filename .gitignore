@@ -41,5 +41,8 @@ out/
 # 批量出包（batch/build_all.py）：APK / 日志 / MANIFEST 都在 out/，日志副拷贝在 batch/logs/
 batch/logs/
 
+# 桌面壳的可下载工具链（devtools/build_toolchain.py 产物；几十 MB，随 release 发，不入库）
+dist/
+
 specs/
 # build_all 的 SpecsBridge 会把 Kotera/specs 复制到仓根供 pack_release 读取，属生成物。

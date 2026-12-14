@@ -1,0 +1,17 @@
+[package]
+name = "ep-desktop"
+version = "0.1.0"
+edition = "2021"
+description = "把本地 era 游戏一键打成 APK 的桌面壳"
+
+[build-dependencies]
+tauri-build = { version = "2", features = [] }
+
+[dependencies]
+tauri = { version = "2", features = [] }
+serde = { version = "1", features = ["derive"] }
+serde_json = "1"
+ep-game = { path = "../../crates/ep-game" }
+ep-apk = { path = "../../crates/ep-apk" }
+ep-toolchain = { path = "../../crates/ep-toolchain" }
+rfd = "0.15"
