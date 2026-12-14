@@ -1,2 +1,5 @@
 /target
 /out
+# 工具链的中间产物（jlink 输出 / installDist 副本）；只有 jre.zip / erbcc.zip 要入库
+/resources/toolchain/jre/
+/resources/toolchain/erbcc-stage/

@@ -111,12 +111,10 @@ function renderToolchain(tc) {
     el.tcHint.textContent = tc.root;
     el.btnTcDl.classList.add("hidden");
   } else {
-    el.tcDot.className = "led need";
-    el.tcText.textContent = "缺少编译器";
-    el.tcHint.textContent = tc.manifest
-      ? "这个游戏还没有编译产物，打包前要先下载编译器（一份精简 JRE + 编译器 jar）。"
-      : "没有找到工具链清单 toolchain.json，只能指定一份本地工具链目录。";
-    el.btnTcDl.classList.toggle("hidden", !tc.manifest);
+    el.tcDot.className = "led ok";
+    el.tcText.textContent = "编译器已内置";
+    el.tcHint.textContent = "第一次打包时自动展开到本地（约 3 秒），之后直接复用。\n" + tc.root;
+    el.btnTcDl.classList.add("hidden");
   }
 }
 
@@ -156,11 +154,6 @@ async function inspect(path) {
 
 async function startBuild() {
   if (!state.input || state.running) return;
-  if (!state.toolchainReady && state.game && !state.game.has_erbc) {
-    logLine("还没有编译器，先去右边准备工具链", "warn");
-    setStatus("缺编译器", "err");
-    return;
-  }
   const req = {
     input: state.input,
     outDir: el.inOut.value.trim(),

@@ -1,0 +1,21 @@
+{
+  "version": "1.0.0",
+  "packages": [
+    {
+      "id": "jre",
+      "kind": "zip",
+      "url": "jre.zip",
+      "mirrors": [],
+      "size": 20140468,
+      "sha256": "57bbcdcf4e02595c7c7472a7936b2cb9c61298a9acd75a6667b2ff41799eedc7"
+    },
+    {
+      "id": "erbcc",
+      "kind": "zip",
+      "url": "erbcc.zip",
+      "mirrors": [],
+      "size": 12701085,
+      "sha256": "e880d0bebf322d7c4496a466f8cb561df3b374e4210e8c4ea92b622c1f3cd8bc"
+    }
+  ]
+}

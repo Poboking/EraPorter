@@ -30,15 +30,12 @@ REPO = Path(__file__).resolve().parent.parent
 KOTERA = REPO / "Kotera"
 INSTALL_DIST = KOTERA / "tools" / "erbcc" / "build" / "install" / "erbcc"
 
-# Kotlin 运行时 + 编译器实际会碰到的模块；少一个就是 ClassNotFound，
-# 多一个只是几十 KB，所以宁可给宽一点。
+# 编译器只在命令行里跑，不碰 AWT / JDBC，模块给到「Kotlin 运行时够用」即可。
+# 每多一个模块就是几百 KB~几 MB 的下载量（java.desktop 一个就 10 MB），所以宁缺勿滥，
+# 缺模块会以 ClassNotFound 立刻炸出来，加回来只改这一行。
 MODULES = [
     "java.base",
     "java.logging",
-    "java.naming",
-    "java.management",
-    "java.desktop",
-    "java.sql",
     "java.xml",
     "jdk.unsupported",
 ]
@@ -71,7 +68,7 @@ def run(cmd: list[str], cwd: Path) -> None:
 
 def main() -> None:
     ap = argparse.ArgumentParser()
-    ap.add_argument("--out", default=str(REPO / "dist" / "toolchain"))
+    ap.add_argument("--out", default=str(REPO / "studio" / "resources" / "toolchain"))
     ap.add_argument("--jdk", default=os.environ.get("JAVA_HOME", ""))
     ap.add_argument("--base-url", default="")
     ap.add_argument("--skip-build", action="store_true")

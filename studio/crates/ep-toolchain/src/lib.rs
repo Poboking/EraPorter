@@ -3,6 +3,10 @@
 //! 为什么要单独一个 crate：慢轨（Kotlin erbcc）需要一份 JRE + 一个 uber-jar，
 //! 这两样不进安装包，首启后台拉。拉的过程中必须能暂停/续传/换镜像/校验，
 //! 这些逻辑跟 APK 打包无关，独立出来才能在 CLI 里单独压测。
+//!
+//! 另有一条**内置**通道（[`install_embedded`]）：字节直接编译进 exe，
+//! 落盘 + 解包就完事，一个字节网络流量都不需要。桌面壳默认走这条。
+
 
 pub mod download;
 pub mod extract;
@@ -171,6 +175,77 @@ pub fn install_all(
         root,
         &Stamp {
             manifest_version: m.version.clone(),
+            installed,
+        },
+    )?;
+    Ok(out)
+}
+
+/// 内置工具链：字节是编译进 exe 的，落盘 + 解包即可，不走网络。
+///
+/// `items` 是 `(id, zip 字节)`，id 决定解包落点 `<root>/unpacked/<id>`。
+/// 已经解好的会跳过（幂等），所以每次打包前无脑调一次也不会重复干活。
+pub fn install_embedded(
+    root: &Path,
+    items: &[(&str, &[u8])],
+    cb: &mut dyn FnMut(&Progress),
+) -> TcResult<Vec<PathBuf>> {
+    std::fs::create_dir_all(root).map_err(|e| format!("建工具链目录失败：{e}"))?;
+    let overall_total: u64 = items.iter().map(|(_, b)| b.len() as u64).sum();
+    let mut overall_done = 0u64;
+    let count = items.len();
+    let mut out = Vec::new();
+    let mut installed: Vec<(String, String)> = Vec::new();
+
+    for (i, (id, bytes)) in items.iter().enumerate() {
+        let total = bytes.len() as u64;
+        let base = Progress {
+            stage: Stage::Prepare,
+            package: (*id).to_string(),
+            index: i,
+            count,
+            package_done: 0,
+            package_total: total,
+            overall_done,
+            overall_total,
+            speed_bps: 0.0,
+            resumed_from: 0,
+        };
+        cb(&base);
+
+        let blob = root.join("blobs").join(format!("{id}.zip"));
+        if let Some(p) = blob.parent() {
+            std::fs::create_dir_all(p).map_err(|e| format!("建缓存目录失败：{e}"))?;
+        }
+        let same = std::fs::metadata(&blob).map(|m| m.len() == total).unwrap_or(false);
+        if !same {
+            std::fs::write(&blob, bytes).map_err(|e| format!("写出内置包失败：{e}"))?;
+        }
+        overall_done += total;
+
+        cb(&Progress {
+            stage: Stage::Extracting,
+            overall_done,
+            package_done: total,
+            ..base.clone()
+        });
+        let dir = root.join("unpacked").join(id);
+        extract::extract_zip(&blob, &dir)?;
+
+        cb(&Progress {
+            stage: Stage::Done,
+            overall_done,
+            package_done: total,
+            ..base.clone()
+        });
+        installed.push(((*id).to_string(), dir.display().to_string()));
+        out.push(dir);
+    }
+
+    write_stamp(
+        root,
+        &Stamp {
+            manifest_version: "embedded".to_string(),
             installed,
         },
     )?;

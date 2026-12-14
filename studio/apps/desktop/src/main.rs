@@ -14,6 +14,10 @@ use tauri::{AppHandle, Emitter, Manager};
 const BASE_APK: &[u8] = include_bytes!("../../../resources/base/base.apk");
 const KEY_DER: &[u8] = include_bytes!("../../../resources/keys/eraporter.key.der");
 const CERT_DER: &[u8] = include_bytes!("../../../resources/keys/eraporter.crt.der");
+/// 慢轨编译器也一起内置：一份精简 JRE + erbcc（含编译器源码树）。
+/// 代价是 exe 大 31 MB，换来「第一次点打包就能用」，一个字节都不用联网。
+const TC_JRE: &[u8] = include_bytes!("../../../resources/toolchain/jre.zip");
+const TC_ERBCC: &[u8] = include_bytes!("../../../resources/toolchain/erbcc.zip");
 
 fn appdata() -> PathBuf {
     std::env::var("LOCALAPPDATA")
@@ -356,6 +360,36 @@ async fn start_build(app: AppHandle, req: BuildReq) -> Result<(), String> {
             base_apk: base_file,
             ..opts
         };
+
+        // 内置工具链：第一次真正要编译时展开一次（几秒），以后直接命中
+        let tc_root = toolchain_root();
+        if !toolchain_ready(&tc_root) {
+            let _ = app2.emit(
+                "build-progress",
+                ProgressDto {
+                    phase: "toolchain".into(),
+                    message: "展开内置编译器（只需一次）".into(),
+                    elapsed: 0,
+                    fraction: 0.02,
+                },
+            );
+            let mut tcb = |p: &ep_toolchain::Progress| {
+                let _ = app2.emit(
+                    "build-progress",
+                    ProgressDto {
+                        phase: "toolchain".into(),
+                        message: format!("展开内置编译器 · {} ({}/{})", p.package, p.index + 1, p.count),
+                        elapsed: 0,
+                        fraction: 0.02 + 0.06 * p.fraction(),
+                    },
+                );
+            };
+            let items: [(&str, &[u8]); 2] = [("jre", TC_JRE), ("erbcc", TC_ERBCC)];
+            if let Err(e) = ep_toolchain::install_embedded(&tc_root, &items, &mut tcb) {
+                let _ = app2.emit("build-error", e);
+                return;
+            }
+        }
 
         let emit = app2.clone();
         let mut cb = move |p: ep_game::Progress| {
