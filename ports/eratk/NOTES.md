@@ -305,3 +305,17 @@ sha `a9d35009…`），旧侧车缺的九条技能私有 `#DIM` 一路活到 `RA
 多款移植包同屏分发时不再混淆。
 
 **分发新规**：dufs 只放 APK，**不再上传 `.sha256.txt`**；每次出包顺手删掉该游戏的老包。
+## 8. 2026-12-15 正式包 1.0.9+10
+
+- 出包：`python batch/build_all.py --only eratk` → PASS（447 s），
+  `out/eratk/eratk-1.0.9+10-81f0ac1-dirty-full-f6cefe67.apk`（248,257,429 B，
+  sha256 `f6cefe67c180d23fd4278935b984c803fa56b62f3fb2001ed56f4e7f3df612a0`）。
+- 体检：`program_sha256_match=true`（`a9d35009…` 声明=实测）、`bytes_config_match=true`、冒烟 pass。
+- 实跑（AVD `eratw_api34`，覆盖安装）：冷启动 `rows=49 cols=170 lineH=22.0 font=22.0`，标题页整页图 +
+  版本三行 + 四按钮全部正确、右栏缺省收起、无 `FATAL EXCEPTION`。
+- **自愈实测**：手动把盘上 `program.meta` 末字节改掉（sha `2e945ba3…` ≠ 随包 `b6f65ef0…`）→ 重启，
+  日志 `产物自愈完成：产物对已按随包重装（4 个文件 108 MiB）`，盘上 sha 回到 `b6f65ef0…`；
+  再启一次 `产物核对通过：随包=b6f65ef0 盘上=b6f65ef0`、`update/artifact-provenance.txt` 落盘后不再动盘。
+  §7 的病根由此闭环（旧安装不必卸载重装）。
+- 分发：dufs 只留 `eratk-1.0.9+10-81f0ac1-dirty-full-f6cefe67.apk` + 别名
+  `【安卓移植】eratk魔改版11.06 v1.0.9.apk`；1.0.8+9 两份老包已删；**不上传 `.sha256.txt`**。
