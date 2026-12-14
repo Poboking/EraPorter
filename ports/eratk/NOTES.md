@@ -247,3 +247,22 @@ SYSTEM/PASS_CHARA/PASS_CHARA.ERB:933  #DIM SKILL_ID_SLOT保存 / SKILL_NO_SLOT�
 
 **未做**：erten / eramaker 线未回验 `isPageBackdrop` 的影响面（判据只在「≥ 半屏」时生效，
 那类图在任何一条线上本来就是铺底图）。
+
+## 6. 2026-12-15 正式包 1.0.8+9
+
+- 出包：`python batch/build_all.py --only eratk` → PASS（365 s），
+  `out/eratk/eratk-1.0.8+9-f2901fe-dirty-full-459fbc0a.apk`（248,250,410 B，
+  sha256 `459fbc0aebac088b66f7a97d2b99925ebddff5f47ac97e2e42720237597f1e21`）。
+- 体检：1479 条目 · 本地头全有效 · `resources.arsc` STORED+4B 对齐 · v2 签名块在位 ·
+  签名章 `CN=eratw-android-port` 与 `PINNED_RELEASE_SHA256` 一致。上报按第三方通道惯例
+  `--offline`（这类包只作内测/分发，不回传崩溃）。
+- 实跑：AVD `eratw_api34` 冷启动 `rows=49 cols=170 lineH=22.0 font=22.0`，标题页整页图
+  + 版本行 + 四按钮全部正确、右栏缺省收起，无 `FATAL EXCEPTION`。
+- 分发：dufs（`http://192.168.0.122:5000/`）根目录已放同名包 +
+  `【安卓移植】eratk魔改版11.06 v1.0.8.apk` 别名，各带 `.sha256.txt`。
+- 排障留痕（下一轮别再踩）：本轮前两次出包都倒在 `:tools:erbcc:compileCorpus` 的
+  `NoClassDefFoundError` / `Could not close incremental caches`。根因是**两个 build_all
+  并发**（另一路在出 eratohorse-r9a）+ Kotlin 增量缓存被写坏：`core-vm/build/classes/kotlin/main`
+  整目录消失、`build/kotlin/compileKotlin/.../lookups.tab` 报 registration 冲突。
+  处置 = `gradlew --stop` + 删掉所有 `build/kotlin` 缓存 + `:core-vm:jar --rerun-tasks`，
+  并且**等另一路出完包再开工**（本轮 23:57 起独占、365 s 一次过）。
