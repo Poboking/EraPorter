@@ -1114,7 +1114,13 @@ class MainActivity : ComponentActivity() {
         attachGestures()
         reloadMacros()
         // 右侧选项栏的可见状态跨会话记忆（螺旋图标切换，见 ShellUi.SpiralToggle）。
-        shell.railVisible = UiPrefs.optionRailVisible(this)
+        // 整页适配档（`ShellBrand.fitGameWindow`：PC 尺寸语料，eratk 1600×900 / 49 排）缺省
+        // **收起** —— 那种画面自己把按钮画在画布上，20:9 机器上右栏会盖掉画面右侧约 1/4
+        // （2026-12-14 用户报「图看不到 / 显示错位」的第三处现场）。偏好一旦写过就以偏好为准。
+        shell.railVisible = UiPrefs.optionRailVisible(
+            this,
+            default = if (ShellBrand.fitGameWindow(this)) false else UiPrefs.DEFAULT_OPTION_RAIL,
+        )
         // 选项按钮大小档（设置页）：只影响壳层几何，镜像进来供右栏取用。
         shell.railButtonSize = UiPrefs.railButtonSize(this)
         // 右栏布局模式/每行枚数/常用置顶（2026-11-11）：同样只影响壳层摆法，镜像进壳层。

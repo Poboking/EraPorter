@@ -12,6 +12,7 @@ import android.content.Context
 internal object ShellBrand {
     private const val DEFAULT_GAME_NAME = "eraTW"
     private const val MODE_BASIC = "basic"
+    private const val VALUE_TRUE = "true"
 
     /** 配置文件指定的游戏名；基础教程用它替换所有 eraTW 语料专名。 */
     fun gameName(context: Context): String =
@@ -28,4 +29,12 @@ internal object ShellBrand {
     /** 第三方包默认走中性基础教程；eraTW 无配置时走原七页。 */
     fun useBasicTutorial(context: Context): Boolean =
         context.getString(R.string.shell_tutorial_mode) == MODE_BASIC
+
+    /**
+     * 整页适配（`profile.json` 的 `fitWindow`）：语料按自己的窗口尺寸画的整页排版
+     * （eratk 的标题页 / 剧本表 / 势力图）要整页可见，字号就得压到「语料窗口行数」排得下。
+     * 缺省 false ⇒ View 收 `applyFitGameRows(0)`，版面与引入本档前逐值相同。
+     */
+    fun fitGameWindow(context: Context): Boolean =
+        context.getString(R.string.shell_fit_window) == VALUE_TRUE
 }

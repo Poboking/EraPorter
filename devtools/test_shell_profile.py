@@ -48,6 +48,7 @@ def main() -> int:
         "gameName": "eratohoReverse", "appLabel": "Reverse",
         "loadingHeadline": "HEAD", "loadingDetail": "DETAIL", "tutorialMode": "full",
         "applicationId": "com.example.reverse", "versionName": "2.1.0", "versionCode": 7,
+        "fitWindow": False,
     })
     check("包名缺省按 gameName 派生",
           minimal["applicationId"] == "com.eratw.port.eratohoreverse")
@@ -80,6 +81,12 @@ def main() -> int:
     plain = shell_profile.gradle_args(minimal)
     check("版本缺省不投影（交给账本）",
           not any(a.startswith("-PeratwVersion") for a in plain))
+    check("整页适配缺省不投影（eraTW 线零干扰）",
+          not any(a.startswith("-PeratwFitWindow") for a in plain))
+    fit = shell_profile.gradle_args(dict(full, fitWindow=True, versionName=None, versionCode=None))
+    check("整页适配开时投影 -P",
+          "-PeratwFitWindow=true" in fit and all(a.startswith("-Peratw") for a in fit))
+    rejects("fitWindow 非布尔判红", {"schema": 1, "gameName": "g", "fitWindow": "yes"})
 
     # 归档名跟随语料（SHELL-PROFILE 附带）：第三方包不许再顶着 eratw- 前缀。
     check("归档前缀取壳层 gameName", shell_profile.artifact_stem(full) == "eratohoReverse")

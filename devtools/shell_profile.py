@@ -25,6 +25,9 @@
   新游戏从 1.0.0+1 起算；显式给了就以配置为准（账本仍按出包结果继续抬号）。
 - `tutorialMode` 只有 `full`（eraTW 原七页）与 `basic`（中性基础功能介绍），
   给壳层配置时缺省 `basic`。
+- `fitWindow`（boolean，缺省 false）：整页适配 —— 语料照自己的窗口尺寸画的整页排版
+  （eratk 的标题页 / 剧本表 / 势力图）要整页可见，字号压到「语料窗口行数」排得下。
+  只有 true 才投影 Gradle 属性；eraTW 线不写这一位，版面与引入本档前逐值相同。
 - 未知字段、空串、换/控制字符、非法 mode / 包名 / 版本号一律 [ShellProfileError]。
 
 无配置时 [gradle_args] 返回空表 —— 这是 eraTW 零干扰的早退本体。
@@ -40,7 +43,7 @@ import unicodedata
 SCHEMA_VERSION = 1
 ALLOWED_KEYS = (
     "schema", "gameName", "appLabel", "loadingHeadline", "loadingDetail", "tutorialMode",
-    "applicationId", "versionName", "versionCode",
+    "applicationId", "versionName", "versionCode", "fitWindow",
 )
 TUTORIAL_MODES = ("full", "basic")
 MAX_FIELD_CHARS = 120
@@ -98,6 +101,10 @@ def validate_profile(raw, source: str = "") -> dict:
         raise ShellProfileError(
             f"壳层配置{where}的 tutorialMode 必须是 {list(TUTORIAL_MODES)} 之一，实际 {mode!r}")
     app_id = _require_text(raw, "applicationId", where, required=False)
+    fit_window = raw.get("fitWindow", False)
+    if not isinstance(fit_window, bool):
+        raise ShellProfileError(
+            f"壳层配置{where}的 fitWindow 必须是 true/false，实际 {fit_window!r}")
     if app_id is None:
         app_id = default_application_id(game_name)
         if not app_id:
@@ -126,6 +133,7 @@ def validate_profile(raw, source: str = "") -> dict:
         "loadingDetail": detail,
         "tutorialMode": mode,
         "applicationId": app_id,
+        "fitWindow": fit_window,
         "versionName": version_name,
         "versionCode": version_code,
     }
@@ -157,6 +165,9 @@ def gradle_args(profile: dict | None) -> list:
         f"-PeratwTutorialMode={profile['tutorialMode']}",
         f"-PeratwApplicationId={profile['applicationId']}",
     ]
+    # 整页适配：只有显式开（true）才投影；关 = 不投影，Gradle 侧缺省空串 ⇒ 与改动前逐字相同。
+    if profile.get("fitWindow"):
+        args.append("-PeratwFitWindow=true")
     # 版本号由版本账本解析后回填（显式配置优先）；两者都缺时交给 Gradle 缺省（eraTW 线）。
     if profile.get("versionName"):
         args.append(f"-PeratwVersionName={profile['versionName']}")

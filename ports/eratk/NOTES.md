@@ -203,3 +203,47 @@ SYSTEM/PASS_CHARA/PASS_CHARA.ERB:933  #DIM SKILL_ID_SLOT保存 / SKILL_NO_SLOT�
 - 交互：点 `[重新開始]` → 剧本选择页（`eratk-fix1-c1.png`），该页的整页图（摊开的书）
   同样从「全黑」变成正常铺底，文字在其上 ⇒ 命中同一根因的第二处现场。
 - `logcat` 无 `FATAL EXCEPTION`，pid 存活。
+
+## 5. 2026-12-14 第三轮：整页适配（字号跟着语料窗口行数走）+ 整页图不进溢出趟
+
+**现象**（用户报「图片过大 ⇒ 部分图片看不到、显示错位」，并给了 PC 三张基准图：
+标题页 / 剧本选择页 / 势力地图）
+
+- 修前真机读数 `rebuildScreen rows=33 cols=136 lineH=32 font=32 contentH=1080`：
+  语料窗口 171 列 × 49 排（`emuera.config`：1600×900、字号 18、行高 18），端口只有
+  136 列 × 33 排 ⇒ **45 排的标题页被切**（上沿与 `ERATOHOK` logo 只剩半截）、
+  **136 列比 171 列少 35 列** ⇒ 剧本选择页右栏文字被右侧快捷浮层压住。
+  两条抱怨同一个根因：**字号没跟行数走**（列数守护反推出 32px）。
+
+**修法一（整页适配）**
+
+- `ScreenLayout.resolve(..., fitGameRows)`：算出字号后、列数守护**之前**插「2.5 整页适配」：
+  `byRows = heightPx / (fitGameRows × ratio)` 递减复核（`rowsFor` 与实际解算逐值同形），
+  只压不抬。eratk 取 `fitGameRows = 49` ⇒ 字号 32→22，**49 排 × 170 列**。
+- 行数从 `emuera.config` 的窗口高推：`GameHost.applyBootFontMetrics` 里
+  `(effective.windowY - lineHeight) / fontSize`，由 `ports/eratk/profile.json` 的
+  `"fitWindow": true` 开关（`ShellBrand.fitGameWindow`；eratw 线缺省关，零干扰）。
+
+**修法二（层序）：整页图不能当「溢出部件」铺在文字之后**
+
+- 整页适配后图完整了，但**版本行与四个画布按钮被图盖住**：`drawTextPasses` 第二趟按
+  `GraphicGeometry.escapesLine`（纵盒越出自己那一行 ⇒ 溢出部件）把这张 924px ≈ 43 排的图
+  排到所有文字之后。
+- 原版判据不在「行盒」上：`ConsoleEscapedParts.GetPartsInRange:128` 只收**锚行落在可视
+  行区间之外**的部件，且 `EmueraConsole.cs:1858-1872` 那些行是**先**铺、可见文字在后
+  ⇒ PC 上整页图在文字之下。
+- 端口不整体翻（第二趟是 eratw「历史里的动图被文本覆盖」那笔修复的支点），只加一刀：
+  `GraphicGeometry.isPageBackdrop`（纵盒 ≥ 画布高 × 0.5 的位图段）⇒ **留在第一趟按行序铺**。
+  语料两簇分得很开：eratk 整页图 ≈ 0.86 屏，eratw 口上图/按钮图 < 0.2 屏。
+  `InkPainter`（桌面预览）接同一判据。
+
+**读数**
+
+| 项 | 修前 | 修后 |
+|---|---|---|
+| 真机版面 | 33 排 × 136 列 / 字号 32 | **49 排 × 170 列 / 字号 22** |
+| Kotera `:render` 测试 | 1411 | **1415**（`ScreenLayoutTest` +4、`AnimeEscapePaintOrderTest` +3，0 失败） |
+| 新包 | 1.0.4+5 | `out/eratk/eratk-1.0.6+7-*.apk` |
+
+**未做**：erten / eramaker 线未回验 `isPageBackdrop` 的影响面（判据只在「≥ 半屏」时生效，
+那类图在任何一条线上本来就是铺底图）。

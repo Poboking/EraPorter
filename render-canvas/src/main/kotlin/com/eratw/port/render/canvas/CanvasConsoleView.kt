@@ -249,6 +249,16 @@ class CanvasConsoleView @JvmOverloads constructor(
      */
     private var sourceWindowHeightScriptPx: Int = 0
 
+    /**
+     * 整页适配的可见行数（`(WindowY - LineHeight) / FONT SIZE` 的脚本读数；0 = 关）。
+     *
+     * 语料照自己的窗口画的整页图（eratk 的标题页 / 剧本表 / 势力图）在 33 行窗口里只能露出
+     * 中间一截：图被切、按钮压在图外的位置。>0 时字号压到「这么多行刚好排得下」
+     * （见 [ScreenLayout.resolve] 的 `fitGameRows`），文字与图等比缩小、页内构图逐值保持。
+     * 与窗口宽同一条装配链：必须在会话构造前灌入（[applyFitGameRows] 会重解版面）。
+     */
+    private var fitGameRows: Int = 0
+
     /** 最近一次 [resolveFor] 的客户区宽（设备 px，[ScreenLayout.layoutWidthPx] 的存储）。 */
     private var resolvedLayoutWidthPx: Int = 0
 
@@ -271,6 +281,25 @@ class CanvasConsoleView @JvmOverloads constructor(
         if (font == sourceFontPixelSize && line == sourceLineHeight) return
         sourceFontPixelSize = font
         sourceLineHeight = line
+        if (width > 0 && height > 0) {
+            rebuildScreen(width, height)
+        } else {
+            applyMetrics(resolveFor(0, 0).metrics)
+        }
+    }
+
+    /**
+     * 整页适配：告诉 View「语料窗口一页有多少行」，字号随之压到整页排得下为止。
+     *
+     * 必须在会话构造前调用（同 [applySourceFontMetrics]）：字号变了列数跟着变，
+     * 晚于会话构造会让核心折行宽与屏上列数分成两把尺。0/负数 = 关（与改动前逐值相同）。
+     *
+     * @param rows 语料窗口可见行数（脚本读数，含 `(WindowY - LineHeight) / FONT SIZE` 的取整）
+     */
+    fun applyFitGameRows(rows: Int) {
+        val next = rows.coerceAtLeast(0)
+        if (next == fitGameRows) return
+        fitGameRows = next
         if (width > 0 && height > 0) {
             rebuildScreen(width, height)
         } else {
@@ -508,6 +537,7 @@ class CanvasConsoleView @JvmOverloads constructor(
                 configLineHeightPx = sourceLineHeight,
                 minColumns = minColumns,
                 fontScale = fontScale,
+                fitGameRows = fitGameRows,
             )
             publishLayoutGeometry(layout, contentHeight)
             return layout
@@ -615,6 +645,7 @@ class CanvasConsoleView @JvmOverloads constructor(
         windowWidthPx = windowWidthPx,
         windowHeightPx = windowHeightPx,
         contentMarginPx = contentMarginPx,
+        fitGameRows = fitGameRows,
     )
 
     /** 应用新度量；字号/行高变了就整链作废缓存（原因见下）。 */
@@ -1476,6 +1507,17 @@ class CanvasConsoleView @JvmOverloads constructor(
     private fun escapesLine(cmd: DrawCmd): Boolean {
         val g = cmd.graphic ?: return false
         return GraphicGeometry.escapesLine(g, fontPixelSize.toInt(), lineHeightPx)
+    }
+
+    /**
+     * 这条命令的图形是不是**整页铺底**的那张图（见 [drawTextPasses] 的「整页背景图不进第二趟」）。
+     *
+     * 判据在纯 JVM 侧：[GraphicGeometry.isPageBackdrop]（纵盒 ≥ 画布高一半），这里只把
+     * 命令的图形段和画布高递进去 —— 与 [escapesLine] 一样，算式只有一处、单测盯得住。
+     */
+    private fun isPageBackdrop(cmd: DrawCmd, canvasHeightPx: Float): Boolean {
+        val g = cmd.graphic ?: return false
+        return GraphicGeometry.isPageBackdrop(g, canvasHeightPx)
     }
 
     /**
@@ -4350,6 +4392,15 @@ class CanvasConsoleView @JvmOverloads constructor(
      *
      * 抽成方法只是为了给 [CbgDrawOrder.merge] 的 [CbgDrawOrder.Step.Text] 一个落笔点，
      * 遍历序、行闸、`escapesLine` 判据全部与抽出前逐字节相同。
+     *
+     * ## 整页背景图不进第二趟（2026-12-14）
+     *
+     * 判据「纵盒越出自己那一行」对**行内立绘/动图**成立（`:1858-1872` 的溢出部件），但对
+     * 「整页铺底」的那种图不成立：eratk 的标题页把一张 42 排高的图锚在第 2 排
+     * （`ERB/SYSTEM/NEWGAME.ERB:15`，脚本注释写明「落地铺满整屏，画在文字下层」），
+     * 原版 50 排窗口里它按**行序**先落笔，后面的版本行/菜单框盖在它上面。若按溢出部件
+     * 放到第二趟，这张图会把整页文字全部盖掉 —— 比「图不见」更糟。所以「纵盒 ≥ 画布高一半」
+     * 的图一律按行序铺（[isPageBackdrop]），仍然留在第一趟里。
      */
     private fun drawTextPasses(
         target: Canvas,
@@ -4368,6 +4419,7 @@ class CanvasConsoleView @JvmOverloads constructor(
         // 画，图会压在文字之上，整页菜单与版本行全部被盖掉（比「图不见」更糟）。
         // 画布外的文本段照旧由 [drawCmd] 的可见性闸挡掉（像素本来也会被 clip）。
         val contentTop = paddingTop.toFloat()
+        val canvasHeightPx = (height - paddingTop - paddingBottom).coerceAtLeast(0).toFloat()
         for (cmd in frameCmds) {
             val row = cmd.row
             if (row < 0 || row >= layout.tops.size) continue
@@ -4378,7 +4430,7 @@ class CanvasConsoleView @JvmOverloads constructor(
             )
         }
         for (cmd in frameCmds) {
-            if (escapesLine(cmd)) continue
+            if (escapesLine(cmd) && !isPageBackdrop(cmd, canvasHeightPx)) continue
             val row = cmd.row
             if (row < 0 || row >= layout.tops.size) continue
             if (layout.tops[row] + layout.heights[row] <= contentTop) continue
@@ -4388,7 +4440,7 @@ class CanvasConsoleView @JvmOverloads constructor(
             )
         }
         for (cmd in frameCmds) {
-            if (!escapesLine(cmd)) continue
+            if (!escapesLine(cmd) || isPageBackdrop(cmd, canvasHeightPx)) continue
             val row = cmd.row
             if (row < 0 || row >= layout.tops.size) continue
             if (layout.tops[row] + layout.heights[row] <= contentTop) continue

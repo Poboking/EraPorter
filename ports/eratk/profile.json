@@ -5,5 +5,6 @@
   "applicationId": "com.eraporter.eratk",
   "loadingHeadline": "― eratk魔改版11.06 ―",
   "loadingDetail": "正在准备 eratk魔改版11.06…",
-  "tutorialMode": "basic"
+  "tutorialMode": "basic",
+  "fitWindow": true
 }

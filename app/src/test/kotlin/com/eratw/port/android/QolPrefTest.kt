@@ -131,6 +131,23 @@ class QolPrefTest {
         assertTrue(UiPrefs.DEFAULT_DISABLE_BAD_APPLE)
     }
 
+    /**
+     * 整页适配档（eratk：PC 尺寸画面、按钮画在画布上）把右栏缺省值改成**收起**：
+     * `readOptionRail` 的 `default` 参数只在键不存在时生效，写过偏好的一律以偏好为准
+     * —— 否则玩家手点一次「开着」会在下次冷启动被默默翻回去。
+     */
+    @Test
+    fun `选项栏缺省值可由档位改写成收起，但不覆盖已存的偏好`() {
+        val sp = FakeSharedPreferences()
+        assertFalse("键不存在时吃传入的缺省", UiPrefs.readOptionRail(sp, default = false))
+        assertTrue("同一份空偏好按老缺省仍是开", UiPrefs.readOptionRail(sp))
+
+        UiPrefs.writeOptionRail(sp, true)
+        assertTrue("写过开就以开为准", UiPrefs.readOptionRail(sp, default = false))
+        UiPrefs.writeOptionRail(sp, false)
+        assertFalse("写过关就以关为准", UiPrefs.readOptionRail(sp, default = true))
+    }
+
     @Test
     fun `列数守护 关→开→关 双向回读`() {
         val sp = FakeSharedPreferences()

@@ -270,6 +270,11 @@ val shellLoadingHeadline = providers.gradleProperty("eratwLoadingHeadline").orNu
 val shellLoadingDetail = providers.gradleProperty("eratwLoadingDetail").orNull ?: ""
 val shellTutorialMode = providers.gradleProperty("eratwTutorialMode").orNull
     ?.takeIf { it in setOf("full", "basic") } ?: "full"
+// 整页适配（`profile.json` 的 `fitWindow`）：第三方语料照自己的窗口画的整页排版
+// （eratk 的标题页 / 剧本表 / 势力图）在手机行数下会被切，开了就把字号压到语料窗口行数排得下。
+// 缺省空串 = 关，eraTW 线与引入本档前逐值相同。
+val shellFitWindow = providers.gradleProperty("eratwFitWindow").orNull
+    ?.takeIf { it == "true" } ?: ""
 val updateMirrorsRaw: String = providers.gradleProperty("eratwUpdateMirrors").orNull
     ?: providers.environmentVariable("ERATW_UPDATE_MIRRORS").orNull
     ?: ""
@@ -468,6 +473,7 @@ android {
         resValue("string", "shell_loading_headline", shellLoadingHeadline)
         resValue("string", "shell_loading_detail", shellLoadingDetail)
         resValue("string", "shell_tutorial_mode", shellTutorialMode)
+        resValue("string", "shell_fit_window", shellFitWindow)
 
         resValue("string", "eratw_report_endpoint", reportEndpointRaw)
         resValue("string", "eratw_report_token", reportTokenRaw)

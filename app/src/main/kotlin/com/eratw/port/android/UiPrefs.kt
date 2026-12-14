@@ -788,16 +788,24 @@ object UiPrefs {
      * 右侧选项栏是否展开（螺旋图标控制）；缺省 [DEFAULT_OPTION_RAIL]（开）。
      *
      * 存的是「上次退出时的可见状态」：真机上一旦关掉，下次进游戏不会被自动弹回。
+     *
+     * @param default 该档游戏的缺省值（键不存在时才用；显式写过偏好的一律以偏好为准）。
+     *   整页适配档（`ShellBrand.fitGameWindow`，PC 尺寸语料如 eratk）传 `false`：
+     *   画面本身就是 1600×900 的整页版式、按钮画在画布上，右栏一开就压在画面右侧
+     *   （20:9 机器上盖掉约 1/4 宽），玩家点螺旋图标随时能拉出来。
      */
-    fun optionRailVisible(context: Context): Boolean = readOptionRail(prefs(context))
+    fun optionRailVisible(context: Context, default: Boolean = DEFAULT_OPTION_RAIL): Boolean =
+        readOptionRail(prefs(context), default)
 
     /** 写右侧选项栏可见状态。 */
     fun setOptionRailVisible(context: Context, visible: Boolean) =
         writeOptionRail(prefs(context), visible)
 
     // 与 LIVE-REFLOW 同款的 internal read/write 层：纯 JVM 可注入测试桩，公开函数只做接线。
-    internal fun readOptionRail(sp: SharedPreferences): Boolean =
-        sp.getBoolean(KEY_OPTION_RAIL, DEFAULT_OPTION_RAIL)
+    internal fun readOptionRail(
+        sp: SharedPreferences,
+        default: Boolean = DEFAULT_OPTION_RAIL,
+    ): Boolean = sp.getBoolean(KEY_OPTION_RAIL, default)
 
     internal fun writeOptionRail(sp: SharedPreferences, visible: Boolean) {
         sp.edit().putBoolean(KEY_OPTION_RAIL, visible).apply()

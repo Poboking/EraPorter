@@ -800,6 +800,17 @@ class GameHost(
                 0
             }
         view.applySourceWindowMetrics(wiredWidth, 0)
+        // 整页适配（SHELL-PROFILE 的 `fitWindow`）：语料照自己的窗口（1600×900 / 字号 18）画的
+        // 整页图与 ASCII 图，在「守护 136 列」压出来的 33 行窗口里只能露出中间一截。开了这一档，
+        // 就把语料窗口的可见行数 `(WindowY - LineHeight) / FONT SIZE` 交给 View 当字号上限
+        // —— 字号压到整页排得下为止，文字与 `height%×字号` 的图等比缩小、页内构图不变。
+        // 关这一档（缺省，eraTW 线）**一行都不走**：`applyFitGameRows(0)` 与改动前逐值相同。
+        val fitRows = if (ShellBrand.fitGameWindow(view.context) && effective.fontSize > 0) {
+            ((effective.windowY - effective.lineHeight).coerceAtLeast(0)) / effective.fontSize
+        } else {
+            0
+        }
+        view.applyFitGameRows(fitRows)
         // CONTRACT-RT2-CFG16B：同一次读取把「链后 store + 原始条目表」一并装进快照。
         // `GameSession` 直接消费这两样（不再自读 `configOverrides`、不再 `applyChainTo` 自建链），
         // 于是「View 看到的字号」与「会话生效条目/原始条目」只剩一次读盘。
