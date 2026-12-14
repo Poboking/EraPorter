@@ -4,7 +4,7 @@
 
 # EraPorter
 
-**18 era games, each in its own Android package.**
+**Turn any era game into an Android APK — in one click.**
 
 <sub>Side by side on one phone · no emulator · a frozen fork of eratw-pocket (batch packager + per-game profiles)</sub>
 

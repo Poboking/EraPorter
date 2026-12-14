@@ -4,7 +4,7 @@
 
 # EraPorter
 
-**一款款 era 游戏，各自装进各自独立的安卓包里。**
+**把 era 游戏一键打包成安卓 APK 包。**
 
 <sub>18 款在册 · 独立包名 · 同机共存 · 不跑模拟器 · 工程上是 eratw-pocket 的冻结 fork（批量打包工具 + 每游戏 profile）</sub>
 
@@ -52,6 +52,20 @@
   与 `ports/<id>/engine.config.json`（引擎档：`v24_1824` / `em_ee_1824_v22` / `snake_4981`）。
 - 一键批量：`python batch/build_all.py` 读 `batch/games.tsv`，逐游戏「清 erbc → 编语料 → 出 APK → 归档」，
   编译/出包失败时按 `engine_try` 顺序**自动回退引擎档**。
+
+## EraPorter Studio（自己出包，Windows 一键）
+
+不想等别人出包？把自己在玩的 era 游戏拖进 Studio，点两下就得到一个能装的 APK。
+
+- **一个 exe 就够**（约 73 MB）：骨架 APK、签名证书、精简 JRE、ERB 编译器全部内置，
+  不用装 JDK / Android SDK / Gradle，全程不联网。
+- 拖游戏文件夹或 `.zip` → 自动认游戏根、数脚本、估体积 → 填应用名（包名自动跟着变）→ 开始打包。
+- 走的是本仓同一套壳层与引擎；签名证书固定，**跨机器可原地覆盖升级**。
+- 下载：<https://github.com/Poboking/EraPorter/releases/latest>
+
+> 语料在 **strict 档**编译：脚本有解析错误就不出包（宁可不给，也不给错包）。
+> 只认源码不认成品：`ERB/` 里的 `.erb` 会被编成 `erbc.v1`，`CSV / resources / sound / plugins`
+> 按壳层自己的口径随包，`emuera.config` 原样带走。
 
 ## 成品包（玩家直接下这份）
 
