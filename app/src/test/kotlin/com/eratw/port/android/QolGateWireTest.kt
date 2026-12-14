@@ -97,7 +97,13 @@ class QolGateWireTest {
         val src = sourceOf("MainActivity.kt")
         assertTrue(
             "装配期必须把上次退出时的可见状态读进壳（否则每次进游戏都被弹回展开）",
-            src.contains("shell.railVisible = UiPrefs.optionRailVisible(this)"),
+            src.contains("shell.railVisible = UiPrefs.optionRailVisible("),
+        )
+        // 2026-12-14 起读点带**按档缺省**（整页适配档收起右栏，见 MainActivity 该段 KDoc）：
+        // 闸钉的是「缺省值由 ShellBrand.fitGameWindow 决定」，不许写死成永远收起/永远展开。
+        assertTrue(
+            "读点的缺省必须按整页适配档给（eratk 收起 / eratw 展开），不许写死",
+            src.contains("default = if (ShellBrand.fitGameWindow(this)) false else UiPrefs.DEFAULT_OPTION_RAIL"),
         )
         assertTrue(
             "螺旋图标切换必须随改随存（写点绑的是 shell.railVisible 的新值）",

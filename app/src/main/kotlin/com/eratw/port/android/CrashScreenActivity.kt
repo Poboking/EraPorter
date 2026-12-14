@@ -62,6 +62,15 @@ class CrashScreenActivity : Activity() {
             setTextIsSelectable(true)
             text = body
         }
+        // 游戏名压在版本号**上面**：同一台机器可能装了多款移植包，报错屏长得一模一样，
+        // 只写版本号会让玩家的截图对不上款（与 ShellUi.FailureOverlay 同一口径）。
+        val gameNameLine = TextView(this).apply {
+            setTextColor(EratwInk.textMutedArgb())
+            textSize = ShellType.Label.fontSize.value
+            setPadding(dip(28), 0, dip(28), dip(4))
+            setTextIsSelectable(true)
+            text = runCatching { ShellBrand.gameName(this@CrashScreenActivity) }.getOrDefault("")
+        }
         val versionLine = TextView(this).apply {
             setTextColor(EratwInk.textMutedArgb())
             textSize = ShellType.Label.fontSize.value
@@ -73,6 +82,7 @@ class CrashScreenActivity : Activity() {
             val bodyStack = LinearLayout(this@CrashScreenActivity).apply {
                 orientation = LinearLayout.VERTICAL
                 addView(message)
+                addView(gameNameLine)
                 addView(versionLine)
             }
             addView(bodyStack)

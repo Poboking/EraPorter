@@ -7,6 +7,7 @@ import com.eratw.port.core.host.ParallelTask
 import com.eratw.port.core.loader.BootMetadata
 import com.eratw.port.core.update.UpdatePolicy
 import com.eratw.port.core.update.UpdateTelemetry
+import com.eratw.port.platform.storage.ArtifactProvenance
 import com.eratw.port.platform.storage.GameAssetInstaller
 import com.eratw.port.platform.storage.GameStorage
 import com.eratw.port.render.canvas.CanvasConsoleView
@@ -125,6 +126,13 @@ internal class LoadPipeline(
                 )
             }
 
+            // 产物「代」核对（2026-12-15 真机判例「未定义的变量 スキルID群」）：解包器对压缩条目
+            // 只能靠版本号判「要不要重拷」，同一个 versionCode 同时装过两代产物时（并发出包）
+            // 它会判定「同版、已在位」而留着旧侧车 —— 而折叠面修复只动侧车不动 program.erbc，
+            // 于是旧侧车缺的私有 #DIM 一路活到运行期才炸。这里按**内容摘要**复核一遍：
+            // 不是这一代就整对重装（判据见 ArtifactProvenance 类头）。
+            verifyArtifactProvenance(gameRoot, dataVersionCode, diskDataVersion)
+
             when (val applied = UpdateManager.applyStagedBundleIfPresent(context, gameRoot)) {
                 is UpdateManager.ApplyOutcome.Done -> {
                     Log.i(
@@ -176,6 +184,47 @@ internal class LoadPipeline(
         }
         assetsReady = ok
         return ok
+    }
+
+    /**
+     * 产物「代」复核与自愈（[ArtifactProvenance] 的调用点）。
+     *
+     * 只在**盘上不比随包新**时复核（`diskDataVersion <= 本机 versionCode`）：盘上若来自更高
+     * 版本的数据包 / 差量包，那是玩家刻意更新的产物，随包不得把它打回旧版（与解包器「让位档」
+     * 同一方向）。函数本身不抛、不改失败态：自愈失败只落日志，装载照旧继续（真坏了会在装载
+     * 或脚本层以既有形状暴露，不额外造一条新失败屏）。
+     */
+    private fun verifyArtifactProvenance(gameRoot: File, bundledVersionCode: Long, diskDataVersion: Long) {
+        if (!ArtifactProvenance.needsCheck(diskDataVersion, bundledVersionCode)) {
+            Log.i(TAG, "产物核对跳过：盘上数据版本 $diskDataVersion 比随包 $bundledVersionCode 新（按玩家更新的产物走）")
+            return
+        }
+        runCatching {
+            val tree = storage.assetTree()
+            // 缓存键里带上 APK 安装时间：本层防的正是「两次安装的 versionCode 相同」，
+            // 只按 versionCode 记缓存等于永远核不出来（换包也命中旧结论）。
+            val bundleStamp = runCatching {
+                context.packageManager.getPackageInfo(context.packageName, 0).lastUpdateTime
+            }.getOrDefault(0L)
+            val verdict = ArtifactProvenance.check(tree, gameRoot, bundledVersionCode, bundleStamp)
+            if (!verdict.foreign) {
+                Log.i(TAG, "产物核对通过：${verdict.describe()}")
+                return
+            }
+            Log.w(
+                TAG,
+                "产物与随包不是同一代（${verdict.describe()}）：按随包整对重装 erbc.v1 —— " +
+                    "同一 versionCode 装过两代产物时，旧侧车缺的私有 #DIM 会以「未定义的变量 X」在运行期炸",
+            )
+            val repaired = ArtifactProvenance.repair(tree, gameRoot) { label, done, total ->
+                if (done == 0 || done == total) Log.i(TAG, "重装产物 $label ($done/$total)")
+            }
+            if (repaired.repaired) {
+                Log.i(TAG, "产物自愈完成：${repaired.describe()}，复核=${repaired.verdict?.describe() ?: "无"}")
+            } else {
+                Log.e(TAG, "产物自愈失败（装载继续，按盘上现状走）：${repaired.describe()}")
+            }
+        }.onFailure { Log.e(TAG, "产物核对/自愈异常（装载继续）", it) }
     }
 
     /** 宿主 close() 的 meta 线程收口（幂等；false = 未在时限内收口，随进程退出）。 */

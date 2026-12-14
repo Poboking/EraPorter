@@ -266,3 +266,42 @@ SYSTEM/PASS_CHARA/PASS_CHARA.ERB:933  #DIM SKILL_ID_SLOT保存 / SKILL_NO_SLOT�
   整目录消失、`build/kotlin/compileKotlin/.../lookups.tab` 报 registration 冲突。
   处置 = `gradlew --stop` + 删掉所有 `build/kotlin` 缓存 + `:core-vm:jar --rerun-tasks`，
   并且**等另一路出完包再开工**（本轮 23:57 起独占、365 s 一次过）。
+
+## 7. 2026-12-15 崩溃「未定义的变量 スキルID群」= 同版号两代产物
+
+**症状**：玩家报错页「脚本错误中止本回合：未定义的变量 スキルID群（RANDOM_CHARA_SKILL_SETTING 行 759）」。
+
+**先否掉的两条错判**（留痕，免得下一轮再走一遍）
+
+- 「装载期把该函数的私有 `#DIM` 整条丢了」——判据用的 `Kotera/tools/erbcc/build/erbc-out/erbc.v1/program.meta`
+  是别的语料构建覆盖后的残留（9148 labels / 1563 private-dim），不是 eratk 的。
+  从出厂 APK 里抽 `assets/erbc.v1/program.meta`（10,725,908 B，19,438 labels / 40,325 private-dim）核对：
+  `private-dim "RANDOM_CHARA_SKILL_SETTING" "スキルID群" … 6,60` **在**，该函数 8 条私有 dim 全在。
+- 「引擎/语料有错」——`tools/vmdbg` 在桌面 JVM 上直接 `call RANDOM_CHARA_SKILL_SETTING`（3417 steps）与
+  `call CREATE_RANDOM_CHARA`（11937 steps）**都 PASS**。同一份产物在 JVM 上干净 ⇒ 盘上跑的不是这一代产物。
+
+**真根因**：`GameAssetInstaller` 对**压缩**条目（`program.erbc` 100,925,579 → 16,918,529、`program.meta`
+10,725,908 → 1,065,611，都是 DEFLATE）拿不到解压后字节数，判「要不要重拷」只能靠
+`update/data-version.txt` 的版本号 —— **同版非零即跳过**（`compressedPairStale`）。12-14～15 期间有多路
+并发以同一个 `1.0.8+9` 出过 eratk ⇒ 玩家从 A 包升 B 包时版本号没变，解包器判「同版、已在位」跳过，
+盘上留着**上一代** `program.meta`；而 12-14 的折叠面修复只动侧车不动 `program.erbc`（两代 erbc 逐字节相同，
+sha `a9d35009…`），旧侧车缺的九条技能私有 `#DIM` 一路活到 `RANDOM_CHARA_SKILL_SETTING` 才炸。
+
+**处置**（新增 `platform/.../storage/ArtifactProvenance.kt` + `LoadPipeline.verifyArtifactProvenance`）
+
+- 不看版本号，只看**内容**：随包 meta 的 SHA-256 ≠ 盘上 meta 的 SHA-256 ⇒ 判「异代」，把 `erbc.v1` 四个
+  条目（`program.erbc` / `program.meta` / `program.stmt.idx` / `manifest.txt`）**整对**重装。
+- 事务化：先写 `*.repair`，核对 erbc 实测 sha 与侧车声明 `program-sha256` 相符，再逐个 `ATOMIC_MOVE` 就位；
+  任一步失败删中间文件、盘上原样不动。自愈失败只落日志，不改失败态。
+- 稳态零读盘：判定结果按「versionCode + APK `lastUpdateTime`(bundleStamp) + 盘上 meta 字节数与 mtime +
+  随包 meta sha」缓存在 `update/artifact-provenance.txt`。
+- `needsCheck(diskDataVersion, bundledVersionCode)`：盘上比随包**新**（OTA 数据包/差量包）时不插手，与
+  解包器让位档同方向。
+- 出包侧顺带双保险：本轮起每版都 **bump versionCode**（1.0.9+10），老安装「盘上版本落后 ⇒ 一律重拷」。
+
+**报错页**：三处出口（`ShellUi.FailureOverlay` / `CrashScreenActivity.buildContent` /
+`MainActivity` 失败屏快照）在「版本 x.y.z (build n)」**上面**加了一行当前游戏名
+（`ShellBrand.gameName` ← `R.string.shell_game_name` ← `ports/eratk/profile.json` 的 `gameName`），
+多款移植包同屏分发时不再混淆。
+
+**分发新规**：dufs 只放 APK，**不再上传 `.sha256.txt`**；每次出包顺手删掉该游戏的老包。

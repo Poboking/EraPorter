@@ -3095,9 +3095,17 @@ private fun FailureOverlay(
                     Text(if (exitIsRestart) copy.exitAppRestart else copy.exitAppQuit, style = ShellType.Title)
                 }
             }
-            // 版本号小字：玩家反馈往往只截这一屏，带上版本/构建号就不用再来回问「你用的是哪一版」。
+            // 游戏名 + 版本号小字：玩家反馈往往只截这一屏，带上游戏名/版本/构建号就不用再来回问
+            // 「你用的是哪一版、哪个游戏」。同一台机器上可能装了多款移植包（eratk / eraTW /
+            // EAGLOV 的报错屏长得一模一样），只写版本号会让截图对不上款 —— 游戏名单独占一行、
+            // 压在版本号**上面**（SHELL-PROFILE：值来自 `profile.json` 的 `gameName`）。
             // 排在最后、字号最小、色最淡，不抢上面任何一颗按钮的视觉主次。
             Spacer(Modifier.height(16.dp))
+            Text(
+                ShellBrand.gameName(LocalContext.current),
+                color = EratwInk.textMuted(),
+                style = ShellType.Overline,
+            )
             Text(
                 failureCopy.versionLine(BuildConfig.VERSION_NAME, BuildConfig.VERSION_CODE),
                 color = EratwInk.textMuted(),

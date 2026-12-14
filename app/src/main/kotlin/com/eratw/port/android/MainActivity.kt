@@ -3952,8 +3952,14 @@ class MainActivity : ComponentActivity() {
                 listOf(ScreenRows.textLine(message)) +
                 failureScreenArtifactLines(screenKind, host?.artifactDir()?.absolutePath, ShellFailureCopy.of(UiPrefs.settingsLanguage(this)))
                     .map { ScreenRows.textLine(it) } +
-                // 版本号小字：玩家反馈往往只截这一屏，暗色弱化、不抢失败主信息。
+                // 游戏名 + 版本号小字：玩家反馈往往只截这一屏，暗色弱化、不抢失败主信息。
+                // 游戏名在版本号**上面**（同 FailureOverlay 口径）：多款移植包报错屏同形，
+                // 只写版本号会让截图对不上款。
                 listOf(
+                    ScreenRows.textLine(
+                        runCatching { ShellBrand.gameName(this@MainActivity) }.getOrDefault(""),
+                        fore = 0x6A6A6A,
+                    ),
                     ScreenRows.textLine(
                         ShellFailureCopy.of(UiPrefs.settingsLanguage(this))
                             .versionLine(BuildConfig.VERSION_NAME, BuildConfig.VERSION_CODE),
