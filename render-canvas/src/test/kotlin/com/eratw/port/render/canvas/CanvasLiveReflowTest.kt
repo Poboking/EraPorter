@@ -168,8 +168,9 @@ class CanvasLiveReflowTest {
      * 生产装配式：`ConsoleScreen(columns, Grid.MAX_LOG_DEFAULT, rows)`。
      *
      * 三条都要成立才配当「换屏目标」：宽度是核心里 **已生效** 的那一列数、行数是本次解出的
-     * 可见行数、保留列表容量刚好覆盖 `rows + DRAW_EXTRA_ABOVE`（绘制窗口比命中窗口多一排，
-     * 见 [ConsoleAdapter.DRAW_EXTRA_ABOVE]）；且必须是**空屏** —— `swapScreen` 的前提
+     * 可见行数、保留列表容量刚好覆盖 `rows + DRAW_WINDOW_SLACK`（绘制窗口在锚行被推出可见区时
+     * 会自适应上扩，最多比命中窗口多 [ConsoleAdapter.MAX_DRAW_EXTRA_ABOVE] 排，
+     * 见 [ConsoleScreen.DRAW_WINDOW_SLACK]）；且必须是**空屏** —— `swapScreen` 的前提
      * （带旧内容会被当成「快照变长」再追加一遍）。
      */
     @Test
@@ -179,9 +180,9 @@ class CanvasLiveReflowTest {
         assertEquals(44, screen.heightLines, "新屏可见行数必须等于本次解出的 layout.rows")
         assertEquals(Grid.MAX_LOG_DEFAULT, screen.maxLog, "MAXLOG 语义不动：仍取 Grid.MAX_LOG_DEFAULT")
         assertEquals(
-            44 + ConsoleAdapter.DRAW_EXTRA_ABOVE,
+            44 + ConsoleScreen.DRAW_WINDOW_SLACK,
             screen.list.maxRows,
-            "绘制列表容量 = 可见行数 + 多取的那一排",
+            "绘制列表容量 = 可见行数 + 上扩余量（与适配器上扩上界同源）",
         )
         assertEquals(emptyList<String>(), screen.snapshotText(), "换屏目标必须是空屏（swapScreen 的前提）")
         assertEquals(0, screen.log.size, "新屏日志必须为空")

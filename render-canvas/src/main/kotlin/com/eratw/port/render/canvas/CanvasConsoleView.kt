@@ -1405,15 +1405,17 @@ class CanvasConsoleView @JvmOverloads constructor(
     fun cellWidthPx(): Float = halfCellPx
 
     /**
-     * 绘制窗口比命中窗口多取的最上面一排数（**行换算的唯一额外余量**）。
+     * 绘制窗口比命中窗口多取的最上面几排（**行换算的唯一额外余量**）。
      *
-     * 口径不变：`ConsoleScreen.hitRowBase - visibleRowBase` 夹进
-     * `[0, ConsoleScreen.EXTRA_ABOVE_ROWS]`（`DRAW_EXTRA_ABOVE` vs `HIT_EXTRA_ABOVE`，
-     * `adapter/ConsoleAdapter.kt:272-285`）。行表改成按窗口建行后，「快照行 = minRow + idx」
-     * 那层平移消失（minRow 恒 0），只剩这一排要减，换算入口仍是 [hitRowForCell]。
+     * 口径不变：`ConsoleScreen.hitRowBase - visibleRowBase`。缺省是
+     * `ConsoleScreen.EXTRA_ABOVE_ROWS`（1 排，`DRAW_EXTRA_ABOVE` vs `HIT_EXTRA_ABOVE`，
+     * `adapter/ConsoleAdapter.kt`）；锚行被推出窗口、图形身体溢进可视区时
+     * `ConsoleAdapter.drawExtraAbove` 会把绘制窗口再往上扩几排，本值随之变大。
+     * 行表改成按窗口建行后，「快照行 = minRow + idx」那层平移消失（minRow 恒 0），
+     * 只剩这几排要减，换算入口仍是 [hitRowForCell]。
      */
     private fun extraRowsAbove(console: ConsoleScreen): Int =
-        (console.hitRowBase - console.visibleRowBase).coerceIn(0, ConsoleScreen.EXTRA_ABOVE_ROWS)
+        (console.hitRowBase - console.visibleRowBase).coerceAtLeast(0)
 
     /**
      * 逐行纵布局（**标题图按屏高缩放** 的唯一落点）：算式本体在纯 JVM 的 [RowLayout]，
@@ -1454,6 +1456,10 @@ class CanvasConsoleView @JvmOverloads constructor(
             contentBottom = (height - paddingBottom).toFloat(),
             lineHeightPx = lineHeightPx,
             minArtRowHeightPx = MIN_ART_ROW_HEIGHT,
+            // 表头这几排是「锚行被推出窗口、图形身体溢进可视区」时自适应上扩出来的
+            // （`ConsoleAdapter.drawExtraAbove`）：整排落在画布上方，按整行高外推，
+            // 可见区的像素布局与不扩时逐值相同。
+            extraRows = extraRowsAbove(console),
         )
 
     /**
@@ -2667,8 +2673,8 @@ class CanvasConsoleView @JvmOverloads constructor(
         // （系统栏/输入栏收起）后可见行数会变多（真机 28 行 → 34 行），不放容量就会在
         // `retainTail` 里丢掉窗口顶行：标题页只画得下 28 行、上方留一条黑带。
         // 先抬容量再把行数夹到新容量，容量只升不降。
-        console.list.ensureCapacity(rows + ConsoleScreen.EXTRA_ABOVE_ROWS)
-        val capacity = (console.list.maxRows - ConsoleScreen.EXTRA_ABOVE_ROWS).coerceAtLeast(1)
+        console.list.ensureCapacity(rows + ConsoleScreen.DRAW_WINDOW_SLACK)
+        val capacity = (console.list.maxRows - ConsoleScreen.DRAW_WINDOW_SLACK).coerceAtLeast(1)
         val target = rows.coerceIn(1, capacity)
         if (console.viewport.heightLines == target) {
             return
@@ -4354,10 +4360,28 @@ class CanvasConsoleView @JvmOverloads constructor(
         pressedLo: Int,
         pressedHi: Int,
     ) {
+        // 第 0 趟（**画布上方的行**）：锚行被推出绘制窗口、图形身体溢进可视区的背景图
+        // （eratk 标题页，`ERB/SYSTEM/NEWGAME.ERB:15`）。这几排整排落在 `paddingTop` 以上，
+        // 行内没有落笔位，只有溢出的图形会落到可视区；它们必须在正文之前铺 —— 原版 PC 的
+        // 50 行窗口容得下 44 行的标题页，锚行在窗口内、按行序先于后面那些文字行落笔，
+        // 脚本注释也写明「不透明铺满整屏，画在文字下层」。若按下面第 2 趟（`escapesLine`）
+        // 画，图会压在文字之上，整页菜单与版本行全部被盖掉（比「图不见」更糟）。
+        // 画布外的文本段照旧由 [drawCmd] 的可见性闸挡掉（像素本来也会被 clip）。
+        val contentTop = paddingTop.toFloat()
+        for (cmd in frameCmds) {
+            val row = cmd.row
+            if (row < 0 || row >= layout.tops.size) continue
+            if (layout.tops[row] + layout.heights[row] > contentTop) continue
+            drawCmd(
+                target, cmd, contentLeft, layout.tops[row], layout.heights[row],
+                layout.artOnly[row], pressedRow, pressedLo, pressedHi,
+            )
+        }
         for (cmd in frameCmds) {
             if (escapesLine(cmd)) continue
             val row = cmd.row
             if (row < 0 || row >= layout.tops.size) continue
+            if (layout.tops[row] + layout.heights[row] <= contentTop) continue
             drawCmd(
                 target, cmd, contentLeft, layout.tops[row], layout.heights[row],
                 layout.artOnly[row], pressedRow, pressedLo, pressedHi,
@@ -4367,6 +4391,7 @@ class CanvasConsoleView @JvmOverloads constructor(
             if (!escapesLine(cmd)) continue
             val row = cmd.row
             if (row < 0 || row >= layout.tops.size) continue
+            if (layout.tops[row] + layout.heights[row] <= contentTop) continue
             drawCmd(
                 target, cmd, contentLeft, layout.tops[row], layout.heights[row],
                 layout.artOnly[row], pressedRow, pressedLo, pressedHi,
@@ -4480,6 +4505,31 @@ class CanvasConsoleView @JvmOverloads constructor(
      * 两处都把字色换成 `ButtonColor` = 默认 `Config.FocusColor` `0xFFFF00`）。
      * 未按下时保持原样（行底色 + 白色描边）。
      */
+    /**
+     * 这一段图形（原版 `<img>` / `<shape>`）的纵盒有没有和可视区相交。
+     *
+     * 纵盒 = `行顶 + ypos` 到 `+ height`（原版 `ConsoleImagePart.cs:172` 的
+     * `rectangle.Y = destRect.Y + pointY`，`destRect` 就是构造期算好的 `top = ypos`），
+     * 与 [drawCmd] 的可见性闸同一条几何；`<shape type='space'>` 不画任何像素 ⇒ 恒 false。
+     */
+    private fun graphicSpillsIntoViewport(graphic: InlineGraphic?, rowTop: Float): Boolean {
+        if (graphic == null) return false
+        var top = 0f
+        var bottom = 0f
+        when (graphic) {
+            is InlineGraphic.Image -> {
+                top = rowTop + graphic.yOffsetPx
+                bottom = top + graphic.heightPx
+            }
+            is InlineGraphic.Rect -> {
+                top = rowTop + graphic.yOffsetPx
+                bottom = top + graphic.heightPx
+            }
+            is InlineGraphic.Space -> return false
+        }
+        return bottom > paddingTop.toFloat() && top < (height - paddingBottom).toFloat()
+    }
+
     private fun drawCmd(
         canvas: Canvas,
         cmd: DrawCmd,
@@ -4501,7 +4551,10 @@ class CanvasConsoleView @JvmOverloads constructor(
         if (viewportGated &&
             (rowBottom <= paddingTop.toFloat() || rowTop >= (height - paddingBottom).toFloat())
         ) {
-            return
+            // 整排在可视区外的行：只放行**图形身体溢进可视区**的段。自适应上扩出来的
+            // 背景图锚行（`ConsoleAdapter.drawExtraAbove`）就是这一支 —— 它的行顶是负的、
+            // 行底仍 <= 0，靠 `ypos + heightPx` 才能落到屏上。文本段照旧早退。
+            if (!graphicSpillsIntoViewport(cmd.graphic, rowTop)) return
         }
         // 任务 perf-render2：本帧实际执行的绘制命令数（f.cmds）。放在可见性闸之后 = 只数真要画的。
         dbgFrameCmdCalls += 1L

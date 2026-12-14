@@ -1,0 +1,205 @@
+# eratk（eraTohoK 魔改版 11.06测试版）移植笔记
+
+## 0. 一句话
+
+语料根 `C:\game\eratk 魔改版 11.06测试版\strong eratk 2`（根下还套一层，`games.tsv` 的
+`game_root` 必须写到 `strong eratk 2`）。档位 `em_ee_1824_v22`，1 份声明式补丁
+（`compat/patches/01-goods-executed-str-reset.patch`），strict 编译 0 失败。
+
+## 1. 2026-12-14 真机报错：「未定义的变量 MAX_CHARANAME_LENGTH」
+
+**现象**（安卓端 1.0.1+2，首次进正片即中止本回合）：
+
+```
+脚本错误中止本回合: 未定义的变量 MAX_CHARANAME_LENGTH
+```
+
+**归因：引擎装载期折叠面缺 `STRLENS`（A3 档位能力，不是语料缺陷）**
+
+- 语料声明：`ERB/VARIABLE.ERH:145`
+  `#DIM CONST MAX_CHARANAME_LENGTH = STRLENS("スターサファイア") + 1`（使用点 118 个文件）。
+- 原版**支持**：`StrlenMethod` 构造器 `CanRestructure = true`
+  （`reference/emuera-cs/MinorShift.Emuera.GameData.Function/FunctionMethodCreator.cs:5260-5266`），
+  `GetIntValue` = `LangManager.GetStrlenLang(s)`（`:5268-5271`）⇒ 装载期
+  `ReduceArguments(...).Restructure` 折成 `SingleLongTerm`，常量正常注册
+  （`UserDefinedVariableData.cs:375-417`）。所以 PC 侧从来不出错。
+- 移植侧**缺支**：`PureStaticDimFunctionFolder` 只接了
+  `VARSIZE / POWER / COLOR_FROMNAME / GETNUM / STRLENSU / GETDEFCOLOR / GETDEFBGCOLOR /
+  GETFOCUSCOLOR`（int）与 `UNICODE / GETLINESTR`（str），**没有 `STRLENS`**
+  ⇒ 初值折不出 ⇒ `#DIM CONST` 整条不注册 ⇒ 运行到名字显示就抛
+  `CodeEE("未定义的变量 MAX_CHARANAME_LENGTH")`。
+- 编译期只有一条 level 2 告警，不进成败判定，所以出包读数一直「0 失败」：
+  `VARIABLE.ERH:144 #DIM 解析失败（level 2）: 的常量表达式含函数调用 STRLENS(...)，不是编译期常量`。
+
+**同一根因的第二处现场（更隐蔽，会导致技能界面崩）**
+
+`ERB/SKILLS/SKILL.ERH:12` `#DIM CONST SKILL_GENRE_NUM = VARSIZE("SKILL_GENRE_ENG")`
+—— `VARSIZE` 本身在折叠面里，但 `#DIM CONST` 的**常量表**（`sizeConsts`）当时不接折叠面，
+所以 `SKILL_GENRE_NUM` 也进不了表；于是引用它的 9 条私有 `#DIM` 整条消失：
+
+```
+R_CHARA/CHILD.ERB:553          #DIM スキルNO群, SKILL_GENRE_NUM, MAX_SKILL_SLOT * 2
+R_CHARA/CHILD.ERB:553          #DIM スキルID群, …
+R_CHARA/CHILD.ERB:553          #DIM スキルレベル群, …
+R_CHARA/CHILD.ERB:553          #DIM スキル数, SKILL_GENRE_NUM
+R_CHARA/RANDOM_CHARA.ERB:749   #DIM スキルID群 / スキルレベル群 / スキル数
+SYSTEM/PASS_CHARA/PASS_CHARA.ERB:933  #DIM SKILL_ID_SLOT保存 / SKILL_NO_SLOT保存
+```
+
+侧车 `private-dims` 里查不到这 9 条（`grep スキルNO群 program.meta` = 0 命中）⇒ 运行期
+变量池里根本没有它们 ⇒ 技能界面一开就「未定义的变量 スキルNO群」。
+**eraFGOK 同形**（`ERB/R_CHARA/CHILD.ERB:523`，技能名是中文「技能NO群」，同样 9 条）。
+**eraFL 也同形**（`ERB/SKILLS/SKILL.ERH:21-22` 两条 VARSIZE 型 ERH 常量），
+同样少 9 条；这一点是补 Rust 腿时由 erafl 双跑对拍才发现的（见下）。
+
+**修法（引擎侧，两处，都不改语料）**
+
+1. `core-vm` `PureStaticDimFunctionFolder` 补 `STRLENS` 分支，语义走运行期同一个
+   `LangCodec.strlen`（纯 ASCII 取 UTF-16 长度，否则取**界面语言码页**字节数，
+   spec: `LangManager.cs:15-22`）。码页经 `DimFunctionFolders.pureStatic(langCodepage = …)`
+   注入：erbcc 从 `emuera.config` 覆盖表取（`langCodepageOf`），运行期 `GameSession`
+   取同一份，缺省 932 = 原版出厂 `UseLanguage.JAPANESE`。
+2. **解析面**常量表接上折叠面：`com.erbcc.bridge.sizeConsts(macros, dimConsts, folder)` /
+   `labelTableSizeConsts(…, folder)` 新增可选 `folder`，`CorpusCompile` 用它算出
+   `resolveConsts` 喂给 `collectPrivateDims` 与 `buildFuncDims`。
+   侧车 `constants` 段**保持无折叠面口径**（两腿在这份表上仍逐字节同解；运行期 `install`
+   会按 `global-dim` 原文带折叠面重解析，种子少一条不影响正确性）。
+3. **Rust 腿同步补齐**（否则对拍闸必红，且用 Rust 腿出的包继续缺这 9 条）：
+   `ms932.rs` 新增按码页计字节的 `strlen_lang`（932/936/949/950，不可映射按替换字符 1 字节，
+   非 BMP 按 Java 代理对两半各 1 字节）；`DimCtx` 增 `lang_codepage`（从 `emuera.config`
+   的 `UseLanguage` 读，口径同 `LangCodec.fromConfig`）；折叠器补 `STRLENS`/`STRLENSU`；
+   `size_consts(..., folder)` 增可选折叠面，主流程另算 `resolve_consts` 只喂
+   `parse_private_dim`，侧车 `constants` 仍沿用无折叠面的 `consts`。
+
+**读数（修复后，同一语料 + 同一份补丁）**
+
+| 项 | 修前 | 修后 |
+|---|---|---|
+| `#DIM` 解析告警 | 19 条 | **0 条** |
+| 布局面丢弃 | 9 条 | **0 条** |
+| 侧车 `private-dims` | 40,316 | **40,325**（+9） |
+| 侧车 `constants` | 1,941 | 1,941（**不变**，Rust 腿口径未动） |
+| `program.erbc` | 100,925,579 B | 100,925,579 B（**不变**：布局不参与发射） |
+| 编译 | 3122 文件 / 19436 切片 / 失败 0 | 同 |
+
+**Rust 腿补齐后对拍登记的处理**：eraFL 是登记表里唯一受影响的款（它也有
+`SKILL_MAJOR_GENRE_NUM` / `SKILL_GENRE_NUM` 两条 VARSIZE 型 ERH 常量）。双跑复验：
+
+| 件 | 修前 | 修后 |
+|---|---|---|
+| `program.erbc` | 35,182,840 B | 不变（sha `70d3b5f9…`） |
+| `program.meta` | 6,214,524 B / `dc2f749f…` | **6,215,242 B / `64764874…`**（+718 B = 9 条私有 dim） |
+| `program.stmt.idx` | 558,104 B | 不变（sha `ea27f4ec…`） |
+
+两腿四件逐字节相等（`parity_audit --only erafl --dual`），据此把 `batch/rust-parity.tsv`
+的 erafl 行重钉；其余 6 款登记 sha **零漂移**，`eraTW` 红线三件
+（`b4fc959b` / `37865257` / `10889c63`）也逐字节相等。
+
+**其它款的覆盖面（2026-12-14 全语料重扫，按 `#DIM CONST = 可折函数` 的实际命中）**
+
+- 同类形态：`eratk` / `eraFGOK` / `eraFL`（两条 VARSIZE 常量 + 一条 STRLENS）；
+  `erainschool`（仅 `MAX_CHARANAME_LENGTH = STRLENS(...)`，全局常量）；
+  `eratwmaou` / `eratwt4`（`COLOR_FROMNAME`）、`eratohoreverse-r9a`（`GETNUM`）。
+- `erainschool` 只有全局常量，两腿折叠后都注册，侧车不变；
+  `eraawt` 的 474 条命中绝大多数是注释/`CALL` 里的 `GETNUM`，不是 `#DIM CONST` 声明。
+- 因此本次改动**并非**只影响两款；此前「eraFL 侧车逐字节不变」的判断是错的，已由
+  eraFL 双跑实测纠正。尚未重出的包（eraFL / eraFGOK / erainschool）登记为待重出。
+
+**遗留（登记，不阻塞）**
+
+- 原版有 **75 个**装载期可折函数（`specs/foldable-functions.tsv`，从
+  `FunctionMethodCreator.cs` 的 `CanRestructure = true|isDef` + 注册表生成），
+  移植只实现 11 支（`supported` 行）：int 9 支 + str 2 支。其余 64 支标为 `spec-gap`，
+  两侧测试都断言它们**折不出**，杜绝「悄悄碰巧支持」与漏登记。当前 18 款语料的
+  `#DIM` 行只命中这 11 支，零静默丢。
+- `STRLENS` 的 Rust 实现用 `encoding_rs` 做真码页字节数；`fold_oracle.rs` 里那份
+  「半角形=1 / 其余 BMP=2」只作为**测试侧独立复算**保留，不参与编译产物。
+- 下面这些是 2026-12-14 第二轮「同源化」修掉的**根因**（不再是遗留）：
+  Rust 补 `COLOR_FROMNAME` / `GETDEFBGCOLOR` / `GETFOCUSCOLOR` / `UNICODE` /
+  `GETLINESTR`；`GETNUM` 补 ERD 二跳与 -1 回落；`VARSIZE` 去掉越界回落第 0 维；
+  `POWER` 溢出不再饱和；三个取色函数只收空实参；字符串常量折叠接折叠面；
+  `STRLENS(GETLINESTR("="))` 嵌套实参可折（eramegaten 两处现场）；
+  所有配置读取统一走 `config::chain_value` 三层链（原先各写一份只读 `emuera.config`）。
+
+## 2. 2026-12-14 出包与实跑收口
+
+- **新包**：`out/eratk/eratk-1.0.3+4-4d70cce-dirty-full-151807e3.apk`
+  （248,245,726 B / sha `151807e3…`）。`build_all.py --only eratk` 全链 PASS，
+  编译 3122 文件 / 19436 切片 / 失败 0 / 解析失败 0，档位 `em_ee_1824_v22`（Rust 腿未登记
+  对拍 ⇒ fail-closed 回退 Kotlin）。
+- **包内核对**：`assets/erbc.v1/program.meta` 10,725,908 B / `private-dim` **40,325**；
+  9 条技能私有变量全在（`スキルNO群` `6,10`、`スキルレベル群` `6,60`、`SKILL_ID_SLOT保存`
+  `6,5` …），`const` 1,941 不变，`program.erbc` 100,925,579 B 不变。
+- **模拟器实跑**：`smoke2.ps1 -Ids eratk`（AVD `eratw_api34`）`pass=True`；首屏说明页 →
+  难度选择 → 选 `1` 进正片 → 「继续 ▶」推进均成功。`red_word_hits=[]`，
+  即玩家屏那句 `脚本错误中止本回合: 未定义的变量 MAX_CHARANAME_LENGTH` **不再出现**；
+  `fatal_app=0 / fatal_foreign=0`。证据 `out/emulator-smoke2/eratk.json`、`shots/`、`logs/`。
+- **环境备注**：本机 Gradle daemon 常驻可达 2.9–3.1 GiB，模拟器再占 3 GiB；
+  eraTW 红线（关缓存全量重编）与大包构建会因此偶发 `memory allocation … failed`
+  / pack 段无输出退出。停掉 java 守护进程与模拟器、可用物理内存回到 ~8 GiB 后稳定通过。
+- **构建目录保留**：出包时被替换下来的暂存/资产目录只改名、未删除：
+  `build/compat-staging/eratk-pre-foldfix-20261214`、`eratk-attempt-20261214-1215`、
+  `eratk-attempt-20261214-1219`，以及 `app/build/generated/gameAssets-pre-foldfix-20261214`、
+  `app/build/intermediates/assets-pre-foldfix-20261214`（均为 junction + 硬链接镜像，不占大空间）。
+
+## 3. 2026-12-14 第二轮：同源化收口（不出新补丁，只改引擎）
+
+- `Kotera/specs/foldable-functions.tsv`（原版 75 支可折函数的权威清单，标
+  `supported` 11 / `spec-gap` 64）与 `specs/color-names.tsv`（140 项色名）成为两侧共同真源。
+  Kotlin `FoldSpecCoverageTest`、Rust `fold_spec_coverage`、`DumpFoldTest` 都读同一份表，
+  「漏接一支 / 多接一支 / 清单改了没同步实现」必红。
+- Rust 补齐 5 支缺支、修 4 处语义不对等（GETNUM ERD/-1、VARSIZE 越界回落、POWER 饱和、
+  取色函数多收实参）、字符串常量折叠接折叠面、字符串实参支持拼接与嵌套
+  （`STRLENS(GETLINESTR("="))` 在 eramegaten 两处现场）；配置读取统一走 `config::chain_value`
+  三层链。
+- **红线漂移的正确处理**：补完 COLOR_FROMNAME 后 eraTW meta +38 B（`LIST_COLOR_DEFAULT`
+  从无到有）。根因不是基线过期，而是 Rust 的 `folder=None` 口径里不需要 ctx 的函数仍会折。
+  已在两个求值入口加统一闸，**红线三件恢复逐字节相等，基线文件未改**。
+- 全部修复完成后的最终验证：Rust 350 库测试 / 18 对拍档测试、Kotlin 两份清单测试、
+  `parity_audit.py` 7 行、`gates.py` 三步全绿。
+
+## 4. 2026-12-14 标题页背景图整张不出现（`Title1_v3`）
+
+**现象**：安卓端进标题页（`SYSTEM_TITLE`）只有文字与按钮，`Title1_v3` 那张整屏插画
+一条命令都不产生。PC 侧正常。
+
+**归因：整页图的行锚点被推出绘制窗口**
+
+- 语料 `ERB/SYSTEM/NEWGAME.ERB:15`：
+  `HTML_PRINT "<p align='center'><img src='Title1_v3' height='4200' width='7150' ypos='0'>"`。
+  裸数字是**百分比**：`4200% × 41px 生效字号 = 1722px`（≈42 排 @43px 行高），
+  `7150% ≈ 2932px` 宽；整页 45 排，图锚点在第 2 排。
+- PC 窗口 50 排 ⇒ 锚行在窗口内 ⇒ 图按行序先落笔、后续文字盖在上面（"画在文字下层"）。
+- 安卓窗口只有 27–34 排 ⇒ 锚行落到窗口上方 ⇒ `visibleRows()` 不含它 ⇒ 零命令。
+
+**修法（引擎侧，不动语料）：绘制窗口按图形溢出量自适应上扩**
+
+- `ConsoleAdapter.drawExtraAbove(...)` 扫 `hitTop` 之上最多 64 排，判据
+  `yOffsetPx + heightPx > (hitTop - r) × lineHeightPx`；上界 `MAX_DRAW_EXTRA_ABOVE = 64`
+  同时是扫描上界（更远的锚行按原版「不画」）。缺省仍是 `DRAW_EXTRA_ABOVE = 1`。
+- `ConsoleScreen` 把行高接进这里（`updateRowMetrics`），并把显示列表容量改成
+  `heightLines + DRAW_WINDOW_SLACK`。
+- `RowLayout.plan(..., extraRows = n)`：表头几排按整行高往上外推、**不参与压缩分配**，
+  可见区像素布局与不扩时逐值相同。
+- `CanvasConsoleView.drawTextPasses` 新增**第 0 趟**：整排落在 `paddingTop` 以上的行先铺
+  （背景图在文字下），`drawCmd` 的可见性闸改判 `graphicSpillsIntoViewport`。
+  这一步是关键——只把锚行塞回窗口会把 1722px 的图归进 `escapesLine` 第二趟，
+  图会盖住整页菜单（比「图不见」更糟）。
+
+**读数**
+
+| 项 | 修前 | 修后 |
+|---|---|---|
+| Kotera `:render` 测试 | 1403 | **1411**（新增 `ConsoleAdapterDrawExtraAboveTest` 6 例 + `RowLayoutTest` 2 例），0 失败 |
+| `:render-canvas` 单测 | — | 159 通过（`CanvasLiveReflowTest` 容量断言改跟 `DRAW_WINDOW_SLACK`） |
+| `:app` 单测 | — | 通过 |
+| 新包 | 1.0.3+4 | `out/eratk/eratk-1.0.4+5-4d70cce-dirty-full-c402341b.apk`（248,248,844 B） |
+
+**模拟器实跑**（AVD `eratw_api34`、`-no-window`，`pass` 判据含 pid 存活与 fatal=0）
+
+- 标题页：`shots/eratk-fix1-b.png` / `eratk-fix1-d.png`（两次冷启动逐字节同尺寸 ⇒ 渲染稳定）。
+  `Title1_v3` 铺满可视区，`喚く狂人 Ver1.29.5` 版本行、`┏━┓` 框与四个按钮全部压在图上，
+  `Title_K`（1200%⇒492px）在画面上缘露出下半截（45 排页在 27 排窗口里本来就被裁）。
+- 交互：点 `[重新開始]` → 剧本选择页（`eratk-fix1-c1.png`），该页的整页图（摊开的书）
+  同样从「全黑」变成正常铺底，文字在其上 ⇒ 命中同一根因的第二处现场。
+- `logcat` 无 `FATAL EXCEPTION`，pid 存活。
