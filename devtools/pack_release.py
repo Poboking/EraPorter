@@ -159,9 +159,12 @@ PINNED_DEBUG_SHA256 = (
 # 只作缺省值：换端点改这里或 local.report.properties 或环境变量。
 DEFAULT_ENDPOINT = "https://eratw-report-endpoint.user.workers.dev/report"
 
-# 国内镜像仓更新源的缺省基址（R2 + 自定义域，2026-10 波）。
+# 更新源缺省：**空 = 不内置任何源**。本仓是 eraTW 主仓的一次性 fork，产物是 18 个各自
+# 独立包名的第三方壳层包；缺省指向主仓的 eratw-android.asia 会把 eraTW 的版本线推给别的
+# 游戏（FROZEN.md 也已裁定裁掉自动更新）。确实要发更新时用 --mirror / ERATW_UPDATE_MIRRORS
+# / local.report.properties 的 mirrors 显式给。
 # 命令行 > 环境变量 > local.report.properties > 此处缺省。
-DEFAULT_MIRRORS = "https://eratw-android.asia/updates/"
+DEFAULT_MIRRORS = ""
 
 # ---------------------------------------------------------------- 出包自述：语料补丁独立列
 # cb001 接线①：随包 manifest.txt 里 buildSrc（CorpusPatches.kt:326）写的是逐条
@@ -484,8 +487,8 @@ def resolve_update_mirrors(args) -> tuple:
     cli = list(getattr(args, "mirrors", None) or [])
     env = os.environ.get(ENV_MIRRORS, "").strip()
     file_raw = props.get("mirrors") or props.get("update_mirrors") or ""
-    # `re.split` 对空串返回 `['']`（真值），会把「脚本缺省 DEFAULT_MIRRORS」短路掉 ——
-    # 先滤空再选档，否则「没配 mirrors」会静默退化成「内置零条源」。
+    # `re.split` 对空串返回 `['']`（真值）：先滤空再选档，否则配置文件里留一行空 mirrors
+    # 会把缺省短路成「零条源」。本仓缺省本来就是零条（DEFAULT_MIRRORS = ""），这里是防配置面。
     file_list = [s for s in re.split(r"[|,\s]+", file_raw) if s.strip()]
     raw_list = cli or ([env] if env else []) or file_list or [DEFAULT_MIRRORS]
     cleaned = []

@@ -2,7 +2,7 @@
 # -*- coding: utf-8 -*-
 """国内镜像仓的**发布目录生成器**（自动更新通道的发布侧唯一入口）。
 
-    python devtools/emit_update.py --mirror https://eratw-android.asia/updates/
+    python devtools/emit_update.py --mirror https://<你的 Worker 域名>/updates/
     python devtools/emit_update.py --skip-assets --note "只换新引擎"
     python devtools/emit_update.py --verify-only build/update-dist
     python devtools/emit_update.py --upload   # 推产物到 R2（需要 wrangler 登录）
@@ -54,7 +54,7 @@
 
 ## 版本单调闸（§1.6）
 
-生成前拉线上 `https://eratw-android.asia/updates/manifest.txt`（`--manifest-url` 覆盖）。
+生成前拉 `--manifest-url` 指定的线上清单（本仓没有缺省值：不指向 eraTW 主仓）。
 线上 `apk-version-code >= 本次` 则非零退出。`assets-version` 同理。
 拉不到就大字告警并按「无线上记录」放行。
 
@@ -148,10 +148,12 @@ DELTA_LIST_NAME = "update-delta.txt"
 # 灰度发布百分比（P1-5）：0..100；缺席该键 = 设备侧按 100 全量。
 KEY_ROLLOUT_PERCENTAGE = "rollout-percentage"
 
-# 默认镜像基址（R2 + Worker 自定义域，2026-10 波）
-DEFAULT_MIRROR = "https://eratw-android.asia/updates/"
-# 默认线上清单 URL（版本单调闸用）
-DEFAULT_MANIFEST_URL = "https://eratw-android.asia/updates/manifest.txt"
+# 镜像基址 / 线上清单的缺省值：**都为空（本仓不设缺省更新源）**。
+# 本仓是 eraTW 主仓的一次性 fork；缺省指向主仓的 eratw-android.asia 会让产物发进主仓的
+# 更新桶（同一位玩家在两套版本线之间互相压号，eraTW 的新版会被当成别的游戏的更新）。
+# 要发更新必须显式给 --mirror / --manifest-url（或 local.report.properties 的 mirrors）。
+DEFAULT_MIRROR = ""
+DEFAULT_MANIFEST_URL = ""
 
 # 与设备侧的常量**逐字同值**（改一边必须改另一边）。
 ARTIFACT_DIR_NAME = "erbc.v1"
@@ -185,7 +187,8 @@ R2_BUCKET = "eratw-updates"
 
 # 上传后回读核对的缺省基址：玩家设备实际访问的那条路（Worker 的 /updates/ 公开面）。
 # 清单里有 `mirror` 行时优先用它 —— 必须校验「客户端会用的那个地址」，否则等于校验了另一条链。
-DEFAULT_UPDATES_BASE = "https://eratw-android.asia/updates/"
+# 空 = 清单没写 mirror 行时拒绝 --upload（不往任何默认的、可能属于别的项目的桶里推）。
+DEFAULT_UPDATES_BASE = ""
 
 
 def _force_utf8_streams() -> None:
@@ -315,8 +318,11 @@ def resolve_mirrors(args) -> list:
     raw = props.get("mirrors") or props.get("update_mirrors") or ""
     if raw:
         return [m for m in re.split(r"[|,\s]+", raw) if m]
-    # 缺省用 R2 地址
-    return [DEFAULT_MIRROR]
+    # 本仓没有缺省更新源（见 DEFAULT_MIRROR 注）：不显式给镜像就不出清单，绝不默认指向
+    # eraTW 主仓的 eratw-android.asia。
+    die("本仓没有缺省更新源：EraPorter 不得把产物指向 eraTW 主仓的 eratw-android.asia。"
+        "请用 --mirror（或 ERATW_UPDATE_MIRRORS / local.report.properties 的 mirrors）"
+        "显式指定自己的镜像基址（Worker 的 /updates/）")
 
 
 # ---------------------------------------------------------------- 版本单调闸
@@ -2841,6 +2847,9 @@ def r2_upload(out_dir: str) -> int:
                  f"也别手工丢进镜像）：{' '.join(stale)}")
 
     verify_base = updates_base_from_manifest(manifest_path)
+    if not verify_base:
+        die("--upload 需要清单里有一条 mirror 行（或显式 --mirror）：本仓没有缺省更新源，"
+            "不会把对象推进任何默认的、可能属于 eraTW 主仓的桶")
     key_prefix = r2_key_prefix_from_base(verify_base)
     # `--upload` 的桶根就是 Worker 的 `/updates/`（[r2_key_prefix_from_base] 的注）。基址的 path
     # 不在 /updates/ 下面时，推上去的对象与玩家真正会去取的路径**不是同一条链** —— 脚本照报
@@ -2849,13 +2858,20 @@ def r2_upload(out_dir: str) -> int:
     if not upload_path.startswith("/updates/"):
         die(f"--upload 只服务 Worker 的 /updates/ 面（桶根 = 该前缀下的对象），本次回读基址的 "
             f"path 是 {upload_path!r}：推上去的东西与玩家读的清单不是同一条链。"
-            "要么把 --mirror 换成 https://eratw-android.asia/updates/（或带前缀的测试目录），"
+            "要么把 --mirror 换成自己的 Worker /updates/ 基址（或带前缀的测试目录），"
             "要么去掉 --upload 手动分发。")
-    # `--upload` 只服务自有域名那条路（Worker 的 /updates/ = 桶根）。基址指向别处却硬往
-    # R2 推，等于把文件放进一个没人读的地方，而脚本照样报「上传完成」。
+    # `--upload` 只服务自有 workers.dev 镜像（Worker 的 /updates/ = 桶根）。基址指向别处却
+    # 硬往 R2 推，等于把文件放进一个没人读的地方，而脚本照样报「上传完成」。
     host = urllib.parse.urlparse(verify_base).hostname or ""
-    if host != "eratw-android.asia" and not host.endswith(".workers.dev"):
-        die(f"--upload 只服务自有域名的更新源（Worker 的 /updates/ = 桶根），本次镜像基址的主机名是 {host!r}：别把文件推到一个没人读的地方。要么去掉 --upload 手动分发，要么把 --mirror 换成 https://eratw-android.asia/updates/（或带前缀的测试目录）")
+    # 主仓域名单独拒一次：本仓是 fork，写进 eratw-android.asia 就是往 eraTW 的正式更新源里
+    # 塞别的游戏的文件（玩家那边会把 eraTW 的新版当成自家游戏的更新）。
+    if host == "eratw-android.asia" or host.endswith(".eratw-android.asia"):
+        die("--upload 拒绝写入 eraTW 主仓的更新源 eratw-android.asia：本仓是一次性 fork，"
+            "产物只能推自己的镜像。去掉 --upload 手动分发，或用 --mirror 指自己的基址")
+    if not host.endswith(".workers.dev"):
+        die(f"--upload 只服务自有 workers.dev 镜像（Worker 的 /updates/ = 桶根），本次镜像基址的"
+            f"主机名是 {host!r}：别把文件推到一个没人读的地方。要么去掉 --upload 手动分发，"
+            "要么把 --mirror 换成自己的 Worker /updates/ 基址（或带前缀的测试目录）")
     log(f"R2 上传：{len(files_to_upload)} 个文件 -> {R2_BUCKET}/{key_prefix}"
         f"（回读基址 {verify_base}）")
     if key_prefix:
@@ -2968,7 +2984,7 @@ def main(argv=None) -> int:
     parser.add_argument("--erbc-dir", default=os.environ.get("ERATW_ERBC_DIR", ""),
                         help="erbc 产物目录（缺省取游戏根下的 erbc.v1）")
     parser.add_argument("--mirror", action="append", default=[], dest="mirrors",
-                        help="镜像目录基址（可重复；缺省 https://eratw-android.asia/updates/）")
+                        help="镜像目录基址（可重复；本仓无缺省，必须显式给 —— 不指向 eraTW 主仓）")
     parser.add_argument("--assets-version", default="", help="数据包版本号")
     parser.add_argument("--apk-version-code", default="", help="覆盖 apk-version-code")
     parser.add_argument("--apk-version-name", default="", help="覆盖 apk-version-name")
@@ -3127,8 +3143,12 @@ def main(argv=None) -> int:
             die(f"--assets-version 必须是纯数字：{effective_assets_version}")
 
     if not args.skip_version_gate:
-        remote = fetch_remote_manifest(args.manifest_url)
-        version_gate(remote, version_code, effective_assets_version)
+        if args.manifest_url:
+            remote = fetch_remote_manifest(args.manifest_url)
+            version_gate(remote, version_code, effective_assets_version)
+        else:
+            warn_big("本仓没有缺省线上清单（不指向 eraTW 主仓）：版本单调闸本次跳过；"
+                     "需要它请用 --manifest-url 指自己的清单")
 
     # 数据源闸（更新通道半边，口径单源见 [data_source_gate]）：根不对，后面全白编。
     if not args.skip_assets:
