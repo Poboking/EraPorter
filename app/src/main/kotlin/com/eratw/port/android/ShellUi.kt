@@ -110,6 +110,7 @@ import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalFocusManager
 import androidx.compose.ui.platform.LocalSoftwareKeyboardController
+import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.text.style.TextAlign
@@ -564,6 +565,47 @@ private val MODERN_BOOT_TITLE_LETTER_SPACING = 3.sp
 
 /** 现代屏副标题字距。 */
 private val MODERN_BOOT_LETTER_SPACING = 2.sp
+
+/**
+ * 加载页主标题（本次打包的游戏名）的自适应字阶。
+ *
+ * 24sp 定版是给 eraThe World（12 个半角位）准备的；打包的游戏名长短差很大
+ * （`eraAV` 5 位 ~ `eratw画蛇添足版4.980` 约 22 个半角位），300/320dp 画布里
+ * 按显示宽度收三档，避免折行破版。只影响加载页，不碰其他 `ShellType.Title` 用点。
+ */
+private fun bootTitleStyle(name: String): TextStyle {
+    val width = bootDisplayWidth(name)
+    val size = when {
+        width <= 12 -> 24.sp
+        width <= 18 -> 20.sp
+        width <= 26 -> 17.sp
+        else -> 14.sp
+    }
+    return BOOT_TITLE_TYPE.copy(fontSize = size, lineHeight = size * 1.25f)
+}
+
+/** 半角记 1、全角/汉字记 2 的近似显示宽度（只用于选字阶，不参与排版）。 */
+private fun bootDisplayWidth(text: String): Int {
+    var width = 0
+    for (ch in text) width += if (ch.code < 0x1100) 1 else 2
+    return width
+}
+
+/**
+ * 加载页副标题与主标题去重。
+ *
+ * profile 的 `loadingHeadline` 缺省句式就是 `― 游戏名 ―`（`devtools/shell_profile.py:94`
+ * 的回落分支），主标题改成游戏名后它会重复一遍。只去掉装饰符与空白后比较，命中即不显示；
+ * 自定义 headline（带版本/汉化等额外信息）不与游戏名同形，照旧保留。
+ */
+internal fun loadingHeadlineForDisplay(gameName: String, headline: String): String {
+    fun core(s: String) = s.filterNot { it == '―' || it == '—' || it == '-' || it.isWhitespace() }
+    return when {
+        headline.isBlank() -> ""
+        core(headline).equals(core(gameName), ignoreCase = true) -> ""
+        else -> headline
+    }
+}
 
 /**
  * 失败屏标题：比壳层标题大一档（20/26），与「这一屏不是普通弹窗」的分量相称。
@@ -2650,6 +2692,8 @@ private fun PixelLoadingOverlay(state: ShellState) {
     val progress = state.progress
     val context = LocalContext.current
     val copy = PortraitShellCopy.ofLoading(context, UiPrefs.settingsLanguage(context))
+    val gameName = ShellBrand.gameName(context)
+    val headline = loadingHeadlineForDisplay(gameName, copy.loadingPixelHeadline)
     // 真点阵字体（Ark Pixel 12px 等宽 zh_hans，OFL-1.1，见 assets/licenses/）
     val pixelFont = EratwPixelFont.family
     val blink = rememberInfiniteTransition(label = "pixel-blink")
@@ -2689,19 +2733,32 @@ private fun PixelLoadingOverlay(state: ShellState) {
             horizontalAlignment = Alignment.CenterHorizontally,
         ) {
             Text(
-                text = "eraThe World",
+                text = gameName,
                 color = EratwInk.bootTitle(),
-                style = BOOT_TITLE_TYPE,
+                style = bootTitleStyle(gameName),
                 letterSpacing = BOOT_TITLE_LETTER_SPACING,
                 fontFamily = pixelFont,
+                textAlign = TextAlign.Center,
+                maxLines = 2,
             )
             Spacer(Modifier.height(6.dp))
             Text(
-                text = copy.loadingPixelHeadline,
+                text = copy.porterTagline,
                 color = EratwInk.bootSubtitle(),
                 style = ShellType.Caption,
                 fontFamily = pixelFont,
+                textAlign = TextAlign.Center,
             )
+            if (headline.isNotEmpty()) {
+                Spacer(Modifier.height(6.dp))
+                Text(
+                    text = headline,
+                    color = EratwInk.bootSubtitle(),
+                    style = ShellType.Caption,
+                    fontFamily = pixelFont,
+                    textAlign = TextAlign.Center,
+                )
+            }
             Spacer(Modifier.height(26.dp))
             // 方块进度条：24 格，点亮的格数 = 进度；未知总量时留一格闪烁
             val cells = 24
@@ -2757,6 +2814,8 @@ private fun ModernLoadingOverlay(state: ShellState) {
     val progress = state.progress
     val context = LocalContext.current
     val copy = PortraitShellCopy.ofLoading(context, UiPrefs.settingsLanguage(context))
+    val gameName = ShellBrand.gameName(context)
+    val headline = loadingHeadlineForDisplay(gameName, copy.loadingModernHeadline)
     val transition = rememberInfiniteTransition(label = "loading")
     // 总量未知时来回扫的窄光带（已知总量时走填充，不画它）
     val sweep by transition.animateFloat(
@@ -2782,18 +2841,31 @@ private fun ModernLoadingOverlay(state: ShellState) {
             horizontalAlignment = Alignment.CenterHorizontally,
         ) {
             Text(
-                text = "eraThe World",
+                text = gameName,
                 color = EratwInk.modernBootTitle(),
-                style = BOOT_TITLE_TYPE,
+                style = bootTitleStyle(gameName),
                 letterSpacing = MODERN_BOOT_TITLE_LETTER_SPACING,
+                textAlign = TextAlign.Center,
+                maxLines = 2,
             )
             Spacer(Modifier.height(7.dp))
             Text(
-                text = copy.loadingModernHeadline,
+                text = copy.porterTagline,
                 color = EratwInk.modernBootSubtitle(),
                 style = ShellType.Caption,
                 letterSpacing = MODERN_BOOT_LETTER_SPACING,
+                textAlign = TextAlign.Center,
             )
+            if (headline.isNotEmpty()) {
+                Spacer(Modifier.height(6.dp))
+                Text(
+                    text = headline,
+                    color = EratwInk.modernBootSubtitle(),
+                    style = ShellType.Caption,
+                    letterSpacing = MODERN_BOOT_LETTER_SPACING,
+                    textAlign = TextAlign.Center,
+                )
+            }
             Spacer(Modifier.height(36.dp))
             Canvas(
                 modifier = Modifier

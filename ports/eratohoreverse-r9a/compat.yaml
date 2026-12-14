@@ -1,0 +1,19 @@
+# ports/eratohoreverse-r9a/compat.yaml —— 唯一兼容声明（COMPAT-ARCH-CONTRACT v1 / schema 1）
+# 语料：C:\game\eratohoReverse-R9A\eratohoReverse-R9A（eratohoЯeverse 1.2.14 [Dev][TR] 中文整合版）
+# engine.profile = 实际出包印章 em_ee_1824_v22（out/eratohoreverse-r9a/build-result.json
+#   engine_profile；MANIFEST.tsv 回读同值）。本 port 明确锁 EE 档：R9A 语料依赖 EE 扩展指令
+#   （PLAYBGM/STOPBGM/DIMS_VARS 等，v24_1824 档标 unsupported），首轮 v24 亦曾因 JVM OOM 失败。
+#   语料规模：990300 指令 / program.erbc 48.65 MB。
+# engine.try = batch/games.tsv 的 engine_try 回退顺序（profile 排首）。
+# strict：无 compat/erb、无 patches、无 allowlist（EE 档 unknownCommands/unknownFunctions 均 0，
+#   unsupported 仅 LOCALFSIZE 1 条）。
+schema: 1
+id: eratohoreverse-r9a
+engine:
+  profile: em_ee_1824_v22
+  try: [em_ee_1824_v22, v24_1824, snake_4981]
+compat:
+  erb: []
+  patches: []
+verification:
+  smoke: required

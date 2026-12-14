@@ -27,7 +27,7 @@ class PortraitShellCopyTest {
     private val placeholder = Regex("(?i)TODO|FIXME|TBD|placeholder|待补|占位")
 
     /**
-     * 本表全部 64 条：键名、属性引用、以及**收口前内联字面量的中文原话**（对拍右轴）。
+     * 本表全部 65 条：键名、属性引用、以及**收口前内联字面量的中文原话**（对拍右轴）。
      * 新增键必须三档一起加并在这份清单登记——漏登记的键不进形状闸也不进中文钉扎。
      */
     private val table: List<Triple<String, kotlin.reflect.KProperty1<PortraitShellCopy, String>, String>> = listOf(
@@ -91,11 +91,9 @@ class PortraitShellCopyTest {
         Triple("copyReport", PortraitShellCopy::copyReport, "复制报告"),
         Triple("ackButton", PortraitShellCopy::ackButton, "知道了"),
         // 加载页（两版共用）
-        Triple(
-            "freeNotice",
-            PortraitShellCopy::freeNotice,
-            "本游戏完全免费，仅供学习使用；任何收费售卖均与本项目无关，如遇收费请勿付款，保留凭证并向发布渠道举报。",
-        ),
+        Triple("freeNotice", PortraitShellCopy::freeNotice,
+            "本游戏完全免费，仅供学习使用；任何收费售卖均与本项目无关，如遇收费请勿付款，保留凭证并向发布渠道举报。"),
+        Triple("porterTagline", PortraitShellCopy::porterTagline, "使用EraPorter进行安卓移植并适配"),
         Triple("loadingPixelHeadline", PortraitShellCopy::loadingPixelHeadline, "― 正 在 进 入 这 个 世 界 ―"),
         Triple("loadingModernHeadline", PortraitShellCopy::loadingModernHeadline, "正在进入这个世界"),
         Triple("loadingPreparingData", PortraitShellCopy::loadingPreparingData, "正在准备游戏数据…"),
@@ -123,16 +121,16 @@ class PortraitShellCopyTest {
     // ------------------------------------------------------------------
 
     @Test
-    fun `三档条目数相等（64 条加语言档自身）`() {
-        // data class 的 toString 是「key=value」按声明序：等号数 = 64 条文案 + lang 一档。
+    fun `三档条目数相等（65 条加语言档自身）`() {
+        // data class 的 toString 是「key=value」按声明序：等号数 = 65 条文案 + lang 一档。
         // 少补一档词在编译期就过不去，这条钉的是有人往某一档手工多塞一句。
         // 对账走共享形状闸（T-3 抽取）；本表的逐键点名清单（table）由下面几条共用。
-        assertEquals("本表的键数变了（现有 64 条，加键要三档一起加并登记进本清单）", 64, table.size)
+        assertEquals("本表的键数变了（现有 65 条，加键要三档一起加并登记进本清单）", 65, table.size)
         CopyShapeGate.assertKeyCount(
             "PortraitShellCopy",
             copies,
             table.associate { it.first to it.second },
-            expectedPerCopy = 65,
+            expectedPerCopy = 66,
         )
     }
 

@@ -33,6 +33,90 @@
 - **未做**：没进 Release（v1.1.3 仍是 17 款），没在真机上复验（本机只有模拟器）；Rust 腿未接（新语料 `CLOTH` 等装载序键未冻结，`erbcc-rs` 会 fail-closed 报 `missing-collation-key`）。
 
 
+### 0.5 2026-12-14 同源化收口：折叠面从「两处硬编码」改成「一处权威清单 + 两侧对拍」
+
+- **为什么还要做**：0.4 修完 STRLENS 后复盘发现，Kotlin 与 Rust 各自维护一份可折函数名单与
+  语义：`specs/foldable-functions.tsv` 从原版 `FunctionMethodCreator.cs` 生成后对照，
+  原版共 **75 支**装载期可折函数，移植只接 11 支，且这 11 支里还有 9 处语义不对等
+  —— 每一个差异都可能让同一条 `#DIM` 在一条腿折出、另一条腿静默丢，而登记表只覆盖 8 款。
+- **权威数据**：`Kotera/specs/foldable-functions.tsv`（75 行，标 `supported`/`spec-gap`）
+  与 `Kotera/specs/color-names.tsv`（140 项色名，由 `ColorNames.kt` 生成）。
+  两侧测试读**同一份**：Kotlin `FoldSpecCoverageTest`（折出/折不出逐支断言 +
+  色名表对拍）、Rust `meta_build::fold_spec_coverage`（同样断言 + 嵌套
+  `STRLENS(GETLINESTR("="))` = 199）、`DumpFoldTest` 的期望集合改为读清单而非硬编码。
+- **Rust 语义对齐 Kotlin**：补 `COLOR_FROMNAME`（共用色名表）、`GETDEFBGCOLOR` /
+  `GETFOCUSCOLOR`、`UNICODE` / `GETLINESTR`；`GETNUM` 补 ERD 二跳与 -1 回落；
+  `VARSIZE` 去掉越界回落第 0 维；`POWER` 溢出不再饱和；三个取色函数只收空实参并掩码；
+  字符串常量折叠接折叠面；字符串实参支持拼接与嵌套可折函数。
+- **配置读取同源**：Rust 原先 `read_config_fore_color` / `read_config_lang_codepage`
+  手写只读 `emuera.config` 一层，与 Kotlin 的三层链分叉；现在统一走仓内已有的
+  `config::chain_value`（`CSV/_default.config → emuera.config → CSV/_fixed.config`），
+  与 `save_in_binary` 同一份实现。颜色值解析对齐 `parseColorTriple`（≥3 项、0..255）。
+- **过程中抓到并修掉的更深一层**：补完 `COLOR_FROMNAME` 后 eraTW 红线的 `program.meta`
+  +38 B。不是「基线该重钉」，而是 Rust 的 `eval_int_ctx(..., None)`（侧车无折叠面口径）
+  里 `COLOR_FROMNAME` / `POWER` / `STRLENSU` / `UNICODE` 不需要配置数据 ⇒ 偷偷在
+  **无折叠面**也折了。已在 `IntParser::call()` / `eval_str_ctx()` 入口统一加闸
+  （`ctx == None ⇒ 一个函数都不折`，对齐 Kotlin 的 `functionFolder == null`），
+  并新增 `no_folder_never_folds_any_function` 回归钉。红线三件**恢复逐字节相等**，
+  基线文件未改一个字。
+- **验证**：Rust 350 库测试 + 18 对拍档测试全绿；Kotlin `FoldSpecCoverageTest` /
+  `DumpFoldTest` 全绿；`parity_audit.py` 7 行登记产物零漂移；`batch/gates.py`
+  三步全 PASS（manifest 19 行 / 对拍 7 行 / eraTW 红线三件 sha `b4fc959b` /
+  `37865257` / `10889c63` 逐字节相等）。
+- **真实潜伏面**：`STRLENS(GETLINESTR("="))` 在 eramegaten 两处、`STRLENSU(GETLINESTR(...))`
+  在 eratwmaou/eratwt4 各一处 —— 修前 Rust 腿折不出 ⇒ 私有 `#DIM L_MAX_LINE` 静默丢；
+  修后两腿都折出 199。全语料 `#DIM` 行扫描只命中 11 支 supported，64 支 spec-gap 零命中。
+
+### 0.4 2026-12-14 真机报错收口：装载期折叠面补 `STRLENS` + 解析面常量表接折叠面
+
+- **现场**：安卓端 eratk 1.0.1+2 首屏进正片即中止本回合 ——
+  `脚本错误中止本回合: 未定义的变量 MAX_CHARANAME_LENGTH`。语料声明是
+  `ERB/VARIABLE.ERH:145 #DIM CONST MAX_CHARANAME_LENGTH = STRLENS("スターサファイア") + 1`，
+  原版 `StrlenMethod` 是 `CanRestructure = true`（`FunctionMethodCreator.cs:5260-5266`）⇒
+  PC 侧装载期就折成常量；**移植侧折叠面漏了这一支** ⇒ 初值折不出 ⇒ 整条 CONST 不注册。
+- **同根因的第二处**：`#DIM CONST SKILL_GENRE_NUM = VARSIZE("SKILL_GENRE_ENG")` ——
+  `VARSIZE` 在折叠面里，但常量表（`sizeConsts`）当时不接折叠面 ⇒ 该常量进不了表 ⇒
+  引用它的 **9 条私有 `#DIM`**（`スキルNO群` / `SKILL_ID_SLOT保存` …）整条从侧车
+  `private-dims` 消失 ⇒ 技能界面「未定义的变量 スキルNO群」。eratk 与 eraFGOK 各 19 条告警。
+- **改动（引擎侧，零语料改动）**：① `PureStaticDimFunctionFolder` 补 `STRLENS`，语义走运行期
+  同一个 `LangCodec.strlen`（纯 ASCII = 长度，否则 = 界面语言**码页字节数**，`LangManager.cs:15-22`），
+  码页经 `DimFunctionFolders.pureStatic(langCodepage=…)` / `DimFoldSnapshot.langCodepage`
+  注入（erbcc 与 `GameSession` 都从 `emuera.config` 覆盖表取，缺省 932）；② `sizeConsts` /
+  `labelTableSizeConsts` 新增可选 `folder`，`CorpusCompile` 用它算 `resolveConsts` 喂给
+  `collectPrivateDims` + `buildFuncDims`（`RealCorpusCompile` 同步用 `declCfg.intConstants`）。
+  **侧车 `constants` 段仍走无折叠面口径** —— 两腿在这份表上逐字节同解优先。
+  ③ **Rust 腿同步补齐**：`ms932::strlen_lang`（932/936/949/950 真码页字节数）、
+  `DimCtx.lang_codepage`（从 `emuera.config` 的 `UseLanguage` 读）、折叠器补
+  `STRLENS`/`STRLENSU`、`size_consts(..., folder)` 增可选折叠面并另算 `resolve_consts`
+  只喂私有 dim 解析；侧车 `constants` 仍用无折叠面的 `consts`。不做这一步，对拍闸必红。
+- **读数**：eratk `#DIM` 告警 19 → **0**，布局面丢弃 9 → **0**，`private-dims` 40,316 → **40,325**，
+  `constants` 1,941（不变），`program.erbc` 100,925,579 B（不变）；编译 3122 文件 / 19436 切片 / 失败 0。
+- **eraFL 也在受影响面内（更正此前判断）**：`ERB/SKILLS/SKILL.ERH:21-22` 的
+  `SKILL_MAJOR_GENRE_NUM` / `SKILL_GENRE_NUM` 同为 VARSIZE 型 ERH 常量，私有 dim 同样少 9 条。
+  eraFL 双跑实测：两腿原来逐字节相等是因为**两边都缺**；Kotlin 修完后出现差异，Rust 补齐后
+  两腿重新四件全等，`program.meta` 6,214,524 → **6,215,242 B**（`dc2f749f…` → `64764874…`），
+  `program.erbc` / `program.stmt.idx` 不变。据此重钉 `batch/rust-parity.tsv` 的 eraFL 行；
+  其余 6 款登记 sha 零漂移。
+- **四条闸复跑全 PASS**：`batch/gates.py` 三步 —— manifest 19 行 / 对拍 7 行 /
+  eraTW 红线三件（`b4fc959b` / `37865257` / `10889c63`）逐字节相等。
+  （中途两次 `memory allocation … failed` 是 Gradle daemon 常驻 2.9 GiB 挤爆红线子进程，
+  停 daemon、可用内存回到 7.8 GiB 后稳定通过，非代码回归。）
+- **回归钉**：`core-vm` 新增 `DimFoldStrlensTest`（7 例：折叠值 / STRLENS≠STRLENSU / 实参形态 /
+  码页注入 / 解析面常量表 / 运行期 `install` 真注册）；Rust `ms932.rs` 新增 3 例
+  （语料实形 16/24、代理对 2、码页外 1 字节、四码页汉字同值）、`meta_build.rs` 新增
+  `size_consts_keeps_sidecar_and_resolved_faces_apart`（钉住两表口径分离，修前两常量都折不出）；
+  `cargo test --release --offline` 346 库测试 + 18 对拍档测试全绿；`dump-fold` 探针 20 → 25 行。
+- **eratk 已重出**：`out/eratk/eratk-1.0.3+4-4d70cce-dirty-full-151807e3.apk`
+  （248,245,726 B，sha `151807e3…`），`build_all --only eratk` PASS / 内置 vmdbg 冒烟 pass；
+  APK 内 `assets/erbc.v1/program.meta` 实测 10,725,908 B、`private-dim` **40,325**，
+  9 条技能私有变量（`スキルNO群` `6,10` / `SKILL_ID_SLOT保存` `6,5` / `スキルレベル群` `6,60` …）
+  全部在包内。`out/MANIFEST.tsv` 已刷新为 PASS。
+  模拟器冒烟 `smoke2.ps1 -Ids eratk`：**pass=True**，首屏 → 难度选择 → 正片推进
+  （C1 选项 `1`，C2「继续 ▶」），`red_word_hits=[]`（无「未定义的变量」）、
+  `fatal_app=0 / fatal_foreign=0`；证据 `out/emulator-smoke2/eratk.json` + `shots/`。
+- **待重出的包**：`eraFL` / `eraFGOK` / `erainschool`（同类形态，登记为待重出）。
+- **细节与遗留**见 `ports/eratk/NOTES.md`。
+
 ### 0.3 2026-12-13 两条长悬优化落地：Gradle build cache + erbcc 新鲜度闸
 
 - **`gradle.properties` 开 `org.gradle.caching=true`**：此前只有 `devtools/pack_release.py` 自带 `--build-cache`，人工

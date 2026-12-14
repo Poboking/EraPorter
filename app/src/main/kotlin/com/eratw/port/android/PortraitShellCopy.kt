@@ -165,6 +165,13 @@ data class PortraitShellCopy(
     // ---------------------------------------------------------------- 加载页（两版共用）
     /** 加载页底部的免费声明（两版样式共用一句，原 FREE_NOTICE）。 */
     val freeNotice: String,
+    /**
+     * 加载页主标题下的移植品牌行（EraPorter 自有文案，不走 profile 覆盖）。
+     *
+     * 主标题已改成「本次打包的游戏名」（[ShellBrand.gameName]），游戏名之外还需要一行
+     * 说明这个 APK 是哪套工具产出的；三档同形，玩家切换设置语言时一起换。
+     */
+    val porterTagline: String,
     /** 像素风加载页的字距标题。 */
     val loadingPixelHeadline: String,
     /** 现代风加载页的标题。 */
@@ -289,6 +296,7 @@ data class PortraitShellCopy(
             freeNotice =
                 "本游戏完全免费，仅供学习使用；任何收费售卖均与本项目无关，" +
                     "如遇收费请勿付款，保留凭证并向发布渠道举报。",
+            porterTagline = "使用EraPorter进行安卓移植并适配",
             loadingPixelHeadline = "― 正 在 进 入 这 个 世 界 ―",
             loadingModernHeadline = "正在进入这个世界",
             loadingPreparingData = "正在准备游戏数据…",
@@ -364,6 +372,7 @@ data class PortraitShellCopy(
             freeNotice =
                 "This game is completely free for study use only; selling it has nothing to do with this project. " +
                     "If you are asked to pay, do not pay, keep the evidence and report it to the channel you got it from.",
+            porterTagline = "Ported and adapted for Android with EraPorter",
             loadingPixelHeadline = "― E N T E R I N G   T H E   W O R L D ―",
             loadingModernHeadline = "Entering the world",
             loadingPreparingData = "Preparing game data...",
@@ -440,6 +449,7 @@ data class PortraitShellCopy(
             freeNotice =
                 "このゲームは完全無料で、学習用途限定です。有料での販売は本プロジェクトとは無関係です。" +
                     "課金を求められたら支払わず、証拠を残して配布元に通報してください。",
+            porterTagline = "EraPorter による Android 移植・調整",
             loadingPixelHeadline = "― 世 界 へ 入 る ―",
             loadingModernHeadline = "世界へ入っています",
             loadingPreparingData = "ゲームデータを準備中…",
