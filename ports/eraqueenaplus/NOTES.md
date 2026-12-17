@@ -20,3 +20,15 @@
   → 第 1 日主界面（店主 AB / 所持金 $3000 / 13 项可点），无 FATAL、无红字。
 - 口径注意：`profile.json` 的 `gameName`/`appLabel` 已改为 `eraQueenA+人外扩展版`，便于与旧
   `eraQueenA+` 区分；`applicationId` 仍为 `com.eraporter.eraqueena`（同一游戏的升级包）。
+
+## 图片显示修复（2026-12-18）
+
+- 症状：标题图顶部被裁、人物简介立绘整体偏上。对照桌面版 Emuera（字号 17 / 行高 20）确认。
+- 根因：Kotera `HtmlRunFlatten.emitImage` 把 `HTML_PRINT <img>` 的百分比 `ypos` 按设备行高
+  （38px）折算，原版 `ConsoleImagePart.cs` 是 `ypos × Config.FontSize / 100`（设备字号 32px）；
+  本作标题 `ypos='-950'` 与 `CHARA_FACE4` 立绘 `ypos='-200'` 直接写字号百分比，被放大 20/17 倍。
+- 修复：`Kotera render HtmlRunFlatten.kt` 百分比 ypos 统一按 `metrics.fontPixelSize` 折算，
+  与 `DrawCmd`/`GraphicsSinkBridge` 口径一致；同步更新 `HtmlRunFlattenTest`、`ArtRowOverflowTest`
+  （eraTW 语料自带「行数×行高/字号」换算，按字号折回仍精确落在整数行）。
+- 复验（新包 `eraqueenaplus-1.0.8+9-51f325d-dirty-full-90480062.apk`，模拟器）：标题图完整、
+  顶部留白 ~19px；优人物简介立绘 y=385..602，距「【优】」行顶 90px（PC 等比 88px）；主界面立绘正常。

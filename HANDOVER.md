@@ -164,7 +164,7 @@ python batch\gates.py --with-validate  # 再加 4：17 款声明闸（~58 s）
 | eramaouex | eraMaouEx | com.eraporter.eramaouex | 1.0.4+5 | v24_1824 | Rust | 42.3 MiB |
 | eramegaten | eraMegaten | com.eraporter.eramegaten | 1.0.2+3 | em_ee_1824_v22 | Kotlin | 220.8 MiB |
 | eraocg2 | eraOCG2 | com.eraporter.eraocg2 | 1.0.3+4 | em_ee_1824_v22 | Rust | 194.3 MiB |
-| eraqueenaplus | eraQueenA+人外扩展版 | com.eraporter.eraqueena | 1.0.6+7 | v24_1824 | Rust | 44.1 MiB |
+| eraqueenaplus | eraQueenA+人外扩展版 | com.eraporter.eraqueena | 1.0.8+9 | v24_1824 | Rust | 44.1 MiB |
 | erasqc | eraSQC | com.eraporter.erasqc | 1.0.3+4 | em_ee_1824_v22 | Kotlin | 165.8 MiB |
 | eratohoreverse | eratohoReverse | com.eraporter.eratohoreverse | 1.0.9+10 | v24_1824 | Rust | 45.8 MiB |
 | eratohoymaem | eratohoYMAEM | com.eraporter.eratohoymaem | 1.0.2+3 | em_ee_1824_v22 | Rust | 71.6 MiB |

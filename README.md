@@ -87,7 +87,7 @@
 | eraMaouEx | `com.eraporter.eramaouex` | v24_1824 | 42.3 MiB | 1.0.4+5 |
 | eraMegaten | `com.eraporter.eramegaten` | em_ee_1824_v22 | 220.8 MiB | 1.0.2+3 |
 | eraOCG2 | `com.eraporter.eraocg2` | em_ee_1824_v22 | 194.3 MiB | 1.0.3+4 |
-| eraQueenA+人外扩展版 | `com.eraporter.eraqueena` | v24_1824 | 44.1 MiB | 1.0.6+7 |
+| eraQueenA+人外扩展版 | `com.eraporter.eraqueena` | v24_1824 | 44.1 MiB | 1.0.8+9 |
 | eraSQC | `com.eraporter.erasqc` | em_ee_1824_v22 | 165.8 MiB | 1.0.3+4 |
 | eratk魔改版11.06 | `com.eraporter.eratk` | em_ee_1824_v22 | 236.7 MiB | 1.0.1+2 |
 | eratohoReverse | `com.eraporter.eratohoreverse` | v24_1824 | 45.8 MiB | 1.0.9+10 |
