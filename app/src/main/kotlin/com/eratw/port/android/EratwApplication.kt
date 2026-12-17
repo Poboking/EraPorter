@@ -10,6 +10,7 @@ import com.eratw.port.core.host.GraphicsPool
 import com.eratw.port.core.host.MemoryTier
 import com.eratw.port.core.loader.ProgramLoader
 import com.eratw.port.platform.image.SpriteBitmapSource
+import com.eratw.port.render.font.BundledFontFamilies
 
 /**
  * 进程入口（`AndroidManifest.xml` 的 `android:name`）。本文件做两件事，都是**进程级**而不是
@@ -55,6 +56,17 @@ class EratwApplication : Application() {
         // runCatching 同本文件其余装配步的纪律：这里抛一次就是「装了兜底反而开不了机」。
         runCatching { CrashForensics.install(this) }
             .onFailure { Log.w(CRASH_FORENSICS_TAG, "崩溃取证装配失败（本次会话可能零取证）", it) }
+        // 每游戏默认字体（SHELL-PROFILE `defaultFont` → `shell_default_font`）：语料 `emuera.config`
+        // 的 `FONT NAME` 是 PC 字体名（eratk 写 `ＭＳ ゴシック`），渲染层把它们折到「本游戏的默认
+        // 替身族」。未配（eraTW 线）= 内建 Sarasa Mono SC，逐字不变；eratk 配 `UmePlus Gothic`
+        // （MS Gothic 的同格宽合法替身），否则 `ＭＳ ゴシック` 会落到 Sarasa、地图/字符画错格。
+        //
+        // 时机：必须在**任何**界面 / 渲染尺 / 宽度缓存创建之前 —— `resolve` / `SELECTABLE` 的首项 /
+        // 缺省族都在首次取值时落定（`Application.onCreate` 早于一切 Activity / View）。
+        // 未登记的名字（壳层配错）由 `setDefaultFamilyOverride` 自己退回内建默认，不抛；
+        // 这里照本文件其余装配步的纪律再包一层 runCatching：不许变成「配了字体反而开不了机」。
+        runCatching { BundledFontFamilies.setDefaultFamilyOverride(ShellBrand.defaultFont(this)) }
+            .onFailure { Log.w(FONT_DEFAULT_TAG, "每游戏默认字体装配失败（回落 Sarasa Mono SC）", it) }
         // Wave 2A：Mod 领域日志门面（`:mod-host` 的 ModHostLog）挂到 logcat。领域代码下沉后
         // 不认识 android.util.Log（铁律 4），「往哪儿写」只能由壳层在进程入口挂一次；不挂的
         // 形态是回落 JUL（System.err 口径，丢掉 tag / 级别 / 栈的原样形态）。装配失败照本文件
@@ -115,6 +127,9 @@ class EratwApplication : Application() {
 
         /** 崩溃取证装配失败那行的 logcat tag（同前缀命名口径）。 */
         const val CRASH_FORENSICS_TAG: String = "EratwCrashForensics"
+
+        /** 每游戏默认字体装配失败那行的 logcat tag（同前缀命名口径）。 */
+        const val FONT_DEFAULT_TAG: String = "EratwFontDefault"
 
         /** 存档失败观察者装配失败那行的 logcat tag（与 [SaveFailureReporter] 内部 TAG 同前缀）。 */
         const val SAVE_ALERT_TAG: String = "EratwSaveAlert"

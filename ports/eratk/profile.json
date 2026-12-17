@@ -6,5 +6,6 @@
   "loadingHeadline": "― eratk魔改版11.06 ―",
   "loadingDetail": "正在准备 eratk魔改版11.06…",
   "tutorialMode": "basic",
-  "fitWindow": true
+  "fitWindow": true,
+  "defaultFont": "UmePlus Gothic"
 }

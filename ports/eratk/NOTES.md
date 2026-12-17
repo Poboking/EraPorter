@@ -319,3 +319,30 @@ sha `a9d35009…`），旧侧车缺的九条技能私有 `#DIM` 一路活到 `RA
   §7 的病根由此闭环（旧安装不必卸载重装）。
 - 分发：dufs 只留 `eratk-1.0.9+10-81f0ac1-dirty-full-f6cefe67.apk` + 别名
   `【安卓移植】eratk魔改版11.06 v1.0.9.apk`；1.0.8+9 两份老包已删；**不上传 `.sha256.txt`**。
+
+## 9. 2026-12-17 字体：每游戏默认字体（SHELL-PROFILE `defaultFont`）+ UmePlus Gothic
+
+玩家反馈：tk 的地图按 MS Gothic 的「全角=2×半角」格宽排布，apk 里换了别的字体会错位，
+而且当时没有选项改回来；希望加字体并在设置页提示「尽量只用这两个」。
+
+- **任务 1（通用能力）**：`profile.json` 新增可选字段 `defaultFont`（登记族名或 id）。
+  `devtools/shell_profile.py` 投影 `-PeratwDefaultFont` → `app/build.gradle.kts`
+  `resValue("string", "shell_default_font", …)` → `ShellBrand.defaultFont(context)` →
+  `EratwApplication.onCreate` 调 `BundledFontFamilies.setDefaultFamilyOverride(...)`
+  （早于任何界面/渲染尺/宽度缓存）。之后：空名 / 未知名 / **PC 原版字体别名**
+  （`ＭＳ ゴシック`、`黑体`、`SimHei`…）一律落「本游戏的默认族」，`SELECTABLE` 首项
+  跟着走。未配 `defaultFont` 的包（eraTW 线）= 内建 Sarasa Mono SC，逐字不变。
+- **任务 2（tk）**：新增随包族 **UmePlus Gothic**（`id = umeplus`，`fonts/umeplus-gothic-subset.ttf`
+  + `umeplus-gothic-advance.txt`，`LICENSE-UmePlus.txt`）：Debian `fonts-umeplus` 20180604 的
+  `umeplus-gothic.ttf` 子集，梅フォント/M+ 许可（明文允许再配布/商用/修改）；实测 upem 4096，
+  advance 只有 4096 / 2048 两种 ⇒ **严格 1:2**；种类覆盖 5781/7956 = 72.66%，缺字由
+  `UmePlus Gothic → Sarasa → Unifont` 兜住。`ports/eratk/profile.json` 配
+  `"defaultFont": "UmePlus Gothic"` ⇒ 语料 `emuera.config` 的 `フォント名:ＭＳ ゴシック`
+  折到 UmePlus Gothic；设置页字体卡顶部加三语提醒（`SettingsStrings.fontGameDefaultHint`，
+  颜色 `UiColors.Warn`）：「…建议尽量只用默认字体 {0}，换成其他字体可能导致地图错位」。
+- **为什么没有随包 MS Gothic**：`msgothic.ttc` 的 name ID 13 明令不得再分发，仓内
+  `Kotera/tools/fontsubset/build_font_pack.py` 的 `guard_source`（`DENIED_SOURCE_HINTS`）
+  一直硬拒 `msgothic`；UmePlus Gothic 是它的同格宽合法替身。若哪天拿到可再分发的
+  MS Gothic 授权，加进 `CANDIDATES` + `BundledFontFamilies` 后再改 `defaultFont` 即可。
+- 本轮**未出包**（用户明确「无需出包」）：1.0.9+10 / dufs 上的包不动。
+  下次出包时 `profile.json` 的 `defaultFont` 会随 `-PeratwDefaultFont` 进包。

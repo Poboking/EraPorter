@@ -236,6 +236,17 @@ class SettingsStrings private constructor(
         en = "Sarasa Mono SC · Source Han Sans based · OFL-1.1 · SimHei stand-in · strict 1:2",
         ja = "Sarasa Mono SC · 思源黒体系 · OFL-1.1 · 原本黒体の代替 · 厳密 1:2",
     )
+    val fontNoteUmeplus: String = tr(
+        zh = "UmePlus Gothic · 梅フォント/M+ 许可 · MS Gothic 同格宽替身 · 严格 1:2（缺字自动兜底）",
+        en = "UmePlus Gothic · Ume/M+ license · same-grid stand-in for MS Gothic · strict 1:2 (fallback for missing glyphs)",
+        ja = "UmePlus Gothic（梅フォント＋）· 梅/M+ ライセンス · MS Gothic と同じ桁幅の代替 · 厳密 1:2（欠字は自動補完）",
+    )
+    /** 壳层配了 `defaultFont` 的包（eratk）在字体卡顶部的提醒；`{0}` = 默认族显示名。 */
+    val fontGameDefaultHintFormat: String = tr(
+        zh = "本游戏的地图与字符画按原字体的格宽（全角=2×半角）排布：建议尽量只用默认字体 {0}，换成其他字体可能导致地图错位。",
+        en = "This game's map and character art follow the original font's grid (full-width = 2 × half-width): use the default font {0} if possible — other fonts may shift the map.",
+        ja = "このゲームのマップと文字絵は元フォントの桁幅（全角＝半角×2）で組まれています。できれば既定フォント {0} だけを使ってください。他のフォントに変えるとマップがずれることがあります。",
+    )
     val fontNoteLxgw: String = tr(
         zh = "霞鹜文楷等宽 · OFL-1.1 · 楷体观感 · 严格 1:2",
         en = "LXGW WenKai Mono · OFL-1.1 · brush-style look · strict 1:2",
@@ -1635,9 +1646,9 @@ class SettingsStrings private constructor(
         ja = "ゲーム本体",
     )
     val creditsGameBody: String = tr(
-        zh = "本应用所运行的游戏本体（画蛇添足版 eraTW）由画蛇添足开发组创作并维护。本项目不撰写、不修改、也不解释任何游戏内容；游戏内容的著作权归画蛇添足开发组，以及各位口上、事件与数据的所有者。",
-        en = "The game this app runs (the 画蛇添足 edition of eraTW) is created and maintained by 画蛇添足开发组. This project writes, edits and explains no game content; copyright in that content belongs to that team and to the authors of each scenario, event and data file.",
-        ja = "本アプリが動作させるゲーム本体（画蛇添足版 eraTW）は、画蛇添足開発組が制作・維持しています。本プロジェクトはゲーム内容を一切制作・改変・解説せず、ゲーム内容の著作権は画蛇添足開発組、および各口上・イベント・データの著作者に帰属します。",
+        zh = "本应用所运行的游戏本体，及其脚本、口上、事件、数据等全部内容，著作权均归原作者及各内容创作者所有。本项目只负责把运行环境移植到安卓，不撰写、不修改、也不解释任何游戏内容。",
+        en = "The game bundled with this app, along with its scripts, scenarios, events and data, is the copyrighted work of its original authors and content creators. This project only ports the runtime to Android; it writes, edits and explains no game content.",
+        ja = "本アプリに同梱されるゲーム本体、ならびにスクリプト・口上・イベント・データ等のすべての内容の著作権は、すべて原作者および各コンテンツ作成者に帰属します。本プロジェクトは実行環境を Android へ移植するのみで、ゲーム内容を一切制作・改変・解説しません。",
     )
     val creditsHeadScope: String = tr(
         zh = "本项目的范围",
@@ -1660,9 +1671,9 @@ class SettingsStrings private constructor(
         ja = "MinorShift —— Emuera の著作者。",
     )
     val creditsItemKoujo: String = tr(
-        zh = "まだ名前は無い人 —— 以及所有为 eraTW 撰写口上、事件、数据与文档的创作者。",
-        en = "まだ名前は無い人 — and everyone who wrote scenarios, events, data and documentation for eraTW.",
-        ja = "まだ名前は無い人 —— および eraTW に口上・イベント・データ・ドキュメントを提供したすべての創作者。",
+        zh = "まだ名前は無い人 —— 以及所有为本作撰写口上、事件、数据与文档的创作者。",
+        en = "まだ名前は無い人 — and everyone who wrote scenarios, events, data and documentation for this game.",
+        ja = "まだ名前は無い人 —— および本作に口上・イベント・データ・ドキュメントを提供したすべての創作者。",
     )
     val creditsItemCommunity: String = tr(
         zh = "era 社区的各位脚本作者、内容作者与工具维护者。",
@@ -1675,9 +1686,9 @@ class SettingsStrings private constructor(
         ja = "上海アリス幻樂団（ZUN）—— 東方Projectの原作。",
     )
     val creditsLiability: String = tr(
-        zh = "因本移植产生的问题由本项目承担，与上海アリス幻樂団、画蛇添足开发组及各内容作者无关。",
-        en = "Any problem caused by this port is this project's responsibility, not that of Team Shanghai Alice, 画蛇添足开发组 or the content authors.",
-        ja = "本移植に起因する問題の責任は本プロジェクトが負い、上海アリス幻樂団・画蛇添足開発組および各内容作者には及びません。",
+        zh = "因本移植产生的问题由本项目承担，与原作、各内容作者及素材权利人无关。",
+        en = "Any problem caused by this port is this project's responsibility, not that of the original work, its content authors or the rights holders.",
+        ja = "本移植に起因する問題の責任は本プロジェクトが負い、原作・各コンテンツ作者・素材権利者には及びません。",
     )
 
     // -----------------------------------------------------------------
@@ -4086,6 +4097,10 @@ class SettingsStrings private constructor(
 
     fun coverage(percent: String): String = fill(coverageFormat, percent)
 
+    /** 字体卡顶部「尽量只用默认字体」的提醒（只有配了 `defaultFont` 的包才显示）。 */
+    fun fontGameDefaultHint(defaultFamily: String): String =
+        fill(fontGameDefaultHintFormat, defaultFamily)
+
     fun effectiveValue(value: String): String = fill(effectiveValueFormat, value)
 
     fun currentDefaultEffective(current: String, default: String, effective: String): String =
@@ -4325,6 +4340,7 @@ class SettingsStrings private constructor(
     /** 字体备注按族 id 取三语文本；未登记的族回落渲染层给的原文。 */
     fun fontNote(id: String, fallback: String): String = when (id) {
         "sarasa" -> fontNoteSarasa
+        "umeplus" -> fontNoteUmeplus
         "lxgw" -> fontNoteLxgw
         "maple" -> fontNoteMaple
         "xiaolai" -> fontNoteXiaolai

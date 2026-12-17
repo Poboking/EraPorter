@@ -60,7 +60,7 @@ internal object AndroidFontWidthRuler {
      */
     fun create(context: Context, cellMetrics: CellMetrics): FontWidthRuler {
         val assets = context.assets
-        val catalog = FontSidecarCatalog(defaultFamily = BundledFontFamilies.DEFAULT_FAMILY)
+        val catalog = FontSidecarCatalog(defaultFamily = BundledFontFamilies.default.family)
         val slugToAsset = indexSidecars(assets)
         catalog.reader = FontSidecarReader { path ->
             val slug = slugOfRequestedPath(path) ?: return@FontSidecarReader null

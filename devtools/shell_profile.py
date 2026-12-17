@@ -28,6 +28,11 @@
 - `fitWindow`（boolean，缺省 false）：整页适配 —— 语料照自己的窗口尺寸画的整页排版
   （eratk 的标题页 / 剧本表 / 势力图）要整页可见，字号压到「语料窗口行数」排得下。
   只有 true 才投影 Gradle 属性；eraTW 线不写这一位，版面与引入本档前逐值相同。
+- `defaultFont`（string，可省）：本游戏的**默认正文字体族名**（必须是随包登记族名或 id，
+  例 `UmePlus Gothic`）。运行期由 `BundledFontFamilies.setDefaultFamilyOverride` 生效：
+  配置里没选字体 / 写了未知字体名 / 写了 PC 原版字体别名（`ＭＳ ゴシック` / `黑体` …）时
+  落到这一族；不写 = 内建默认族 Sarasa Mono SC（eraTW 线零干扰）。
+  出包前不校验族名是否登记（Python 侧没有字体表）：未登记的名字在运行期退回内建默认。
 - 未知字段、空串、换/控制字符、非法 mode / 包名 / 版本号一律 [ShellProfileError]。
 
 无配置时 [gradle_args] 返回空表 —— 这是 eraTW 零干扰的早退本体。
@@ -43,7 +48,7 @@ import unicodedata
 SCHEMA_VERSION = 1
 ALLOWED_KEYS = (
     "schema", "gameName", "appLabel", "loadingHeadline", "loadingDetail", "tutorialMode",
-    "applicationId", "versionName", "versionCode", "fitWindow",
+    "applicationId", "versionName", "versionCode", "fitWindow", "defaultFont",
 )
 TUTORIAL_MODES = ("full", "basic")
 MAX_FIELD_CHARS = 120
@@ -126,6 +131,7 @@ def validate_profile(raw, source: str = "") -> dict:
         if not 1 <= version_code <= MAX_VERSION_CODE:
             raise ShellProfileError(
                 f"壳层配置{where}的 versionCode 越界（1..{MAX_VERSION_CODE}）：{version_code}")
+    default_font = _require_text(raw, "defaultFont", where, required=False)
     return {
         "gameName": game_name,
         "appLabel": app_label,
@@ -136,6 +142,7 @@ def validate_profile(raw, source: str = "") -> dict:
         "fitWindow": fit_window,
         "versionName": version_name,
         "versionCode": version_code,
+        "defaultFont": default_font,
     }
 
 
@@ -173,13 +180,19 @@ def gradle_args(profile: dict | None) -> list:
         args.append(f"-PeratwVersionName={profile['versionName']}")
     if profile.get("versionCode"):
         args.append(f"-PeratwVersionCode={profile['versionCode']}")
+    # 每游戏默认字体：只有配了才投影；缺省不投影 ⇒ Gradle 缺省空串 ⇒ 渲染层内建默认族。
+    if profile.get("defaultFont"):
+        args.append(f"-PeratwDefaultFont={profile['defaultFont']}")
     return args
 
 
 def summary(profile: dict) -> str:
     """出包日志用的一行摘要（不含路径，便于对拍）。"""
-    return (f"gameName={profile['gameName']} appLabel={profile['appLabel']} "
+    line = (f"gameName={profile['gameName']} appLabel={profile['appLabel']} "
             f"tutorialMode={profile['tutorialMode']}")
+    if profile.get("defaultFont"):
+        line += f" defaultFont={profile['defaultFont']}"
+    return line
 
 
 ARTIFACT_STEM_FALLBACK = "eratw"

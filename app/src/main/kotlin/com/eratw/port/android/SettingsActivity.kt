@@ -5815,8 +5815,24 @@ private fun FontCard(
         }
         HorizontalDivider(color = UiColors.Border, modifier = Modifier.padding(vertical = 8.dp))
         // 正文字体（GFX-12 换字体波）：选择项来自 BundledFontFamilies.SELECTABLE ——
-        // 表里每个族的覆盖/宽度口径都有实测读数；当前九族全部可选，默认族排第一。
+        // 表里每个族的覆盖/宽度口径都有实测读数；当前十族全部可选，默认族排第一
+        // （默认族可被壳层 `defaultFont` 覆盖，见 EratwApplication.onCreate / ShellBrand.defaultFont）。
         PrefCaption(text.fontFamilyLabel)
+        // 壳层配了默认字体的包（`profile.json` 的 `defaultFont`，eratk = UmePlus Gothic）：
+        // 在字体列表上方提醒「尽量只用默认字体」。原版地图/字符画按 MS Gothic 的全角=2×半角
+        // 格宽排布，换别的字体会错格（玩家反馈：换了字体地图错位、当时又没有选项改回来）。
+        // 未配 defaultFont 的包（eraTW 线）不显示这行，版面与改动前相同。
+        val shellDefaultFont = ShellBrand.defaultFont(LocalContext.current)
+        if (shellDefaultFont.isNotBlank()) {
+            Text(
+                text = text.fontGameDefaultHint(
+                    BundledFontFamilies.resolve(shellDefaultFont).displayName,
+                ),
+                color = UiColors.Warn,
+                style = ShellType.Label,
+                modifier = Modifier.padding(bottom = 6.dp),
+            )
+        }
         val currentFamily = BundledFontFamilies.resolve(fontName)
         BundledFontFamilies.SELECTABLE.forEach { family ->
             RadioChoiceRow(

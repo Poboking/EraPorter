@@ -37,4 +37,15 @@ internal object ShellBrand {
      */
     fun fitGameWindow(context: Context): Boolean =
         context.getString(R.string.shell_fit_window) == VALUE_TRUE
+
+    /**
+     * 本游戏的默认正文字体族名（`profile.json` 的 `defaultFont`，如 eratk 的 `UmePlus Gothic`）；
+     * 空串 = 没配，渲染层用内建默认族 Sarasa Mono SC。
+     *
+     * 由 [EratwApplication.onCreate] 交给 `BundledFontFamilies.setDefaultFamilyOverride`：
+     * 语料 `emuera.config` 里没选字体 / 写了未知名 / 写了 PC 原版字体别名（`ＭＳ ゴシック` 等）
+     * 时都落这一族。设置页据此显示「尽量只用默认字体」的提醒（见 `SettingsActivity` 的 FontCard）。
+     */
+    fun defaultFont(context: Context): String =
+        context.getString(R.string.shell_default_font)
 }

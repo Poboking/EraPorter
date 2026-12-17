@@ -275,6 +275,10 @@ val shellTutorialMode = providers.gradleProperty("eratwTutorialMode").orNull
 // 缺省空串 = 关，eraTW 线与引入本档前逐值相同。
 val shellFitWindow = providers.gradleProperty("eratwFitWindow").orNull
     ?.takeIf { it == "true" } ?: ""
+// 每游戏默认字体（`profile.json` 的 `defaultFont`）：运行期经 `BundledFontFamilies.setDefaultFamilyOverride`
+// 把默认正文族换成本包配的族（eratk = UmePlus Gothic，`ＭＳ ゴシック` 的同格宽替身）。
+// 缺省空串 = 不覆盖（渲染层内建默认族 Sarasa Mono SC），eraTW 线与引入本档前逐值相同。
+val shellDefaultFont = providers.gradleProperty("eratwDefaultFont").orNull ?: ""
 val updateMirrorsRaw: String = providers.gradleProperty("eratwUpdateMirrors").orNull
     ?: providers.environmentVariable("ERATW_UPDATE_MIRRORS").orNull
     ?: ""
@@ -474,6 +478,7 @@ android {
         resValue("string", "shell_loading_detail", shellLoadingDetail)
         resValue("string", "shell_tutorial_mode", shellTutorialMode)
         resValue("string", "shell_fit_window", shellFitWindow)
+        resValue("string", "shell_default_font", shellDefaultFont)
 
         resValue("string", "eratw_report_endpoint", reportEndpointRaw)
         resValue("string", "eratw_report_token", reportTokenRaw)

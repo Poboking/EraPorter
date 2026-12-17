@@ -76,6 +76,21 @@ class SettingsStringsTest {
         assertEquals("fallback", SettingsStrings.of(SettingsLanguage.ZH).fontNote("unknown", "fallback"))
     }
 
+    @Test
+    fun `UmePlus Gothic 的三语备注与默认字体提醒都指明 1 比 2 与替身身份`() {
+        for (language in SettingsLanguage.entries) {
+            val text = SettingsStrings.of(language)
+            val note = text.fontNote("umeplus", "fallback")
+            assertTrue("${language.name} 的 UmePlus 备注回落成了 fallback：$note", note != "fallback")
+            assertTrue("${language.name} 缺少 1:2：$note", note.contains("1:2"))
+            assertTrue("${language.name} 缺少 MS Gothic 替身说明：$note", note.contains("MS Gothic"))
+            val hint = text.fontGameDefaultHint("UmePlus Gothic")
+            assertTrue("${language.name} 提醒没代入默认族名：$hint", hint.contains("UmePlus Gothic"))
+            assertTrue("${language.name} 提醒残留占位符：$hint", !hint.contains("{0}"))
+            assertTrue("${language.name} 缺少数值宽度口径：$hint", hint.contains("2"))
+        }
+    }
+
     // -----------------------------------------------------------------
     // 条目名：三种语言各走各的真实来源
     // -----------------------------------------------------------------

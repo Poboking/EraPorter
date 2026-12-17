@@ -48,12 +48,13 @@ def main() -> int:
         "gameName": "eratohoReverse", "appLabel": "Reverse",
         "loadingHeadline": "HEAD", "loadingDetail": "DETAIL", "tutorialMode": "full",
         "applicationId": "com.example.reverse", "versionName": "2.1.0", "versionCode": 7,
-        "fitWindow": False,
+        "fitWindow": False, "defaultFont": None,
     })
     check("包名缺省按 gameName 派生",
           minimal["applicationId"] == "com.eratw.port.eratohoreverse")
     check("版本字段缺省为空（交给账本）",
           minimal["versionName"] is None and minimal["versionCode"] is None)
+    check("默认字体缺省为空（回落内建默认族）", minimal["defaultFont"] is None)
 
     rejects("未知字段判红", {"schema": 1, "gameName": "g", "oops": 1})
     rejects("schema 判红", {"schema": 2, "gameName": "g"})
@@ -87,6 +88,24 @@ def main() -> int:
     check("整页适配开时投影 -P",
           "-PeratwFitWindow=true" in fit and all(a.startswith("-Peratw") for a in fit))
     rejects("fitWindow 非布尔判红", {"schema": 1, "gameName": "g", "fitWindow": "yes"})
+    rejects("defaultFont 空串判红", {"schema": 1, "gameName": "g", "defaultFont": "  "})
+    rejects("defaultFont 非字符串判红", {"schema": 1, "gameName": "g", "defaultFont": 3})
+    rejects("defaultFont 超长判红",
+            {"schema": 1, "gameName": "g", "defaultFont": "x" * (shell_profile.MAX_FIELD_CHARS + 1)})
+
+    # 每游戏默认字体（SHELL-PROFILE `defaultFont`）：配了才投影，eraTW 线缺省不投影。
+    check("默认字体缺省不投影（eraTW 线零干扰）",
+          not any(a.startswith("-PeratwDefaultFont") for a in plain))
+    with_font = shell_profile.validate_profile(
+        {"schema": 1, "gameName": "eratk", "defaultFont": "UmePlus Gothic"})
+    check("默认字体字段逐字保留", with_font["defaultFont"] == "UmePlus Gothic")
+    font_args = shell_profile.gradle_args(with_font)
+    check("默认字体投影 -P",
+          "-PeratwDefaultFont=UmePlus Gothic" in font_args
+          and all(a.startswith("-Peratw") for a in font_args))
+    check("默认字体进摘要行",
+          "defaultFont=UmePlus Gothic" in shell_profile.summary(with_font)
+          and "defaultFont=" not in shell_profile.summary(full))
 
     # 归档名跟随语料（SHELL-PROFILE 附带）：第三方包不许再顶着 eratw- 前缀。
     check("归档前缀取壳层 gameName", shell_profile.artifact_stem(full) == "eratohoReverse")
