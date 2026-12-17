@@ -48,7 +48,7 @@
 | erainschool | eraInSchool | v24_1824 | 0 | 0 |  |  |
 | erakancolle | eraKanColle | v24_1824 | 0 | 0 |  |  |
 | eramaouex | eraMaouEx | v24_1824 | 0 | 0 |  |  |
-| eraqueenaplus | eraQueenA+ | v24_1824 | 0 | 0 |  |  |
+| eraqueenaplus | eraQueenA+人外扩展版 | v24_1824 | 0 | 0 |  |  |
 | eratohoreverse | eratohoReverse | v24_1824 | 0 | 0 |  |  |
 | erafl | eraFL | em_ee_1824_v22 | 0 | 0 |  |  |
 | eramegaten | eraMegaten | em_ee_1824_v22 | 5 | 1 |  | Y |

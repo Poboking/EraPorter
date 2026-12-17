@@ -1,9 +1,9 @@
 {
   "schema": 1,
-  "gameName": "eraQueenA+",
-  "appLabel": "eraQueenA+",
+  "gameName": "eraQueenA+人外扩展版",
+  "appLabel": "eraQueenA+人外扩展版",
   "applicationId": "com.eraporter.eraqueena",
-  "loadingHeadline": "― eraQueenA+ ―",
-  "loadingDetail": "正在准备 eraQueenA+…",
+  "loadingHeadline": "― eraQueenA+人外扩展版 ―",
+  "loadingDetail": "正在准备 eraQueenA+人外扩展版…",
   "tutorialMode": "basic"
 }

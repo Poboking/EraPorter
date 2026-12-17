@@ -1,0 +1,22 @@
+# eraqueenaplus（eraQueenA+ 人外扩展版）适配笔记
+
+## 语料根
+
+- 现行语料根：`C:\game\eraQueenA+人外扩展版`（`eraqueenaplus` 0.44 汉化魔改 by 失格菌 / 人外拓展版 2021.11）。
+- 旧根 `C:\game\eraQueenA+` 与新根逐文件比对（`\r\n`→`\n` 归一后）内容完全一致：525 个 ERB/ERH
+  与 318 CSV、65 resources、9 資料、exe 同一 sha256；差异仅为换行（旧 CRLF / 新 LF+UTF-8 BOM）、
+  README 文案，以及新根多出 `font/Saitamaar.ttf`。
+- 目录名带 `+` 与中文：`batch/games.tsv` 的 `game_root` 按原名登记；Rust 编译腿的排序键表按语料路径
+  hash 分目录（`build/erbcc-rs-data/<hash>`），`batch/build_all.py` 会自动 `dump-load-order` 生成。
+
+## 编译/运行核对（2026-12-17）
+
+- Rust 腿（`erbcc.exe compile --engine-profile v24_1824`）产物三件 sha 与旧目录完全一致：
+  `program.erbc 0e2b32ad…` / `program.meta d7991338…` / `program.stmt.idx 74a44117…`（与
+  `docs/RUST-CHAIN.md` 的 `eraQueenA+（v24_1824）` 登记值一致）。
+- 桌面 vmdbg：按「标题 → 新的猎物 → START → 主角设定 → 难度 → 跳过开场 → 不看教程」配方可落到
+  第 1 日商店锚点 `Shop_WaitInput`；`explore` 未报红字/缺函数。
+- 模拟器（eratw_api34）实装真 APK：标题页 → 主角设定（含 `INPUTS` 姓名输入）→ 开场剧情（`继续 ▶` 翻页）
+  → 第 1 日主界面（店主 AB / 所持金 $3000 / 13 项可点），无 FATAL、无红字。
+- 口径注意：`profile.json` 的 `gameName`/`appLabel` 已改为 `eraQueenA+人外扩展版`，便于与旧
+  `eraQueenA+` 区分；`applicationId` 仍为 `com.eraporter.eraqueena`（同一游戏的升级包）。
