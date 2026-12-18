@@ -105,3 +105,64 @@
   gitlink 的一致性，本修复提交 `a790827` 已推到 Kotera 远端分支
   `fix/eraqueenaplus-calltrain`，父仓 gitlink 指向 `a790827`；未强推 `main`，
   待那边补齐 KMP 目录后可 fast-forward/merge 到 main。
+
+## 桌面批量探针落地 + UPCHECK/CUPCHECK 修复（2026-12-19 01:10）
+
+- 需求：手机端「点一个游戏选项」触发脚本红字，桌面需要能**批量调用函数/方法**提前扫出
+  这类只在特定选项路径才走到的引擎缺口。
+- 方案落地（Kotera `tools/vmdbg` 新增 `probe` 子命令）：
+  - 先装配会话（可 `--seed-snap <快照>`，可取 explore 的 `seed.dbg`；再统一应用
+    `--pre` / `--addchara` / `--sets` / `--inputs` 作为公共基线）；
+  - 每次函数调用前：`SnapShots.restore` 还原变量面+RNG → `ProbeMemorySnapshot` 补还
+    **存档格式不覆盖的非 SAVEDATA 全局用户变量/系统全局数组**（eraQueenA DIM.ERH 有 90 个
+    非 SAVEDATA `#DIM`）→ `ProcessRuntime.resetTransientForProbe` 复位 CALLTRAIN 队列、
+    skipPrint/mesSkip/saveSkip、quitRequested、BEGIN 状态机锚点与瞬态标志；
+  - 以形参个数的 0/空串调用 `callFunction`，单函数 `--wall-ms` 墙钟预算 + 异常全捕获；
+    输出 `probe.jsonl`（字段同 sweep.jsonl）+ `summary.md`，把 message 命中
+    「需要宿主提供 / 尚未实现 / 未接线 / 未实现 / NotImpl」的失败列为**宿主能力缺口（高信号）**
+    置顶，其余失败按指纹聚簇。
+  - 典型用法（真语料，修后）：
+    `java -cp tools/vmdbg/build/install/vmdbg/lib/* com.eratw.port.vmdbg.MainKt --erbc <erbc.v1> --game "C:/game/eraQueenA+人外扩展版" --work <work> --no-digest-check --steps 300000 probe --out <out> --seed-snap out/eraqueenaplus/vmdbg-explore-human/out3/seed.dbg --sets "TARGET=0;PLAYER=0;ASSI=-1;MASTER=0" --wall-ms 1000`
+    （窗口化选项路径可加 `--sets "RESULT=992" --only "^USERCOM$"` 等收窄）。
+  - 实跑读数：2606 个非事件/非合成函数；带训练基线 `TARGET=0;PLAYER=0;ASSI=-1;MASTER=0`
+    时 **PASS 2251 / 失败 355（CODEEE 260、WALL_LIMIT 95）/ 高信号 0**；无训练基线时
+    TARGET=-1 导致大量 `角色数组变量...第1个变量(-1)` 前置噪声（891 PASS / 1715 失败），
+    说明探针需要对目标玩法注入合理前置状态（seed 快照或 `--sets`）。
+  - probe 单测 `ProbeTest`（隔离：`MINI_MUTATE` 改 `GLOBAL_TOTAL=123` 后 `MINI_EXPECT_BASE`
+    仍 PASS；事件/方法跳过、高信号判定）；`MiniCorpus` 增 `MINI_MUTATE`/`MINI_EXPECT_BASE`，
+    `SweepTest` 分片清单同步补 2 键。
+- probe 扫出且已修的第二类引擎缺口：**UPCHECK / CUPCHECK** 也是进程内参数结算语句
+  （`Process.ScriptProc.cs:246-254` → `VariableEvaluator.cs:1528-1625`），不是 SystemOps 宿主能力。
+  `ERB/TRAIN/SOURCE.ERB:2303` 在每条调教指令的 `SOURCE_CHECK` 末尾调用 `UPCHECK`（1 处）；
+  修前 `SystemOps.upcheck` 默认抛「UPCHECK 需要宿主提供参数结算能力（SystemOps）」，
+  即 CALLTRAIN 修好后真正执行调教指令仍会在这里撞红。
+  - 修复：`core-vm/.../sem/StatementExecutor.kt` 两条路径（对象树/扁平）直接实现
+    `execUpCheck` / `execCupCheck`（不再经 SystemOps）：取 `TARGET`，按
+    `min(PALAM, UP, DOWN)`（CUPCHECK 用角色 `CUP/CDOWN`）逐项 `PALAM += up - down`，
+    `up<=0&&down<=0` 跳过，`!skipPrint` 打印 `名 旧值+增量=新值`（负向用 `-`），循环后清
+    对应 `UP/DOWN`（CUPCHECK 只清该角色 `CUP/CDOWN`）；UPCHECK 的 `TARGET` 越界仍清全局两表，
+    CUPCHECK 越界直接 no-op；整数更新按 JVM 64 位自然回绕（对齐原版 `unchecked`）。
+  - 单测：新增 `core-vm/.../sem/UpCheckTest.kt`（5 例：结算/打印/清表、skipPrint、越界清表、
+    CUPCHECK 指定角色与只清该角色、CUPCHECK 越界 no-op，含树/扁平双路一致）；从
+    `StatementExecutorFlatTest` 的 SystemOps 调用面移出 UPCHECK/CUPCHECK，并从
+    `DualPathCorpusMain` 的宿主能力跳过表移除（两路现均直接执行）。
+  - 复验：针对 `SOURCE_CHECK` 单独 probe（seed + `--sets "TARGET=0;PLAYER=0"`）`PASS`（3098 步）；
+    全量 probe 高信号 0。
+- 探针其余失败归类：CODEEE 260 条基本为伪造空实参/前置状态导致
+  `角色数组变量...超出角色登记编号最大范围`（真实对话不会出现）、`#FUNCTION(S)` 被 CALL
+  的语料既有噪声（`BIND_CHECK_A`/`GET_TALENTNAME`/`DATE_PLACES` 等）；唯一非噪声 CODEEE
+  `SET_AFTERWARDS:63 → 没有找到指定的函数"@SET_SLAVE_AFTERWARDS"` 是语料自身死代码
+  （`AFTERWARDS.ERB:60` 定义的函数没有任何有效调用，唯一调用点在 `WORK.ERB:1674` 被注释；
+  `EVENT_K.ERB:725` 同名函数也被注释；PC 原版同样会报），按 strict 口径不改语料。
+  WALL_LIMIT 95 条为带 `INPUT` 菜单循环的函数（ImmediateInputSink 恒回默认值，无有效选项时
+  一直重问直至墙钟），非引擎错误。
+- 出包：`out/eraqueenaplus/eraqueenaplus-1.0.11+12-a044e61-dirty-full-ecb6950a.apk`
+  （46,289,168 B / sha256 `ecb6950af12d0168d782d369ed1801c3019f4757aa3f550d0cb90884f68ae77d`）；
+  v24_1824 Rust 腿（763 ms）；`program.erbc` 不变 `0e2b32ad…`；verify-smoke PASS（load/config/probe）；
+  `validate_port --port eraqueenaplus` 8/8 PASS；`manifest.py --check` 19 行通过；
+  `batch\gates.py` 3 步 PASS（红线三件逐字节相等）；版本账本自动抬到 1.0.12+13。
+- 模拟器冒烟（eratw_api34，smoke2.ps1 -Ids eraqueenaplus）：**pass=True** —— A 首屏（使用说明）→
+  B「新的猎物 / START / EXTRA」（diff 82.504%，ink 0.5858%）→ C 选 START 提交主角设定；
+  `red_word_hits=[]`、`fatal_app=0`、`fatal_foreign=0`，证据 `out/emulator-smoke2/eraqueenaplus.json`。
+- 定向单测：`UpCheckTest`、`CallTrainFlowTest`、`BeginFlowTest`、`AutoSaveChainTest`、
+  `ComEndInvalidValueTest`、`StatementExecutorFlatTest`、`ProbeTest`、`SweepTest` 全绿。
