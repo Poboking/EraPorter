@@ -346,3 +346,11 @@ sha `a9d35009…`），旧侧车缺的九条技能私有 `#DIM` 一路活到 `RA
   MS Gothic 授权，加进 `CANDIDATES` + `BundledFontFamilies` 后再改 `defaultFont` 即可。
 - 本轮**未出包**（用户明确「无需出包」）：1.0.9+10 / dufs 上的包不动。
   下次出包时 `profile.json` 的 `defaultFont` 会随 `-PeratwDefaultFont` 进包。
+
+## 10. 2026-12-19 拉最新代码重出 1.0.10+11（首次带上默认字体族）
+
+- 拉取父仓 `e965ef7`（含 eraqueenaplus 10–12 号修复；Kotera 子模块指向 `fffa691`）。
+- 按 `em_ee_1824_v22` Kotlin 腿重出：`out/eratk/eratk-1.0.10+11-e965ef7-full-b2fd746b.apk`
+  （250,047,507 B / 238.5 MiB，clean 树）。`validate_port --port eratk` 8/8 PASS
+  （含 01 号声明式补丁 pristine 预演、随包语料哈希 `c4a5d5374d4d` 一致、内置冒烟 pass）。
+- 本包开始随 `profile.json` 的 `"defaultFont": "UmePlus Gothic"` 进包（§9 的字体修复首次随包发布）。

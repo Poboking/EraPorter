@@ -170,7 +170,7 @@ python batch\gates.py --with-validate  # 再加 4：17 款声明闸（~58 s）
 | eratohoymaem | eratohoYMAEM | com.eraporter.eratohoymaem | 1.0.2+3 | em_ee_1824_v22 | Rust | 71.6 MiB |
 | eratwmaou | eratw魔王改版 | com.eraporter.eratwmaou | 1.0.0+1 | snake_4981 | Kotlin | 725.6 MiB |
 | eratwt4 | eratw画蛇添足版4.980 | com.eraporter.eratwt4 | 1.0.0+1 | snake_4981 | Kotlin | 474.6 MiB |
-| eratk | eratk魔改版11.06 | com.eraporter.eratk | 1.0.1+2 | em_ee_1824_v22 | Kotlin | 236.7 MiB |
+| eratk | eratk魔改版11.06 | com.eraporter.eratk | 1.0.10+11 | em_ee_1824_v22 | Kotlin | 238.5 MiB |
 | rorona | Rorona | com.eraporter.rorona | 1.0.3+4 | em_ee_1824_v22 | Kotlin | 198.7 MiB |
 
 ## 4. Rust 编译链：门槛与现状
