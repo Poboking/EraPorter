@@ -413,6 +413,14 @@ def business_word_gate(repo_root: str) -> list:
     return problems
 
 
+def _missing_scan_dirs(repo_root: str) -> list:
+    """真树门禁依赖私有模块源集；公开仓检出时这些目录不存在，测试应跳过而非判红。"""
+    return [
+        d for d in BUSINESS_WORD_SCAN_DIRS
+        if not os.path.isdir(os.path.join(repo_root, d.replace("/", os.sep)))
+    ]
+
+
 def test_business_word_gate() -> None:
     """业务词门禁的独立回归（契约 §3-c）：合成小根绿/红两例 + 真树零命中。
 
@@ -470,8 +478,13 @@ def test_business_word_gate() -> None:
     finally:
         shutil.rmtree(root, ignore_errors=True)
     # 真树零命中：词表 × 范围 × 白名单的现行口径必须全绿。
+    real_root = os.path.dirname(HERE)
+    missing = _missing_scan_dirs(real_root)
+    if missing:
+        print(f"SKIP business_word_gate：真实源树缺 {', '.join(missing)}（公开仓不含私有模块），跳过真树零命中检查")
+        return
     check("business_word_gate：真实源树（core-vm/src/main + mod-api/src/main）零业务词命中",
-          business_word_gate(os.path.dirname(HERE)), want_red=False)
+          business_word_gate(real_root), want_red=False)
 
 
 # ---------------------------------------------------------------------------
@@ -542,8 +555,13 @@ def test_corpus_specific_gate() -> None:
     finally:
         shutil.rmtree(root, ignore_errors=True)
     # 真树零命中：core 与 mod-api 主源集代码行无语料专名。
+    real_root = os.path.dirname(HERE)
+    missing = _missing_scan_dirs(real_root)
+    if missing:
+        print(f"SKIP corpus_specific_gate：真实源树缺 {', '.join(missing)}（公开仓不含私有模块），跳过真树零命中检查")
+        return
     check("corpus_specific_gate：真实源树零语料专名命中",
-          corpus_specific_gate(os.path.dirname(HERE)), want_red=False)
+          corpus_specific_gate(real_root), want_red=False)
 
 
 def main() -> int:
