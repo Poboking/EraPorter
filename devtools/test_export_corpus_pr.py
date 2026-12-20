@@ -150,6 +150,12 @@ def make_fixture(root: str, index_text: str = None, specs_text: str = None,
 
 
 def test_real_repo_three_way():
+    # 台账与补丁索引属于私有仓/维护者数据；公开仓检出缺 specs/corpus-bugs.md 时不能崩栈，
+    # 跳过真仓对拍，合成 fixture 用例仍全部照跑。
+    missing = [p for p in (ex.DEFAULT_SPECS, ex.DEFAULT_INDEX) if not os.path.isfile(p)]
+    if missing:
+        print("SKIP test_real_repo_three_way：缺真仓前置文件 %s，跳过真仓三方对拍" % ", ".join(missing))
+        return
     rows, row_problems = ex.parse_ledger(ex.DEFAULT_SPECS)
     entries, index_problems = ex.parse_index(ex.DEFAULT_INDEX)
     check("真仓：台账解析零问题", not row_problems, str(row_problems[:2]))
