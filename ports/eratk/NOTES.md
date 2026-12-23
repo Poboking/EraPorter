@@ -368,3 +368,5 @@ sha `a9d35009…`），旧侧车缺的九条技能私有 `#DIM` 一路活到 `RA
 - 出包：`out/eratk/eratk-1.0.11+12-097ad1d-dirty-full-acb35ad9.apk`
   （311,591,515 B / 297.2 MiB）。`validate_port --port eratk` 8/8 PASS：
   补丁 fuzz=0、语料哈希 `609eb7f10534`（3548 文件 / 68.1 MB）出包前后一致、内置冒烟 pass。
+- dufs 分发：只保留一个用户可见包，命名严格遵循 `【安卓直装】游戏名 v版本号.apk` →
+  `【安卓直装】eratk魔改版11.06 v1.0.11.apk`（删除旧 1.0.10 与中间技术名副本；不放 sha）。
