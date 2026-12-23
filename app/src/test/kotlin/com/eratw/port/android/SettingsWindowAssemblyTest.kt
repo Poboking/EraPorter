@@ -110,13 +110,13 @@ class SettingsWindowAssemblyTest {
     // ------------------------------------------------------------------
 
     @Test
-    fun `游戏屏仍按玩家偏好锁向`() {
+    fun `游戏屏固定锁横屏`() {
         val main = codeOf("MainActivity.kt")
         assertTrue(
-            "MainActivity.onCreate 缺按 portraitMode 写 requestedOrientation：设置页能竖屏" +
-                "靠的是它自己的不透明窗口，不是把游戏屏的方向锁一起撤掉（缺省仍是横屏）。",
-            main.contains("requestedOrientation = if (portraitPick)") &&
-                main.contains("ActivityInfo.SCREEN_ORIENTATION_SENSOR_LANDSCAPE"),
+            "MainActivity.onCreate 必须直接把 requestedOrientation 锁为 SENSOR_LANDSCAPE" +
+                "（竖屏模式已删除，不再按玩家偏好分支）。",
+            main.contains("requestedOrientation = ActivityInfo.SCREEN_ORIENTATION_SENSOR_LANDSCAPE") &&
+                !main.contains("portraitPick"),
         )
     }
 
@@ -141,11 +141,9 @@ class SettingsWindowAssemblyTest {
     @Test
     fun `重建实例的进页快照以本实例装配值为初值`() {
         val main = codeOf("MainActivity.kt")
-        assertTrue(
-            "缺 settingsEntryPortraitMode = portraitNow：设置页盖着期间 MainActivity 若被销毁重建，" +
-                "收到 onActivityResult 的新实例会拿缺省 false 误判「本次把竖屏模式改了」，" +
-                "弹一次重开确认；玩家同意反而会拆掉刚接回的会话。",
-            main.contains("settingsEntryPortraitMode = portraitNow"),
+        assertFalse(
+            "竖屏模式已删除，settingsEntryPortraitMode 不许回流",
+            main.contains("settingsEntryPortraitMode"),
         )
         assertTrue(
             "进页快照的档位/留白初值也要跟本实例的装配值一致（同一条重建误判）。",

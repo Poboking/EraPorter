@@ -165,6 +165,20 @@ abstract class StageGameAssetsTask : DefaultTask() {
     abstract val foreignCorpus: Property<Boolean>
 
     /**
+     * 每游戏默认字号（`profile.json` 的 `defaultFontSize`，0 = 关闭）。
+     *
+     * 只在配了正数时把 staged `emuera.config` 的 `フォントサイズ` / `FONT SIZE` 校准成该值；
+     * 0 或缺省 ⇒ 与引入本能力前逐字节相同（eraTW 线零干扰）。登记为 `[Input]`：
+     * profile 改默认字号必须重跑 staging，不能拿旧校准产物冒充新结果。
+     */
+    @get:Input
+    abstract val factoryDefaultFontSize: Property<Int>
+
+    /** 每游戏默认行高（`profile.json` 的 `defaultLineHeight`，0 = 关闭）；与字号同一条纪律。 */
+    @get:Input
+    abstract val factoryDefaultLineHeight: Property<Int>
+
+    /**
      * 预置 qol_data.db 的绝对路径（`-PeratwSeedQolDb`；「跳过首次建图」出包档）。
      *
      * 出包期由 `devtools/gen_qol_seeddb.py` 把语料的图数据算好写成一个已建表的 SQLite 文件，
@@ -687,8 +701,14 @@ abstract class StageGameAssetsTask : DefaultTask() {
             // 语义会把 cp932 日文键换成 U+FFFD 后仍当合法 UTF-8 写回 staging，运行期的严格
             // UTF-8 解码「成功」、不再回落 shift_jis，日文键整份失效（lane-11b 实证）。
             val stagedConfig = File(outRoot, "emuera.config")
-            if (stagedConfig.isFile && ANDROID_FACTORY_CALIBRATION.isNotEmpty()) {
-                val calibration = calibrateStagedConfig(stagedConfig.readBytes(), ANDROID_FACTORY_CALIBRATION)
+            val profileFontCalibration = profileFontCalibrationTable(
+                stagedConfig,
+                factoryDefaultFontSize.getOrElse(0),
+                factoryDefaultLineHeight.getOrElse(0),
+            )
+            val calibrationTable = ANDROID_FACTORY_CALIBRATION + profileFontCalibration
+            if (stagedConfig.isFile && calibrationTable.isNotEmpty()) {
+                val calibration = calibrateStagedConfig(stagedConfig.readBytes(), calibrationTable)
                 val sourceCharset = calibration.sourceCharset
                 val newBytes = calibration.writeBytes
                 if (sourceCharset == null) {
@@ -1014,6 +1034,43 @@ fun applyFactoryCalibration(text: String, table: Map<String, String>): Pair<Stri
     val result = base + missing.joinToString(eol) { "${it.key.trim().uppercase()}:${it.value}" } + eol
     val appliedList = applied.map { (k, v) -> "$k=$v" } + missing.map { (k, v) -> "${k.trim().uppercase()}=$v" }
     return result to appliedList
+}
+
+/** 默认字号/行高的两种配置标签（原版 `ConfigSpec` 日文 / 英文写盘标签）。 */
+private val FONT_SIZE_LABELS = listOf("フォントサイズ", "FONT SIZE")
+private val LINE_HEIGHT_LABELS = listOf("一行の高さ", "LINE HEIGHT")
+
+/**
+ * 每游戏默认字号/行高（`profile.json` 的 `defaultFontSize` / `defaultLineHeight`）的校准表：
+ * 0 = 关闭（返回空表，与引入本能力前逐字节相同）。
+ *
+ * 选标签按配置原文里已存在的那个（日文语料 / 英文写盘各写各的）；都没有才追加日文主标签，
+ * 避免同一配置里同时追加英/日两行同义键。实际值由调用方与 [ANDROID_FACTORY_CALIBRATION]
+ * 合并后一起交给 [calibrateStagedConfig]。
+ */
+internal fun profileFontCalibrationTable(
+    stagedConfig: File,
+    defaultFontSize: Int,
+    defaultLineHeight: Int,
+): Map<String, String> {
+    if (defaultFontSize <= 0 && defaultLineHeight <= 0) return emptyMap()
+    if (!stagedConfig.isFile) return emptyMap()
+    val text = runCatching { decodeConfigText(stagedConfig.readBytes())?.text }.getOrNull() ?: return emptyMap()
+    val existingKeys = HashSet<String>()
+    for (line in text.lineSequence()) {
+        val idx = line.indexOf(':')
+        if (idx > 0) existingKeys += line.substring(0, idx).removePrefix("\uFEFF").trim().uppercase()
+    }
+    val table = LinkedHashMap<String, String>(2)
+    if (defaultFontSize > 0) {
+        val label = FONT_SIZE_LABELS.firstOrNull { it.uppercase() in existingKeys } ?: FONT_SIZE_LABELS.first()
+        table[label] = defaultFontSize.toString()
+    }
+    if (defaultLineHeight > 0) {
+        val label = LINE_HEIGHT_LABELS.firstOrNull { it.uppercase() in existingKeys } ?: LINE_HEIGHT_LABELS.first()
+        table[label] = defaultLineHeight.toString()
+    }
+    return table
 }
 
 /** 严格解码后的配置正文 + 实际采用的编码（日志与单测自证用）。 */

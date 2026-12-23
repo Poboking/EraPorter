@@ -37,7 +37,6 @@ import androidx.compose.runtime.setValue
 import com.eratw.port.android.hybrid.HybridOverlayState
 import com.eratw.port.android.hybrid.HybridOverlaySubmitter
 import com.eratw.port.android.hybrid.HybridRenderController
-import com.eratw.port.android.portrait.PORTRAIT_HUD_TAIL_LINES
 import com.eratw.port.android.ui.EratwInk
 import com.eratw.port.core.config.ConfigKey
 import com.eratw.port.core.host.AndroidKeyCodes
@@ -264,18 +263,7 @@ class MainActivity : ComponentActivity() {
      */
     private var appliedFontColumns: Int = 0
 
-    /**
-     * 本次 Activity 实例是否走**竖屏三区壳**（竖屏设计稿 §6 方向策略，装配期定死）。
-     *
-     * 判据在 [onCreateCore]：只看玩家偏好（[UiPrefs.portraitMode]，缺省关 = 横屏），
-     * 不读 `Configuration.ORIENTATION_*` —— 那绕开「配置方向在 `onCreate` 里与
-     * `requestedOrientation` 谁先生效」的时序问题（设计稿 §6.4 的 TODO(verify)）。
-     * 本实例存续期内不再翻转（`configChanges` 吞掉旋转、
-     * 逻辑列宽构造期定死，竖屏设计稿 §5.2「旋转时逻辑列宽不变」）——运行中旋转后
-     * 壳层分支与档位不跟随，见交付报告 TODO(verify)。
-     */
-    private var portraitNow: Boolean = false
-
+    
     /**
      * 本次 Activity 实例建 [consoleView] 时用的**列数守护开关**（[UiPrefs.screenFit]）。
      *
@@ -334,8 +322,7 @@ class MainActivity : ComponentActivity() {
      */
     private var settingsEntryFontColumns: Int = 0
     private var settingsEntryScreenFit: Boolean = true
-    private var settingsEntryPortraitMode: Boolean = false
-    private var settingsEntryLiveReflow: Boolean = false
+        private var settingsEntryLiveReflow: Boolean = false
     private var settingsEntryContentMargin: Float = UiPrefs.DEFAULT_CONTENT_MARGIN_FRACTION
 
     /**
@@ -1039,35 +1026,12 @@ class MainActivity : ComponentActivity() {
         window.navigationBarColor = EratwInk.consoleBgArgb()
 
         storage = GameStorage(this)
-        // 方向（竖屏设计稿 §6）：manifest 不锁向，方向权在这里，且**竖屏只在玩家
-        // 设置页显式打开「竖屏模式」时出现**。关 = 锁横屏（复现原 manifest 的
-        // sensorLandscape）；开 = 锁竖屏。没有「跟随机转」——那一档会让手机竖着拿
-        // 启动就整个壳切成竖屏版面（2026-11-04 玩家实测的意外竖屏）。
-        // 切偏好要重建 Activity 才生效（本实例的壳分支与列宽都是构造期定死）。
-        val portraitPick = UiPrefs.portraitMode(this)
-        requestedOrientation = if (portraitPick) {
-            ActivityInfo.SCREEN_ORIENTATION_SENSOR_PORTRAIT
-        } else {
-            ActivityInfo.SCREEN_ORIENTATION_SENSOR_LANDSCAPE
-        }
-        // 按方向选档（竖屏设计稿 §6.4 + §5.2）：竖屏档与横屏档互相独立、装配期二选一，
-        // 改档走 recreate()（§0-2 与横屏同口径）。判据见 [portraitNow] 的 KDoc。
-        portraitNow = portraitPick
+        // 方向：本作是横屏游戏，固定锁横屏（sensorLandscape）。
+        requestedOrientation = ActivityInfo.SCREEN_ORIENTATION_SENSOR_LANDSCAPE
         // 「显示大小」档由设置页决定（默认 136 列 = 字号 ×1.00 + 守护 136 列，2400×1080/400dpi
         // 守护后约 33px，128 格地图一行放得下；旧版 110 列会把地图折行）。
         // 倍率与守护下限同出一个档位值；守护开关也是构造期参数，一并在这里定格。
-        //
-        // 竖屏档（§5.2：50/62/75/90，缺省 62）**不走**横屏那张 136 反推倍率表：
-        // 倍率 = 62 ÷ 档位列数（缺省 62 档 = ×1.00，与横屏「缺省档 = ×1.00」同构），
-        // 守护下限 = 档位列数本身——90 档靠守护压字号、50 档靠倍率抬字号。§5.2 算例
-        // 的两台参考机三档落点 ±1px；S24U 的 62 档约差 2px，真机读数 TODO(verify)。
-        // 选键与「设置页返回是否要重开」共用 [effectiveFontColumns]：两处各写一次方向分支
-        // 迟早分叉（旧实现就是回程固定读横屏键）。
-        appliedFontColumns = effectiveFontColumns(
-            portrait = portraitPick,
-            landscapeColumns = UiPrefs.fontColumns(this),
-            portraitColumns = UiPrefs.fontColumnsPortrait(this),
-        )
+        appliedFontColumns = UiPrefs.fontColumns(this)
         appliedScreenFit = UiPrefs.screenFit(this)
         // LIVE-REFLOW 开关：**装配期只读这一次**，同一个值既喂视口（下面构造 [CanvasConsoleView]）
         // 也喂核心（[startGameOrDemo] 传给 [GameHost]）。两处各读一次会因设置页在中间被改动而
@@ -1076,25 +1040,15 @@ class MainActivity : ComponentActivity() {
         // 画面左右留白居中档位：与守护/倍率同款构造期参数，装配期读一次定格。
         appliedContentMargin = UiPrefs.contentMarginFraction(this)
         // 进页快照以**本实例的装配值**打底（openSettings 每次进页还会再刷一次）。
-        // 设置页是不透明全屏页，本 Activity 可能在它盖着期间被系统销毁并重建；重建实例的
-        // onCreate 读到的已经是设置页改过的偏好，若快照还停在字段缺省值，回来那一发
-        // onActivityResult 会误判「这次把竖屏模式改了」并弹一次重开确认 —— 玩家一旦同意，
-        // restartGame 反而会拆掉刚由 SessionVault 接回的那一局。以本实例装配值打底后，
-        // 新实例的快照与本实例已生效的方向/档位一致，判据只剩「本次访问真的改过」。
         settingsEntryFontColumns = appliedFontColumns
         settingsEntryScreenFit = appliedScreenFit
-        settingsEntryPortraitMode = portraitNow
         settingsEntryLiveReflow = appliedLiveReflow
         settingsEntryContentMargin = appliedContentMargin
         consoleView = CanvasConsoleView(
             this,
             minColumnsOverride = appliedFontColumns,
             columnGuardEnabled = appliedScreenFit,
-            fontScale = if (portraitPick) {
-                UiPrefs.DEFAULT_FONT_COLUMNS_PORTRAIT.toFloat() / appliedFontColumns
-            } else {
-                UiPrefs.fontScale(this)
-            },
+            fontScale = UiPrefs.fontScale(this),
             // 关 = 现有横屏/竖屏「会话期宽度冻结、只改行数」路径逐字不变（契约 §0/§5 L4）。
             liveReflow = appliedLiveReflow,
             // 0 = 关 = 满宽，与未传该参数逐值相同（ScreenLayout.resolve 的 contentMarginPx 闸）。
@@ -1168,7 +1122,7 @@ class MainActivity : ComponentActivity() {
                         onOrientationLock = guardedAction("锁定屏幕方向") {
                             shell.orientationLocked = !shell.orientationLocked
                             requestedOrientation =
-                                orientationForLock(shell.orientationLocked, portraitNow)
+                                orientationForLock(shell.orientationLocked)
                         },
                         onInputChanged = guardedTextAction("镜像输入框") { text -> mirrorTextBox(text) },
                         // 右栏长按菜单三动作（2026-11-11 自定义过滤 + 常用置顶）：落 UiPrefs
@@ -1180,12 +1134,6 @@ class MainActivity : ComponentActivity() {
                         // 提交路（submitInput → GameHost.submit），分段连发由引擎侧 QueueInputSink 完成 ——
                         // 壳层不预切分、不预剥 \e。
                         onQuickMacro = guardedQuickMacroAction("快捷宏") { macro -> submitQuickMacro(macro) },
-                        // 竖屏三区壳（竖屏设计稿 §6/§8 接线点）：装配期按方向定死分支；
-                        // linesProvider 是 HUD 尾窗快照的唯一通路——经 `GameHost.consoleTail(limit)`
-                        // 的窄只读口取 LineBufferConsoleSink.lines() 尾窗（只交不可变快照，
-                        // 不暴露 GameSession），250ms 轮询与解析都在竖屏分支里（PortraitShellContent）。
-                        isPortrait = portraitNow,
-                        portraitLinesProvider = { portraitScreenLines() },
                         // 混合覆盖层（HYBRID-UI-1 W2）：状态由帧泵写；提交出口收敛到
                         // HybridOverlaySubmitter（HYBRID-REFACTOR-1：hasHost → canSubmit → 贴底 →
                         // submitButtonValue），与输入条/画面按钮同一条门禁链，不再直灌 submitButton。
@@ -1293,14 +1241,7 @@ class MainActivity : ComponentActivity() {
             // 这里按「本次进设置页前后的快照」判有没有真的动过，再决定要不要问、要不要重开。
             // 判据本体抽在 [displaySettingChanged]（纯函数，app 单测直测：`MainActivity` 起不来）。
             //
-            // 字号档**按当前方向取键**（[effectiveFontColumns]）：竖屏实例读
-            // `font_columns_portrait`、横屏实例读 `fontColumns`。旧实现两处都固定读横屏键，
-            // 竖屏下「改竖屏档检测不到 / 改横屏档反而误报重开」（L27 RECON §3.2 的现存 bug）。
-            val nowFontColumns = effectiveFontColumns(
-                portrait = portraitNow,
-                landscapeColumns = UiPrefs.fontColumns(this),
-                portraitColumns = UiPrefs.fontColumnsPortrait(this),
-            )
+            val nowFontColumns = UiPrefs.fontColumns(this)
             val displayChanged = fromSettings && displaySettingChanged(
                 nowFontColumns = nowFontColumns,
                 appliedFontColumns = appliedFontColumns,
@@ -1321,25 +1262,15 @@ class MainActivity : ComponentActivity() {
                 nowContentMargin = UiPrefs.contentMarginFraction(this),
                 appliedContentMargin = settingsEntryContentMargin,
             )
-            // 「竖屏模式」也是装配期参数（壳分支、列宽、requestedOrientation 都在
-            // onCreate 定死）：改了只有重建 Activity 才生效。
-            val orientationTouched = fromSettings &&
-                UiPrefs.portraitMode(this) != settingsEntryPortraitMode
             // 「恢复默认设置」一次性把 emuera.config 的重启键与全部应用偏好还原成出厂值，
-            // 上面三条判据只看玩家手改过的显示档，覆盖不到这一下。标记由设置页在恢复成功后
+            // 上面两条判据只看玩家手改过的显示档，覆盖不到这一下。标记由设置页在恢复成功后
             // 写入、这里消费一次：返回游戏时问一句要不要重开，不让改完的设置静悄悄不生效。
             val restorePending = fromSettings && UiPrefs.consumeRestoreRestartPending(this)
             // ModDX-4 A+（判据 2）：mod 变更标记在此消费一次；触发判据抽在 modRestartPromptNeeded（纯函数直测）。
             val modChangedPending = fromSettings && UiPrefs.consumeModRestartPending(this)
-            // 五类理由任一为真即进分支（2026-11-27 修：此前两道平级 return 是合取，吞掉重启）。
-            if (!restartBranchNeeded(wantsRestart, displayTouched, orientationTouched,
+            // 四类理由任一为真即进分支（2026-11-27 修：此前两道平级 return 是合取，吞掉重启）。
+            if (!restartBranchNeeded(wantsRestart, displayTouched,
                     restorePending, modChangedPending)) return
-            if (orientationTouched) {
-                // 方向变更要重建整只 Activity（连带重开游戏），两种入口在这里合流：
-                // 玩家按了「保存并重启游戏」就直接执行，否则先问一句。
-                if (wantsRestart) restartGame { recreate() } else confirmOrientationRestart()
-                return
-            }
             if (displayChanged) {
                 // 字号是构造期参数：档位变了必须重建 Activity（重建 CanvasConsoleView 与
                 // metrics/paints），否则设置页显示与实际渲染不一致。
@@ -1399,28 +1330,7 @@ class MainActivity : ComponentActivity() {
         }.onFailure(::onRestartFault)
     }
 
-    /**
-     * 从设置页返回、「竖屏模式」开关变了，但玩家没按「保存并重启游戏」时问一句。
-     *
-     * 方向与壳层分支都是装配期定死的（[portraitNow]），只能重建 Activity 才换得过来；
-     * 重建会重开一局回到标题，未存档的进度拿不回来，所以必须玩家点头。
-     * 拒绝就保留当前会话（偏好已落盘，下次启动生效）。
-     */
-    private fun confirmOrientationRestart() {
-        val copy = ShellFailureCopy.of(UiPrefs.settingsLanguage(this))
-        val target = if (UiPrefs.portraitMode(this)) copy.orientationPortrait else copy.orientationLandscape
-        runCatching {
-            EratwShellDialog.show(
-                activity = this,
-                title = copy.orientationDialogTitle,
-                body = copy.fill(copy.orientationDialogBodyFormat, target),
-                positiveLabel = copy.dialogRestartNow,
-                onPositive = { runCatching { restartGame { recreate() } }.onFailure(::onRestartFault) },
-                negativeLabel = copy.dialogApplyNextLaunch,
-            )
-        }.onFailure(::onRestartFault)
-    }
-
+    
     /**
      * 「恢复默认设置」之后从设置页返回时问一句：配置已写盘，但字号、PRINTC 列数、
      * MaxLog 这些重启键和构造期偏好只在下一次会话生效。
@@ -1608,14 +1518,8 @@ class MainActivity : ComponentActivity() {
     private fun openSettings() {
         // 记录进页快照：回来时用它判断「这次访问里真的改了显示大小/守护开关」，
         // 避免玩家选择「下次启动生效」后每次返回都被重开确认拦住。
-        // 字号快照按当前方向取键（[effectiveFontColumns]），与返回时的比较同一口径。
-        settingsEntryFontColumns = effectiveFontColumns(
-            portrait = portraitNow,
-            landscapeColumns = UiPrefs.fontColumns(this),
-            portraitColumns = UiPrefs.fontColumnsPortrait(this),
-        )
+        settingsEntryFontColumns = UiPrefs.fontColumns(this)
         settingsEntryScreenFit = UiPrefs.screenFit(this)
-        settingsEntryPortraitMode = UiPrefs.portraitMode(this)
         settingsEntryLiveReflow = UiPrefs.liveReflow(this)
         settingsEntryContentMargin = UiPrefs.contentMarginFraction(this)
         // 上一轮「恢复默认」若没走返回流程（玩家切走后被杀进程），一次性标记会残留到
@@ -3481,25 +3385,7 @@ class MainActivity : ComponentActivity() {
         host?.textBoxHost()?.setText(text)
     }
 
-    /**
-     * 竖屏 HUD 的屏行尾窗快照（竖屏设计稿 §3 数据来源一览「屏行快照
-     * `LineBufferConsoleSink.lines()`」行）：经 [GameHost.consoleTail] 的窄只读口取尾
-     * [PORTRAIT_HUD_TAIL_LINES] 行（serial to 纯文本，显示序）。serial 随行带出——指令盘
-     * 组标签靠它与候选的 `lineSerial` 对区间（竖屏设计稿 §3.5 组标签段）。
-     *
-     * 宿主只交不可变快照，不把可变 `GameSession` 暴露给 HUD（零指令提交铁律：HUD 只显示、
-     * 不提交）；空会话/未装载返回空表。锁口径在 [GameHost.consoleTail] 内沿用
-     * `LineBufferConsoleSink.lines()` 本体（快照在锁内完成，跨线程安全）。
-     *
-     * 只在竖屏分支的 250ms 轮询里被调（`PortraitShellContent`，频率 ≤ 选项扫描，
-     * §0-9）；横屏不进这条路。
-     */
-    private fun portraitScreenLines(): List<Pair<Long, String>> {
-        // ECHO-INPUT 抑制档下引擎根本不产生回显显示行，活表就是屏上可见行；
-        // 脚本侧的行账本折算只在 deleteLine 发生，不影响这里读到的行表。
-        return host?.consoleTail(PORTRAIT_HUD_TAIL_LINES) ?: emptyList()
-    }
-
+    
     /** 输入条的纯逻辑状态（可见性恒 true；提交分禁用/正常/抢跑）。 */
     private fun inputBarState(): InputBarState {
         val active = host
@@ -4011,34 +3897,13 @@ class MainActivity : ComponentActivity() {
          * 方向锁按钮写下的 `requestedOrientation`。
          *
          * 锁定 = [ActivityInfo.SCREEN_ORIENTATION_LOCKED]，冻在点击那一刻的方向；
-         * 解锁 = 回到本局偏好对应的传感器向：横屏局 [ActivityInfo.SCREEN_ORIENTATION_SENSOR_LANDSCAPE]，
-         * 竖屏局（设置页开了「竖屏模式」）[ActivityInfo.SCREEN_ORIENTATION_SENSOR_PORTRAIT]。
+         * 解锁 = 回到横屏传感器向 [ActivityInfo.SCREEN_ORIENTATION_SENSOR_LANDSCAPE]。
          * 解锁**不能用** `UNSPECIFIED`：那是把方向决定权交给系统自动旋转偏好，手机开着
          * 系统旋转锁（竖屏）时游戏会被钉死在竖屏（2026-11-04 玩家反馈）。
          */
-        internal fun orientationForLock(locked: Boolean, portraitMode: Boolean): Int = when {
-            locked -> ActivityInfo.SCREEN_ORIENTATION_LOCKED
-            portraitMode -> ActivityInfo.SCREEN_ORIENTATION_SENSOR_PORTRAIT
-            else -> ActivityInfo.SCREEN_ORIENTATION_SENSOR_LANDSCAPE
-        }
-
-        /**
-         * 按当前方向取字号档位读数（竖屏设计稿 §6.4 + §5.2：竖屏档与横屏档互相独立）。
-         *
-         * [portrait] 由 [portraitNow] 定格（本 Activity 实例的方向在 `onCreate` 定死，运行中不翻转）：
-         * 竖屏读 `font_columns_portrait`、横屏读 `fontColumns`。装配期选档（`onCreate` 写
-         * [appliedFontColumns]）与「设置页返回要不要重开」（`onActivityResult` 的
-         * `displayChanged` / `displayTouched`、`openSettings` 的进页快照）共用这一条判据 ——
-         * 旧实现回程固定读横屏键，竖屏实例里改竖屏档检测不到、改横屏档反而误报「显示大小变了」。
-         *
-         * 抽成 companion 纯函数的口径与 [displaySettingChanged] 相同：`MainActivity` 是 Android 壳，
-         * app 的 JVM 单测面实例化不了它，判据只能挂在静态面上直测。
-         */
-        internal fun effectiveFontColumns(
-            portrait: Boolean,
-            landscapeColumns: Int,
-            portraitColumns: Int,
-        ): Int = if (portrait) portraitColumns else landscapeColumns
+        internal fun orientationForLock(locked: Boolean): Int =
+            if (locked) ActivityInfo.SCREEN_ORIENTATION_LOCKED
+            else ActivityInfo.SCREEN_ORIENTATION_SENSOR_LANDSCAPE
 
         /**
          * 「显示大小档 / 列数守护开关 / LIVE-REFLOW 开关」里有没有任何一项变了（LIVE-REFLOW 契约 §6 L6）。
@@ -4100,14 +3965,9 @@ class MainActivity : ComponentActivity() {
         internal fun restartBranchNeeded(
             wantsRestart: Boolean,
             displayTouched: Boolean,
-            orientationTouched: Boolean,
             restorePending: Boolean,
             modChangedPending: Boolean,
-        ): Boolean {
-            // 拆两段：detekt ComplexCondition 每条 4 操作数内。
-            val displayOrOrientation = displayTouched || orientationTouched
-            return wantsRestart || displayOrOrientation || restorePending || modChangedPending
-        }
+        ): Boolean = wantsRestart || displayTouched || restorePending || modChangedPending
 
         /**
          * 解包线程的**跨 Activity 单飞槽**（2026-10-24 真机实证补的口子）。

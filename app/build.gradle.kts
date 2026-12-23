@@ -279,6 +279,13 @@ val shellFitWindow = providers.gradleProperty("eratwFitWindow").orNull
 // 把默认正文族换成本包配的族（eratk = UmePlus Gothic，`ＭＳ ゴシック` 的同格宽替身）。
 // 缺省空串 = 不覆盖（渲染层内建默认族 Sarasa Mono SC），eraTW 线与引入本档前逐值相同。
 val shellDefaultFont = providers.gradleProperty("eratwDefaultFont").orNull ?: ""
+// 每游戏默认字号/行高（`profile.json` 的 `defaultFontSize` / `defaultLineHeight`）：
+// 缺省 0 = 关闭（不改随包 `emuera.config`、不做升级迁移），eraTW 线逐值不变。
+// 两字段各自独立生效；值域同原版引擎 `ConfigSpec` 的 8..144，越界当未配置。
+val shellDefaultFontSize = providers.gradleProperty("eratwDefaultFontSize").orNull
+    ?.toIntOrNull()?.takeIf { it in 8..144 } ?: 0
+val shellDefaultLineHeight = providers.gradleProperty("eratwDefaultLineHeight").orNull
+    ?.toIntOrNull()?.takeIf { it in 8..144 } ?: 0
 val updateMirrorsRaw: String = providers.gradleProperty("eratwUpdateMirrors").orNull
     ?: providers.environmentVariable("ERATW_UPDATE_MIRRORS").orNull
     ?: ""
@@ -479,6 +486,8 @@ android {
         resValue("string", "shell_tutorial_mode", shellTutorialMode)
         resValue("string", "shell_fit_window", shellFitWindow)
         resValue("string", "shell_default_font", shellDefaultFont)
+        resValue("string", "shell_default_font_size", shellDefaultFontSize.takeIf { it > 0 }?.toString() ?: "")
+        resValue("string", "shell_default_line_height", shellDefaultLineHeight.takeIf { it > 0 }?.toString() ?: "")
 
         resValue("string", "eratw_report_endpoint", reportEndpointRaw)
         resValue("string", "eratw_report_token", reportTokenRaw)
@@ -824,6 +833,8 @@ if (bundlingEnabled) {
         description = "把 erbc 产物 + CSV/resources/sound/plugins/配置搬进 assets staging（装机即玩随包）"
         chunkMiB.set(cfgChunkMiB)
         chunkBytes.set(cfgChunkMiB.toLong() * 1024L * 1024L)
+        factoryDefaultFontSize.set(shellDefaultFontSize)
+        factoryDefaultLineHeight.set(shellDefaultLineHeight)
         programStored.set(cfgProgramStored)
         requireComplete.set(cfgRequireComplete)
         allowStaleErbc.set(cfgAllowStaleErbc)

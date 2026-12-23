@@ -48,4 +48,16 @@ internal object ShellBrand {
      */
     fun defaultFont(context: Context): String =
         context.getString(R.string.shell_default_font)
+
+    /**
+     * 本游戏默认字号（`profile.json` 的 `defaultFontSize`）；0 = 没配（功能关闭）。
+     * 值的实际落地走原版引擎 `emuera.config` 的 `FONT SIZE`：构建期校准随包配置，
+     * 老盘由 [PortFactoryConfig.configValueMigrations] 一次性迁移；玩家可在设置页改。
+     */
+    fun defaultFontSize(context: Context): Int =
+        context.getString(R.string.shell_default_font_size).toIntOrNull() ?: 0
+
+    /** 本游戏默认行高（`profile.json` 的 `defaultLineHeight`）；0 = 没配（功能关闭）。 */
+    fun defaultLineHeight(context: Context): Int =
+        context.getString(R.string.shell_default_line_height).toIntOrNull() ?: 0
 }

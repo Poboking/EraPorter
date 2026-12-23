@@ -89,7 +89,7 @@ internal class LoadPipeline(
                 storage.assetTree(),
                 gameRoot,
                 recordDataVersion = dataVersionCode,
-                configMigrations = PortFactoryConfig.CONFIG_VALUE_MIGRATIONS,
+                configMigrations = PortFactoryConfig.configValueMigrations(context),
                 diskDataVersion = diskDataVersion,
             ).install { progress ->
                 lastInstallProgress = progress

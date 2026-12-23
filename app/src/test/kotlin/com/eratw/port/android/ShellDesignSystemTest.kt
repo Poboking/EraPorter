@@ -260,19 +260,11 @@ class ShellDesignSystemTest {
     }
 
     @Test
-    fun `竖屏功能卡挂实验性小签`() {
+    fun `竖屏模式已从设置页彻底删除`() {
         val settings = sourceOf("SettingsActivity.kt")
-        assertTrue(
-            "竖屏字号卡标题旁必须挂「实验性」小签",
-            settings.contains("ShellTag(text.experimentalTag)"),
-        )
-        assertTrue(
-            "竖屏模式开关行必须挂「实验性」小签",
-            settings.contains("tag = text.experimentalTag,"),
-        )
-        val strings = sourceOf("SettingsStrings.kt")
-        assertTrue("小签文案必须进三语表", strings.contains("val experimentalTag: String = tr("))
-        assertTrue("小签三语齐备", strings.contains("zh = \"实验性\"") && strings.contains("en = \"Experimental\""))
+        assertFalse("竖屏字号卡不许回流", settings.contains("PortraitFontCard"))
+        assertFalse("竖屏模式开关行不许回流", settings.contains("text.portraitTitle"))
+        assertFalse("竖屏字号引用不许回流", settings.contains("portraitFontColumns"))
     }
 
     @Test

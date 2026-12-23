@@ -3289,12 +3289,6 @@ private fun SettingsScreen(
     // 两项 app 侧偏好：随改随存（UiPrefs 直接写 SharedPreferences），不参与 emuera.config 的保存。
     var fontColumns by remember { mutableIntStateOf(UiPrefs.fontColumns(context)) }
     var screenFit by remember { mutableStateOf(UiPrefs.screenFit(context)) }
-    // 竖屏模式（默认关 = 锁横屏）：随改随存；重建 Activity 才换壳，返回游戏时由
-    // MainActivity.onActivityResult 认这次改动并征求「现在重开」。
-    var portraitMode by remember { mutableStateOf(UiPrefs.portraitMode(context)) }
-    // 竖屏字号档（竖屏设计稿 §5.2：50/62/75/90，缺省 62）：与横屏档互相独立、随改随存；
-    // 返回游戏时由 MainActivity.onActivityResult **按当前方向**取键判重开（竖屏比竖屏键）。
-    var portraitFontColumns by remember { mutableIntStateOf(UiPrefs.fontColumnsPortrait(context)) }
     // 窗口宽窄变化时重新排版（LIVE-REFLOW，默认关）：随改随存，下一次会话装配生效
     // （与字号/列数档同口径：改完要重开一局）。
     var liveReflow by remember { mutableStateOf(UiPrefs.liveReflow(context)) }
@@ -3649,21 +3643,6 @@ private fun SettingsScreen(
                                         },
                                     )
                                 }
-                                // EraPorter：竖屏三区壳是 eraTW 专属形态，移植版不提供。
-                                if (!PortableEdition.ENABLED) {
-                                // 竖屏字号（竖屏三区壳 §5.2 四档）：独立卡片，复用既有共用件，
-                                // 不改 ControlCard / FontCard 的形参表（两张都已进 detekt baseline）。
-                                item(key = "ui-portrait-font") {
-                                    PortraitFontCard(
-                                        text = text,
-                                        columns = portraitFontColumns,
-                                        onColumns = { columns ->
-                                            portraitFontColumns = columns
-                                            UiPrefs.setFontColumnsPortrait(context, columns)
-                                        },
-                                    )
-                                }
-                                }
                                 item(key = "ui-control") {
                                     ControlCard(
                                         text = text,
@@ -3689,13 +3668,6 @@ private fun SettingsScreen(
                                             onChange = { enabled ->
                                                 screenFit = enabled
                                                 UiPrefs.setScreenFit(context, enabled)
-                                            },
-                                        ),
-                                        portraitMode = SwitchUi(
-                                            checked = portraitMode,
-                                            onChange = { enabled ->
-                                                portraitMode = enabled
-                                                UiPrefs.setPortraitMode(context, enabled)
                                             },
                                         ),
                                         liveReflow = SwitchUi(
@@ -5856,44 +5828,6 @@ private fun FontCard(
     }
 }
 
-/**
- * 「竖屏字号」档位卡（竖屏三区壳设计稿 §5.2：50/62/75/90，缺省 62）。
- *
- * 档位表与读写层同源（[UiPrefs.FONT_COLUMN_OPTIONS_PORTRAIT] /
- * [UiPrefs.setFontColumnsPortrait]），四档一行分段滑选，当前档回显；文案一律取
- * [SettingsStrings] 三语表（不内联玩家可见字面量）。
- *
- * 独立成卡而不塞进 [ControlCard] 或 [FontCard]：那两张卡的形参表已进 detekt baseline
- * （`LongMethod` 的 ID 含完整签名文本），本卡三形参最稳（契约 §1.5）。
- *
- * 生效口径：竖屏档是装配期参数（`CanvasConsoleView.minColumnsOverride` / `fontScale`
- * 按方向二选一），只在**竖屏模式**下生效；改完返回游戏由 `MainActivity` 按当前方向判重开。
- * 横屏实例里改它不影响当前会话，也就不会误弹「重开」确认。
- */
-@Composable
-private fun PortraitFontCard(
-    text: SettingsStrings,
-    columns: Int,
-    onColumns: (Int) -> Unit,
-) {
-    SettingsCard {
-        Row(verticalAlignment = Alignment.CenterVertically) {
-            SectionTitle(text.portraitFontTitle)
-            Spacer(Modifier.width(6.dp))
-            ShellTag(text.experimentalTag)
-        }
-        PrefCaption(text.portraitFontHint)
-        SegmentedSwitcher(
-            // 选项值直接取自档位表（与 UiPrefs 的校验、装配同源）；档名在三语表里。
-            options = UiPrefs.FONT_COLUMN_OPTIONS_PORTRAIT.map { it.columns },
-            selected = columns,
-            labelOf = text::portraitFontColumnLabel,
-            onSelected = onColumns,
-        )
-        // 当前档的取舍说明（每档一句）：分段条只装得下档名，玩家选完还得知道这一档意味着什么。
-        PrefCaption(text.portraitFontColumnHint(columns))
-    }
-}
 
 /**
  * 「画面左右留白居中」档位卡（圆屏适配，PORT 分区）：四档分段滑选，随改随存写 [UiPrefs]。
@@ -5960,7 +5894,6 @@ private fun ControlCard(
     text: SettingsStrings,
     rail: ControlCardRailUi,
     screenFit: SwitchUi,
-    portraitMode: SwitchUi,
     liveReflow: SwitchUi,
     echoInput: SwitchUi,
     commandEndWait: SwitchUi,
@@ -6063,18 +5996,6 @@ private fun ControlCard(
             onCheckedChange = screenFit.onChange,
         )
         HorizontalDivider(color = UiColors.Border, modifier = Modifier.padding(vertical = 8.dp))
-        // EraPorter：竖屏三区壳是 eraTW 专属形态，移植版不提供开关。
-        if (!PortableEdition.ENABLED) {
-        // 竖屏是**显式开关**（默认关）：关 = 锁横屏，与原版版面一致；开 = 锁竖屏三区壳。
-        // 没有「跟随机转」——手机竖着拿启动时那会让整个壳意外切成竖屏。
-        SwitchRow(
-            title = text.portraitTitle,
-            hint = text.portraitHint,
-            checked = portraitMode.checked,
-            onCheckedChange = portraitMode.onChange,
-            tag = text.experimentalTag,
-        )
-        }
         // 窗口宽窄变化时重新排版（LIVE-REFLOW，默认关）：开 = 转屏/分屏/键盘/折叠屏让窗口
         // 宽度一变，引擎就把显示过的文字按新宽度重新排一遍（横屏同样生效）。与字号/列数档
         // 同口径 —— 是会话构造期参数，改完要重开一局。

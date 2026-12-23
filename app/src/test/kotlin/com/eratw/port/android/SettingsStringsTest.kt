@@ -523,55 +523,6 @@ class SettingsStringsTest {
 
 
     /**
-     * 竖屏字号档一族（L29 PORTRAIT-SETTINGS 新增的 6 条文案）的形状闸：三语都给值、互不互抄；
-     * 四档档名与 `UiPrefs.FONT_COLUMN_OPTIONS_PORTRAIT` **逐档对齐**（顺序即 50/62/75/90），
-     * 坏值回落缺省 62 档的档名；中文提示点名「仅竖屏模式 / 重开一局」两个玩家会踩的口径。
-     */
-    @Test
-    fun `竖屏字号档文案三语齐备且档名逐档对齐`() {
-        val all = SettingsLanguage.entries.map { SettingsStrings.of(it) }
-        // 条目点名清单：本次新增 6 条，逐条列出（改名 / 漏档 / 只补一种语言都在这里红）。
-        val keys: List<Pair<String, (SettingsStrings) -> String>> = listOf(
-            "portraitFontTitle" to { s: SettingsStrings -> s.portraitFontTitle },
-            "portraitFontHint" to { s: SettingsStrings -> s.portraitFontHint },
-            "portraitColExtraLargeLabel" to { s: SettingsStrings -> s.portraitColExtraLargeLabel },
-            "portraitColLargeLabel" to { s: SettingsStrings -> s.portraitColLargeLabel },
-            "portraitColStandardLabel" to { s: SettingsStrings -> s.portraitColStandardLabel },
-            "portraitColSmallLabel" to { s: SettingsStrings -> s.portraitColSmallLabel },
-            // 2026-11-26 信息架构收口补的四条「当前档取舍说明」，与档名同源同序。
-            "portraitColExtraLargeHint" to { s: SettingsStrings -> s.portraitColExtraLargeHint },
-            "portraitColLargeHint" to { s: SettingsStrings -> s.portraitColLargeHint },
-            "portraitColStandardHint" to { s: SettingsStrings -> s.portraitColStandardHint },
-            "portraitColSmallHint" to { s: SettingsStrings -> s.portraitColSmallHint },
-        )
-        assertEquals("新增文案条目数变了（现有 6 条档名/标题 + 4 条档说明）", 10, keys.size)
-        keys.forEach { (name, getter) ->
-            val texts = all.map(getter)
-            texts.forEach { assertTrue("$name 有一档空文案", it.isNotEmpty()) }
-            assertEquals("$name 三语重复", 3, texts.distinct().size)
-        }
-        assertEquals("竖屏字号", all[0].portraitFontTitle)
-        assertEquals("Portrait text size", all[1].portraitFontTitle)
-        assertEquals("縦画面の文字サイズ", all[2].portraitFontTitle)
-        assertTrue("中文提示要点名仅竖屏模式生效", all[0].portraitFontHint.contains("仅竖屏模式"))
-        assertTrue("中文提示要点明重开一局", all[0].portraitFontHint.contains("重开一局"))
-        // 档位表是唯一权威：四档顺序 = 50/62/75/90，档名逐档对齐（表改了这里必须跟）。
-        assertEquals("竖屏档位表变了（文案映射需同步）", 4, UiPrefs.FONT_COLUMN_OPTIONS_PORTRAIT.size)
-        assertEquals(
-            listOf("特大 · 约 50 列", "大 · 约 62 列（默认）", "标准 · 约 75 列", "小 · 约 90 列"),
-            UiPrefs.FONT_COLUMN_OPTIONS_PORTRAIT.map { all[0].portraitFontColumnLabel(it.columns) },
-        )
-        // 坏值回落 62 档档名（与 UiPrefs.normalizeFontColumnsPortrait 的缺省回落同口径）。
-        all.forEach { t ->
-            assertEquals(
-                "${t.lang} 的坏值没有回落 62 档档名",
-                t.portraitFontColumnLabel(UiPrefs.DEFAULT_FONT_COLUMNS_PORTRAIT),
-                t.portraitFontColumnLabel(136),
-            )
-        }
-    }
-
-    /**
      * Mod 卡缺依赖行（ModDX2-C 新增 1 条）的形状闸：三语齐备互不互抄；包名占位灌数后
      * 不留槽位，中文底稿点名「缺前置包」这个玩家会踩的口径。
      */

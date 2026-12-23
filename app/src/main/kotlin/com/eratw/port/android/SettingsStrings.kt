@@ -455,123 +455,6 @@ class SettingsStrings private constructor(
         en = "On: shrink the font when the screen cannot fit the selected column count, so 128-cell maps never wrap; Off: the font wins and columns follow it (wide maps may wrap). To change text size, edit FONT SIZE on the Font page.",
         ja = "オン：画面が選択列数に満たないとき文字サイズを下げ、128 マスのマップ行を折り返さない。オフ：文字サイズ優先で列数が決まる（広いマップは折り返す）。文字サイズ自体は「フォント」ページの FONT SIZE で変更する。",
     )
-    val portraitTitle: String = tr(
-        zh = "竖屏模式",
-        en = "Portrait mode",
-        ja = "縦画面モード",
-    )
-    val portraitHint: String = tr(
-        zh = "开：游戏按竖屏版面显示（单手握持）；关：锁定横屏，与原版版面一致（默认）。切换后需重开游戏生效。",
-        en = "On: play in the portrait layout (one-handed use); Off: lock to landscape like the original (default). Takes effect after the game restarts.",
-        ja = "オン：縦画面レイアウトで表示（片手持ち向け）。オフ：横画面に固定し原本と同じ表示（既定）。切り替えはゲームの再起動後に反映される。",
-    )
-
-    /**
-     * 「实验性」小签（2026-11-26）：竖屏相关的功能卡（竖屏模式开关 / 竖屏字号）在标题旁挂这一枚。
-     *
-     * 语义是「能用但还没定型、随时可能改」，不是错误，所以挂警示橙而不是危险红；文案本身
-     * 进三语表，不在页面里内联（AGENTS §6.1）。
-     */
-    val experimentalTag: String = tr(
-        zh = "实验性",
-        en = "Experimental",
-        ja = "試験的",
-    )
-
-    /**
-     * 竖屏字号档（竖屏三区壳设计稿 §5.2：50 特大 / 62 大·缺省 / 75 标准 / 90 小）。
-     *
-     * 档位值本身只在 [UiPrefs.FONT_COLUMN_OPTIONS_PORTRAIT]（唯一权威），这里只放**玩家可见**
-     * 的档名；[portraitFontColumnLabels] 按档位表顺序与那张表一一对齐（形状闸逐档点名，
-     * 档位表改了那里先红）。文案一律走本表三语，不在设置页内联字面量（AGENTS §6.1）。
-     */
-    val portraitFontTitle: String = tr(
-        zh = "竖屏字号",
-        en = "Portrait text size",
-        ja = "縦画面の文字サイズ",
-    )
-    val portraitFontHint: String = tr(
-        zh = "仅竖屏模式生效：决定竖屏版面一行放多少列；改这一项后要重开一局才生效。",
-        en = "Only used in portrait mode: sets how many columns the portrait layout fits per " +
-            "line. Takes effect after the game restarts.",
-        ja = "縦画面モード時のみ有効です。縦画面レイアウトの 1 行あたりの列数を決めます。" +
-            "変更後はゲームの再起動が必要です。",
-    )
-    val portraitColExtraLargeLabel: String = tr(
-        zh = "特大 · 约 50 列",
-        en = "Extra large · ~50 columns",
-        ja = "特大・約 50 列",
-    )
-    val portraitColLargeLabel: String = tr(
-        zh = "大 · 约 62 列（默认）",
-        en = "Large · ~62 columns (default)",
-        ja = "大・約 62 列（既定）",
-    )
-    val portraitColStandardLabel: String = tr(
-        zh = "标准 · 约 75 列",
-        en = "Standard · ~75 columns",
-        ja = "標準・約 75 列",
-    )
-    val portraitColSmallLabel: String = tr(
-        zh = "小 · 约 90 列",
-        en = "Small · ~90 columns",
-        ja = "小・約 90 列",
-    )
-
-    /**
-     * 当前竖屏档的取舍说明（分段条只装得下档名，这一句跟在分段条下面）。
-     * 与档名同源：键取自 [UiPrefs.FONT_COLUMN_OPTIONS_PORTRAIT]，值顺序与四个档名一一对齐。
-     */
-    val portraitColExtraLargeHint: String = tr(
-        zh = "约 50 列：字最大、折行最早，单手大字阅读最稳",
-        en = "~50 columns: largest text and earliest wrapping; easiest one-handed reading",
-        ja = "約 50 列：文字最大・折り返しが早い。片手での大きな文字の読みに最適",
-    )
-    val portraitColLargeHint: String = tr(
-        zh = "约 62 列：竖屏默认档，字号与一屏信息量平衡",
-        en = "~62 columns: the portrait default, balancing text size and on-screen information",
-        ja = "約 62 列：縦画面の既定。文字サイズと 1 画面の情報量のバランスが良い",
-    )
-    val portraitColStandardHint: String = tr(
-        zh = "约 75 列：字略小，一屏能多看几行",
-        en = "~75 columns: slightly smaller text, a few more lines per screen",
-        ja = "約 75 列：文字はやや小さめで 1 画面に数行多く入る",
-    )
-    val portraitColSmallHint: String = tr(
-        zh = "约 90 列：字最小、单屏信息最多，适合小屏手机",
-        en = "~90 columns: smallest text and most information per screen; good for small phones",
-        ja = "約 90 列：文字最小・1 画面の情報量最大。小型端末向け",
-    )
-
-    /**
-     * 竖屏档名映射：键**取自** [UiPrefs.FONT_COLUMN_OPTIONS_PORTRAIT]（不另抄一份 50/62/75/90），
-     * 值顺序与上面四个档名属性一致。`SettingsStringsTest` 的竖屏族用例逐档点名这张对齐关系。
-     */
-    private val portraitFontColumnLabels: Map<Int, String> =
-        UiPrefs.FONT_COLUMN_OPTIONS_PORTRAIT.map { it.columns }
-            .zip(
-                listOf(
-                    portraitColExtraLargeLabel,
-                    portraitColLargeLabel,
-                    portraitColStandardLabel,
-                    portraitColSmallLabel,
-                ),
-            )
-            .toMap()
-
-    /** 竖屏档说明映射：与档名同一套键（[UiPrefs.FONT_COLUMN_OPTIONS_PORTRAIT] 的四个 columns）。 */
-    private val portraitFontColumnHints: Map<Int, String> =
-        UiPrefs.FONT_COLUMN_OPTIONS_PORTRAIT.map { it.columns }
-            .zip(
-                listOf(
-                    portraitColExtraLargeHint,
-                    portraitColLargeHint,
-                    portraitColStandardHint,
-                    portraitColSmallHint,
-                ),
-            )
-            .toMap()
-
     /** 「窗口宽窄变化时重新排版」开关（LIVE-REFLOW，默认关）。 */
     val liveReflowTitle: String = tr(
         zh = "窗口宽窄变化时重新排版",
@@ -4288,19 +4171,7 @@ class SettingsStrings private constructor(
         else -> col136Hint
     }
 
-    /**
-     * 竖屏档名：键只认 [UiPrefs.FONT_COLUMN_OPTIONS_PORTRAIT] 里的四档（50/62/75/90），
-     * 其余回落缺省 62 档的档名 —— 与 `UiPrefs.normalizeFontColumnsPortrait` 的坏值回落同口径。
-     */
-    fun portraitFontColumnLabel(columns: Int): String =
-        portraitFontColumnLabels[columns] ?: portraitColLargeLabel
-
-    /**
-     * 竖屏档说明：键与档名同源（[portraitFontColumnLabels] 那张表），坏值回落缺省 62 档的说明。
-     */
-    fun portraitFontColumnHint(columns: Int): String =
-        portraitFontColumnHints[columns] ?: portraitColLargeHint
-
+    
     fun railLabel(size: UiPrefs.RailButtonSize): String = when (size) {
         UiPrefs.RailButtonSize.SMALL -> railSmallLabel
         UiPrefs.RailButtonSize.NORMAL -> railNormalLabel

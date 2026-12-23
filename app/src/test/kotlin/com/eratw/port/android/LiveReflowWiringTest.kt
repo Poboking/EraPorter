@@ -289,15 +289,14 @@ class LiveReflowWiringTest {
     }
 
     @Test
-    fun `壳层方向分支不被这颗开关影响`() {
+    fun `壳层只保留横屏且方向不被重排开关影响`() {
         val shell = codeLines("MainActivity.kt")
         for (line in shell.lines().filter { it.contains("requestedOrientation =") }) {
-            assertFalse("竖屏/横屏壳的分支选择只认方向偏好，不许掺重排开关：$line", line.contains("LiveReflow"))
+            assertFalse("方向不受重排开关影响：$line", line.contains("LiveReflow"))
         }
-        assertTrue("isPortrait 仍只由 portraitNow 决定", shell.contains("isPortrait = portraitNow,"))
         assertFalse(
-            "isPortrait 不许再与任何装配参数合流",
-            shell.contains("isPortrait = portraitNow &&"),
+            "竖屏壳分支（isPortrait / portraitNow）已删除，不许回流",
+            shell.contains("isPortrait = portraitNow") || shell.contains("portraitNow"),
         )
     }
 

@@ -7,5 +7,7 @@
   "loadingDetail": "正在准备 eratk魔改版12.21 v2…",
   "tutorialMode": "basic",
   "fitWindow": true,
-  "defaultFont": "UmePlus Gothic"
+  "defaultFont": "UmePlus Gothic",
+  "defaultFontSize": 22,
+  "defaultLineHeight": 22
 }

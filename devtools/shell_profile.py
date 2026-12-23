@@ -49,8 +49,12 @@ SCHEMA_VERSION = 1
 ALLOWED_KEYS = (
     "schema", "gameName", "appLabel", "loadingHeadline", "loadingDetail", "tutorialMode",
     "applicationId", "versionName", "versionCode", "fitWindow", "defaultFont",
+    "defaultFontSize", "defaultLineHeight",
 )
 TUTORIAL_MODES = ("full", "basic")
+# 原版引擎 `ConfigSpec.kt` 的字号/行高值域（8..144）；与系统字体/渲染尺的夹取同口径。
+FONT_METRIC_MIN = 8
+FONT_METRIC_MAX = 144
 MAX_FIELD_CHARS = 120
 # 第三方包的默认包名前缀：与 eraTW 的 `com.eratw.port.android` 并列，互不覆盖。
 APP_ID_PREFIX = "com.eratw.port."
@@ -132,6 +136,19 @@ def validate_profile(raw, source: str = "") -> dict:
             raise ShellProfileError(
                 f"壳层配置{where}的 versionCode 越界（1..{MAX_VERSION_CODE}）：{version_code}")
     default_font = _require_text(raw, "defaultFont", where, required=False)
+    def _optional_font_metric(key: str):
+        if key not in raw:
+            return None
+        value = raw[key]
+        if isinstance(value, bool) or not isinstance(value, int):
+            raise ShellProfileError(
+                f"壳层配置{where}的 {key} 必须是整数，实际 {value!r}")
+        if not FONT_METRIC_MIN <= value <= FONT_METRIC_MAX:
+            raise ShellProfileError(
+                f"壳层配置{where}的 {key} 越界（{FONT_METRIC_MIN}..{FONT_METRIC_MAX}）：{value}")
+        return value
+    default_font_size = _optional_font_metric("defaultFontSize")
+    default_line_height = _optional_font_metric("defaultLineHeight")
     return {
         "gameName": game_name,
         "appLabel": app_label,
@@ -143,6 +160,8 @@ def validate_profile(raw, source: str = "") -> dict:
         "versionName": version_name,
         "versionCode": version_code,
         "defaultFont": default_font,
+        "defaultFontSize": default_font_size,
+        "defaultLineHeight": default_line_height,
     }
 
 
@@ -183,6 +202,11 @@ def gradle_args(profile: dict | None) -> list:
     # 每游戏默认字体：只有配了才投影；缺省不投影 ⇒ Gradle 缺省空串 ⇒ 渲染层内建默认族。
     if profile.get("defaultFont"):
         args.append(f"-PeratwDefaultFont={profile['defaultFont']}")
+    # 每游戏默认字号/行高：缺省不投影 ⇒ Gradle/运行时全链路关闭（eraTW 线零干扰）。
+    if profile.get("defaultFontSize") is not None:
+        args.append(f"-PeratwDefaultFontSize={profile['defaultFontSize']}")
+    if profile.get("defaultLineHeight") is not None:
+        args.append(f"-PeratwDefaultLineHeight={profile['defaultLineHeight']}")
     return args
 
 
@@ -192,6 +216,10 @@ def summary(profile: dict) -> str:
             f"tutorialMode={profile['tutorialMode']}")
     if profile.get("defaultFont"):
         line += f" defaultFont={profile['defaultFont']}"
+    if profile.get("defaultFontSize") is not None:
+        line += f" defaultFontSize={profile['defaultFontSize']}"
+    if profile.get("defaultLineHeight") is not None:
+        line += f" defaultLineHeight={profile['defaultLineHeight']}"
     return line
 
 

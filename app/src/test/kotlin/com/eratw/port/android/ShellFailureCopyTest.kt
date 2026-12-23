@@ -75,10 +75,6 @@ class ShellFailureCopyTest {
         "hintNotRunning" to ShellFailureCopy::hintNotRunning,
         "displaySizeDialogTitle" to ShellFailureCopy::displaySizeDialogTitle,
         "displaySizeDialogBody" to ShellFailureCopy::displaySizeDialogBody,
-        "orientationDialogTitle" to ShellFailureCopy::orientationDialogTitle,
-        "orientationPortrait" to ShellFailureCopy::orientationPortrait,
-        "orientationLandscape" to ShellFailureCopy::orientationLandscape,
-        "orientationDialogBodyFormat" to ShellFailureCopy::orientationDialogBodyFormat,
         "restoreDefaultsDialogTitle" to ShellFailureCopy::restoreDefaultsDialogTitle,
         "restoreDefaultsDialogBody" to ShellFailureCopy::restoreDefaultsDialogBody,
         "modChangedDialogTitle" to ShellFailureCopy::modChangedDialogTitle,
@@ -104,8 +100,8 @@ class ShellFailureCopyTest {
 
     @Test
     fun `三档条目数相等且与显式键清单对账`() {
-        assertEquals(76, keys.size)
-        CopyShapeGate.assertKeyCount("ShellFailureCopy", copies, keys, expectedPerCopy = 77)
+        assertEquals(72, keys.size)
+        CopyShapeGate.assertKeyCount("ShellFailureCopy", copies, keys, expectedPerCopy = 73)
     }
 
     @Test

@@ -143,6 +143,36 @@ internal object PortFactoryConfig {
     }
 
     /**
+     * 安装期实际执行的迁移表：平台标定规则 + 每游戏默认字号/行高的一次性迁移。
+     *
+     * 每游戏默认字号/行高（`profile.json` 的 `defaultFontSize` / `defaultLineHeight`，缺省 0 =
+     * 关闭）在构建期已校准进新装的随包 `emuera.config`；老玩家盘上那份「只拷一次」的旧配置
+     * 由这里补一次迁移。只匹配**旧出厂值**（引擎裸缺省，以及语料常见出厂值 18）⇒ 玩家自己
+     * 调过的 20/24 原样保留；迁移规则按 `KEY:from->to` 记账，每条最多执行一次，之后玩家
+     * 再改回 18 也不会被再次覆盖。
+     */
+    fun configValueMigrations(context: android.content.Context): List<ConfigValueMigration> {
+        val out = ArrayList<ConfigValueMigration>(CONFIG_VALUE_MIGRATIONS)
+        fun addFontMigrations(key: ConfigKey, target: Int) {
+            if (target <= 0) return
+            val spec = ConfigSpecTable.specOf(key) ?: return
+            val targetText = target.toString()
+            val prior = LinkedHashSet<String>()
+            (spec.defaultValue as? ConfigValue.IntValue)?.let { prior += it.value.toString() }
+            // 语料常见出厂值 18（eratk 的 `フォントサイズ:18` / `一行の高さ:18`）。
+            prior += "18"
+            for (label in listOf(spec.upperEnLabel, spec.upperJpLabel).distinct()) {
+                for (from in prior) {
+                    if (from != targetText) out += ConfigValueMigration(label, from, targetText)
+                }
+            }
+        }
+        addFontMigrations(ConfigKey.FontSize, ShellBrand.defaultFontSize(context))
+        addFontMigrations(ConfigKey.LineHeight, ShellBrand.defaultLineHeight(context))
+        return out
+    }
+
+    /**
      * 某键的**平台出厂缺省**；不在本平台覆盖表里返回 null（调用方回落引擎缺省）。
      *
      * 「恢复默认设置」必须走这里而不是 `ConfigSpec.defaultValue`：否则恢复一次就把

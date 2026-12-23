@@ -169,14 +169,6 @@ data class ShellFailureCopy(
     val displaySizeDialogTitle: String,
     /** 显示大小重开确认框正文。 */
     val displaySizeDialogBody: String,
-    /** 方向重开确认框标题。 */
-    val orientationDialogTitle: String,
-    /** 方向确认框正文里的「竖屏」。 */
-    val orientationPortrait: String,
-    /** 方向确认框正文里的「横屏」。 */
-    val orientationLandscape: String,
-    /** 方向重开确认框正文：{0} 切到的方向。 */
-    val orientationDialogBodyFormat: String,
     /** 恢复默认设置后「重开生效」确认框标题。 */
     val restoreDefaultsDialogTitle: String,
     /** 恢复默认设置后「重开生效」确认框正文。 */
@@ -321,10 +313,6 @@ data class ShellFailureCopy(
             displaySizeDialogTitle = "显示设置已更改",
             displaySizeDialogBody =
                 "字号、列数、画面左右留白与「窗口宽窄变化时重新排版」都要重开一局才生效。现在重开吗？未存档的进度会丢失。",
-            orientationDialogTitle = "屏幕方向已更改",
-            orientationPortrait = "竖屏",
-            orientationLandscape = "横屏",
-            orientationDialogBodyFormat = "已切到{0}。方向要重开游戏才生效，现在重开吗？未存档的进度会丢失。",
             restoreDefaultsDialogTitle = "设置已恢复默认",
             restoreDefaultsDialogBody =
                 "恢复的设置已写入磁盘，其中字号、显示档位等要重开一局才生效。现在重开吗？未存档的进度会丢失。",
@@ -436,12 +424,6 @@ data class ShellFailureCopy(
             displaySizeDialogBody =
                 "Font size, column count, screen side margins and \"reflow when the window resizes\" " +
                     "only take effect after restarting the game. Restart now? Unsaved progress will be lost.",
-            orientationDialogTitle = "Screen orientation changed",
-            orientationPortrait = "portrait",
-            orientationLandscape = "landscape",
-            orientationDialogBodyFormat =
-                "Switched to {0}. Orientation only takes effect after restarting the game. " +
-                    "Restart now? Unsaved progress will be lost.",
             restoreDefaultsDialogTitle = "Defaults restored",
             restoreDefaultsDialogBody =
                 "The restored settings are on disk. Some of them (font size, display options and more) " +
@@ -561,12 +543,6 @@ data class ShellFailureCopy(
             displaySizeDialogBody =
                 "文字サイズ・列数・画面左右の余白・「ウィンドウ幅変化時に再整形」はゲームを再起動しないと" +
                     "反映されません。今すぐ再起動しますか？未保存の進行状況は失われます。",
-            orientationDialogTitle = "画面の向きが変更されました",
-            orientationPortrait = "縦画面",
-            orientationLandscape = "横画面",
-            orientationDialogBodyFormat =
-                "{0} に切り替えました。向きはゲームの再起動後に反映されます。今すぐ再起動しますか？" +
-                    "未保存の進行状況は失われます。",
             restoreDefaultsDialogTitle = "既定値に戻しました",
             restoreDefaultsDialogBody =
                 "復元した設定は保存済みです。文字サイズや表示設定などはゲームの再起動後に反映されます。" +

@@ -49,6 +49,7 @@ def main() -> int:
         "loadingHeadline": "HEAD", "loadingDetail": "DETAIL", "tutorialMode": "full",
         "applicationId": "com.example.reverse", "versionName": "2.1.0", "versionCode": 7,
         "fitWindow": False, "defaultFont": None,
+        "defaultFontSize": None, "defaultLineHeight": None,
     })
     check("包名缺省按 gameName 派生",
           minimal["applicationId"] == "com.eratw.port.eratohoreverse")

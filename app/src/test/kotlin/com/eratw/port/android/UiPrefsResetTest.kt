@@ -247,10 +247,7 @@ class UiPrefsResetTest {
         UiPrefs.resetAll(sp)
 
         // 带 internal read 层的键：直接读层，钉住「缺键 = 缺省」
-        assertEquals(UiPrefs.DEFAULT_ORIENTATION, UiPrefs.readOrientation(sp))
-        assertEquals(UiPrefs.DEFAULT_FONT_COLUMNS_PORTRAIT, UiPrefs.readFontColumnsPortrait(sp))
-        assertEquals(UiPrefs.DEFAULT_COMMAND_TRAY_OPEN, UiPrefs.readCommandTrayOpen(sp))
-        assertEquals(UiPrefs.DEFAULT_SPRITE_STAGE_COLLAPSED, UiPrefs.readSpriteStageCollapsed(sp))
+        assertFalse("竖屏偏好键已删除", sp.contains("orientation"))
         assertFalse("LIVE-REFLOW 缺省关", UiPrefs.readLiveReflow(sp))
         // 这两条是运行态例外：恢复默认不该重抽灰度分桶、也不该清空镜像健康。
         assertEquals("灰度分桶是设备身份而非设置", 42, UiPrefs.readRolloutBucket(sp))
@@ -318,7 +315,6 @@ class UiPrefsResetTest {
         UiPrefs.resetAll(sp)
         UiPrefs.resetAll(sp)
         assertEquals("重复恢复不该把保留键也弄丢", keptStateKeys.toSet(), sp.map.keys)
-        assertEquals(UiPrefs.DEFAULT_ORIENTATION, UiPrefs.readOrientation(sp))
         assertEquals(42, UiPrefs.readRolloutBucket(sp))
     }
 

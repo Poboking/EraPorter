@@ -1,5 +1,6 @@
 package com.eratw.port.buildlogic
 
+import java.io.File
 import java.nio.ByteBuffer
 import java.nio.charset.Charset
 import java.nio.charset.CodingErrorAction
@@ -279,5 +280,41 @@ class FactoryCalibrationTest {
         assertNull("两种编码都解不开 ⇒ 不写盘", r.writeBytes)
         assertNull("sourceCharset 为 null 是调用侧告警跳过的判据", r.sourceCharset)
         assertTrue(r.applied.isEmpty())
+    }
+
+    @Test
+    fun `每游戏默认字号行高缺省关闭且按原文标签校准`() {
+        val file = File.createTempFile("emuera-profile-font", ".config")
+        try {
+            file.writeBytes(
+                ("フォント名:ＭＳ ゴシック\nフォントサイズ:18\n一行の高さ:18\n").toByteArray(Charsets.UTF_8),
+            )
+            assertTrue(
+                "两个参数都是 0 = 功能关闭，不得产出任何校准项",
+                profileFontCalibrationTable(file, 0, 0).isEmpty(),
+            )
+            val table = profileFontCalibrationTable(file, 22, 22)
+            assertEquals(mapOf("フォントサイズ" to "22", "一行の高さ" to "22"), table)
+            val calibrated = calibrateStagedConfig(
+                file.readBytes(),
+                ANDROID_FACTORY_CALIBRATION + table,
+            )
+            assertTrue("字体校准项必须进入 applied", calibrated.applied.any { it.startsWith("フォントサイズ=") })
+            assertTrue("行高校准项必须进入 applied", calibrated.applied.any { it.startsWith("一行の高さ=") })
+            val written = calibrated.writeBytes?.toString(Charsets.UTF_8)
+                ?: error("22/22 必须触发配置改写")
+            assertTrue(written.contains("フォントサイズ:22"))
+            assertTrue(written.contains("一行の高さ:22"))
+            assertTrue("英日两套同义键只改原文已有的那个", !written.contains("FONT SIZE:"))
+            assertTrue("英日两套同义键只改原文已有的那个", !written.contains("LINE HEIGHT:"))
+
+            file.writeBytes("FONT SIZE:18\nLINE HEIGHT:19\n".toByteArray(Charsets.UTF_8))
+            assertEquals(
+                mapOf("FONT SIZE" to "22", "LINE HEIGHT" to "22"),
+                profileFontCalibrationTable(file, 22, 22),
+            )
+        } finally {
+            file.delete()
+        }
     }
 }

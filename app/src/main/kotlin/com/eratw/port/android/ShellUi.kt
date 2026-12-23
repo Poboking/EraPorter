@@ -131,7 +131,6 @@ import com.eratw.port.android.ui.design.ShellShape
 import com.eratw.port.android.ui.design.ShellSpace
 import com.eratw.port.android.ui.design.ShellType
 import com.eratw.port.android.ui.design.ShellMotion
-import com.eratw.port.android.portrait.PortraitShellContent
 import com.eratw.port.platform.input.InputBarState
 import com.eratw.port.render.canvas.CanvasConsoleView
 import com.eratw.port.render.input.MacroKeys
@@ -1347,18 +1346,6 @@ fun EratwShell(
      */
     onQuickMacro: (RailOptionRules.QuickMacro) -> Unit = {},
     /**
-     * 竖屏三区壳开关（竖屏设计稿 §6 方向策略；调用侧 = MainActivity 按方向偏好在
-     * 装配期定死，本 Activity 实例存续期内不翻转——旋转不重建，逻辑列宽构造期定死，
-     * §5.2）。false（缺省）= 横屏路径，与本函数在 main 上的现状**逐字节同一条路**。
-     */
-    isPortrait: Boolean = false,
-    /**
-     * 竖屏 HUD 的屏行尾窗快照（serial to 行文本，显示序；设计稿 §3 数据来源一览
-     * 「屏行快照 LineBufferConsoleSink.lines()」）。只在 [isPortrait] = true 时被读
-     * （竖屏分支 250ms 轮询）；缺省空表 = 横屏零开销。
-     */
-    portraitLinesProvider: () -> List<Pair<Long, String>> = { emptyList() },
-    /**
      * 混合覆盖层一帧状态（HYBRID-UI-1 W2）。缺省 OFF = 覆盖层节点一次都不建（关态零开销）。
      *
      * 一帧一换，调用侧（MainActivity.pump）用 mutableStateOf 包住；本函数只负责把它叠到画布
@@ -1427,46 +1414,26 @@ fun EratwShell(
                 // 2026-10-29 撤回「按栏宽给画布留右内距」：预留会把游戏窗口整块压窄（真机读数
                 // 232dp 栏可见时画布只剩 86 列），画面左移、选项一多更容易换行错位——缩画布救不了
                 // 栏压内容，只是把排版问题换成「界面变小」。栏要不要挡，交给玩家用螺旋图标收起。
-                if (isPortrait) {
-                    // 竖屏三区壳（竖屏设计稿 §3）：HUD + 正文槽 + 指令盘的编排全在
-                    // PortraitShellContent；输入条/抓手/宏条/覆盖层在本函数的公共段，
-                    // 横竖屏共用（§4.4/§4.5）。横屏路径不进本分支。
-                    PortraitShellContent(
-                        consoleView = consoleView,
-                        state = state,
-                        linesProvider = portraitLinesProvider,
-                        contentWidth = areaWidth,
-                        contentMaxHeight = maxHeight,
-                        onSettings = onSettings,
-                        onOption = onOption,
-                        onQuickMacro = onQuickMacro,
-                        onInputChanged = onInputChanged,
-                        hybridOverlayState = hybridOverlayState,
+                // 横屏：画布与覆盖层同尺寸同坐标叠一层（覆盖层按坐标桥自己摆槽位）。Box 只
+                // 包画布这一块，输入条/抽屉都在外层公共段，覆盖层不会挡住它们；装配口径
+                // （尺寸 / 关态短路）唯一真值源是 HybridOverlaySlot，壳层不再自己判 enabled。
+                Box(modifier = Modifier.fillMaxSize()) {
+                    AndroidView(
+                        factory = { consoleView },
+                        modifier = Modifier.fillMaxSize(),
+                    )
+                    HybridOverlaySlot(
+                        state = hybridOverlayState,
                         onHybridSubmit = onHybridSubmit,
                     )
-                } else {
-                    // 横屏：画布与覆盖层同尺寸同坐标叠一层（覆盖层按坐标桥自己摆槽位）。Box 只
-                    // 包画布这一块，输入条/抽屉都在外层公共段，覆盖层不会挡住它们；装配口径
-                    // （尺寸 / 关态短路）唯一真值源是 HybridOverlaySlot，壳层不再自己判 enabled。
-                    Box(modifier = Modifier.fillMaxSize()) {
-                        AndroidView(
-                            factory = { consoleView },
-                            modifier = Modifier.fillMaxSize(),
-                        )
-                        HybridOverlaySlot(
-                            state = hybridOverlayState,
-                            onHybridSubmit = onHybridSubmit,
-                        )
-                    }
                 }
 
                 // 「点屏幕别处收起输入栏」不再用 Compose 全屏遮罩：那层会把 down 事件一起吃掉，
                 // 控制台的触摸监听（MainActivity.attachGestures）收不到滑动 ⇒ 上滑看历史失效（2026-10-24 负责人实测）。
                 // 改由控制台 onSingleTapUp 判 shell.inputVisible（见 MainActivity.attachGestures）。
 
-                // 右上角浮层与右 rail 只属横屏（竖屏设计稿 §3「职责转移」：候选按钮从右侧
-                // 浮栏改为底部指令盘，竖屏由 PortraitHud 自带 键/盘/设 三钮）。
-                if (!isPortrait) {
+                // 右上角浮层与右 rail 只属横屏壳。
+                run {
                     // 右上角：方向锁（锁当前屏幕方向）+ 输入开关（键盘图标）+ 螺旋图标（选项栏开关）+ 设置。
                     Row(
                         modifier = Modifier.align(Alignment.TopEnd).padding(end = 2.dp),

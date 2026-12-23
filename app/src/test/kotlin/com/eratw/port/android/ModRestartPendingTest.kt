@@ -194,25 +194,23 @@ class ModRestartPendingTest {
      * 与普通「保存并重启游戏」（modChangedPending=false）按钮点了没反应。
      */
     @Test
-    fun `返回游戏重启分支五类理由任一为真`() {
+    fun `返回游戏重启分支四类理由任一为真`() {
         fun branch(
             wantsRestart: Boolean = false,
             displayTouched: Boolean = false,
-            orientationTouched: Boolean = false,
             restorePending: Boolean = false,
             modChangedPending: Boolean = false,
         ) = MainActivity.restartBranchNeeded(
-            wantsRestart, displayTouched, orientationTouched, restorePending, modChangedPending,
+            wantsRestart, displayTouched, restorePending, modChangedPending,
         )
 
-        // 五类理由各自单独为真都必须放行（这正是合取实现漏掉的五格）。
+        // 四类理由各自单独为真都必须放行（这正是合取实现漏掉的格）。
         assertTrue("玩家点了保存并重启", branch(wantsRestart = true))
         assertTrue("显示档变了", branch(displayTouched = true))
-        assertTrue("竖屏模式变了", branch(orientationTouched = true))
         assertTrue("恢复默认设置", branch(restorePending = true))
         assertTrue("仅导入 Mod 后返回", branch(modChangedPending = true))
         // 全假才返回；组合为真同样放行。
-        assertFalse("五类理由全假不进分支", branch())
+        assertFalse("四类理由全假不进分支", branch())
         assertTrue(
             "导入 Mod + 改字号",
             branch(displayTouched = true, modChangedPending = true),
