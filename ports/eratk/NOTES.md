@@ -354,3 +354,17 @@ sha `a9d35009…`），旧侧车缺的九条技能私有 `#DIM` 一路活到 `RA
   （250,047,507 B / 238.5 MiB，clean 树）。`validate_port --port eratk` 8/8 PASS
   （含 01 号声明式补丁 pristine 预演、随包语料哈希 `c4a5d5374d4d` 一致、内置冒烟 pass）。
 - 本包开始随 `profile.json` 的 `"defaultFont": "UmePlus Gothic"` 进包（§9 的字体修复首次随包发布）。
+
+## 11. 2026-12-23 作者 12.21 v2 + 12.22 修复包合并，重出 1.0.11+12
+
+- 语料更新：`eratk 魔改 测试版12.21 v2.7z`（作者新版，8301 文件 / 392.6 MB，随包引擎
+  Emuera.NET 1824+v22+EMv18+EEv57）覆盖 `C:\game\eratk 魔改版 11.06测试版\strong eratk 2`，
+  再叠加 `12.22修复包_10号剧本邻接势力越界.zip` 的 `ERB/SLG/SCENARIO/SCENARIO10.ERB`
+  （`@EventMessage_10` 三处 `IS_COUNTRY(GET_COUNTRY_FROM_BOSS_NAME(...))` 前置守卫，修邻接势力
+  被灭后下标 `-1` 越界；修复说明一并放入语料根 `12.22修复说明.txt`）。
+- 唯一适配补丁 `01-goods-executed-str-reset.patch` 上下文随新语料下移 8 行：hunk
+  `@@ -58,7 +58,7 @@` → `@@ -66,7 +66,7 @@`（目标行新侧 `NEWLOOP_Protectorate.ERB:70`，
+  同文件新增 `HAVE_GOODS_EXECUTED` 数值数组，不受影响）；`compat.yaml` 的 anchor 同步更新。
+- 出包：`out/eratk/eratk-1.0.11+12-097ad1d-dirty-full-acb35ad9.apk`
+  （311,591,515 B / 297.2 MiB）。`validate_port --port eratk` 8/8 PASS：
+  补丁 fuzz=0、语料哈希 `609eb7f10534`（3548 文件 / 68.1 MB）出包前后一致、内置冒烟 pass。

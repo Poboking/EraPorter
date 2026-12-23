@@ -16,7 +16,7 @@ compat:
   patches:
     - path: 01-goods-executed-str-reset.patch
       reason: "SYSTEM/NEWLOOP_Protectorate.ERB 的 @NEWLOOP_RESET_VARS_EXECUTE 里 `VARSET NAME_AFTER_GOODS_EXECUTED, 0` 把整数 0 赋给 #DIMS SAVEDATA 二维字符串数组（SLG/SLG_VARIABLE_EXECUTE.ERH:11），原版 ArgumentParser.cs:1813-1817 按 GetOperandType 不等判 NotMatchTwoArg（level 2 错误），该切片整段不可用；语料是 AI 生成、作者不会代码，PC 侧只因 emuera.config 的「関数が見つからない警告の扱い:IGNORE」才没暴露。改成 \"\" 按原意清空字符串数组，@NEWLOOP_RESET_VARS_EXECUTE（周回重置）恢复可用。"
-      anchor: "SYSTEM/NEWLOOP_Protectorate.ERB:62（`VARSET NAME_AFTER_GOODS_EXECUTED, 0` 行；hunk @@ -58,7 +58,7 @@，改动行为新侧第 62 行）；同目录声明 SLG/SLG_VARIABLE_EXECUTE.ERH:11；原版同拒锚 reference/emuera-cs/MinorShift.Emuera.GameProc.Function/ArgumentParser.cs:1813-1817"
+      anchor: "SYSTEM/NEWLOOP_Protectorate.ERB:70（`VARSET NAME_AFTER_GOODS_EXECUTED, 0` 行；12.21 v2 语料；hunk @@ -66,7 +66,7 @@，改动行为新侧第 70 行）；同目录声明 SLG/SLG_VARIABLE_EXECUTE.ERH:11；原版同拒锚 reference/emuera-cs/MinorShift.Emuera.GameProc.Function/ArgumentParser.cs:1813-1817"
       files: ["SYSTEM/NEWLOOP_Protectorate.ERB"]
       scope: runtime
       expected_removed_failures: 1
