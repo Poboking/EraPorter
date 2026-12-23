@@ -170,7 +170,7 @@ python batch\gates.py --with-validate  # 再加 4：17 款声明闸（~58 s）
 | eratohoymaem | eratohoYMAEM | com.eraporter.eratohoymaem | 1.0.2+3 | em_ee_1824_v22 | Rust | 71.6 MiB |
 | eratwmaou | eratw魔王改版 | com.eraporter.eratwmaou | 1.0.0+1 | snake_4981 | Kotlin | 725.6 MiB |
 | eratwt4 | eratw画蛇添足版4.980 | com.eraporter.eratwt4 | 1.0.0+1 | snake_4981 | Kotlin | 474.6 MiB |
-| eratk | eratk魔改版11.06 | com.eraporter.eratk | 1.0.11+12 | em_ee_1824_v22 | Kotlin | 297.2 MiB |
+| eratk | eratk魔改版12.21 v2 | com.eraporter.eratk | 1.0.12+13 | em_ee_1824_v22 | Kotlin | 297.2 MiB |
 | rorona | Rorona | com.eraporter.rorona | 1.0.3+4 | em_ee_1824_v22 | Kotlin | 198.7 MiB |
 
 ## 4. Rust 编译链：门槛与现状
@@ -247,3 +247,4 @@ pwsh -NoProfile -File out\emulator-smoke2\logs\smoke2.ps1 -Ids "<id>" -SkipBoot
 | `devtools/pack_release.py` | gradle 参数 / 五步体检 / 归档（`ascii_artifact_stem` 在此） |
 | `docs/RUST-CHAIN.md` | Rust 链全部口径（§8 收口、§9 闸、§10 compat） |
 | `PACK-REPORT.md` / `FAILURES.md` / `MANIFEST.tsv` | 出包报告 / 已知缺陷 / 产物清单 |
+

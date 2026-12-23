@@ -1,10 +1,10 @@
 {
   "schema": 1,
-  "gameName": "eratk魔改版11.06",
-  "appLabel": "eratk魔改版11.06",
+  "gameName": "eratk魔改版12.21 v2",
+  "appLabel": "eratk魔改版12.21 v2",
   "applicationId": "com.eraporter.eratk",
-  "loadingHeadline": "― eratk魔改版11.06 ―",
-  "loadingDetail": "正在准备 eratk魔改版11.06…",
+  "loadingHeadline": "― eratk魔改版12.21 v2 ―",
+  "loadingDetail": "正在准备 eratk魔改版12.21 v2…",
   "tutorialMode": "basic",
   "fitWindow": true,
   "defaultFont": "UmePlus Gothic"
