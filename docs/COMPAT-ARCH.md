@@ -1,10 +1,10 @@
-# 每游戏兼容架构（B3 实施说明）
+# 每游戏兼容架构与契约（COMPAT-ARCH）
 
-> **文档定位**：给维护者的导航与操作手册，解释「契约怎么落地成仓里的文件与闸」。
-> **语义权威**：C:/DSH/compat-series/research/COMPAT-ARCH-CONTRACT.md（v1，下称「契约」）。
-> 本文不改契约；契约与本文冲突时以契约为准，并回头修本文。
-> **状态快照**：2026-12-01T23:5x+08:00（lane-25 落盘时实测）。代码与 port 数据会继续动，
-> 凡涉及「现在是否接线/现在几款在册」的判断，一律按 §9 的命令回读，不要把本文的数字当基线。
+> **文档定位**：本文是 EraPorter **兼容契约的唯一权威正文**，也是维护者与外部贡献者的实施手册，
+> 覆盖三层分离、端口目录、`compat.yaml` schema v1、五段流水线、六条不变量与验证接口。
+> 原内部 `compat-series` 契约 v1 的约束已全部内化到本文 §1–§8，本文不再引用仓外文件作为最高裁决依据。
+> **数据时效**：逐游戏兼容矩阵以脚本生成的 [compatibility.md](compatibility.md) 与 `ports/<id>/compat.yaml` 为准；
+> §9 为早期接线历史快照，只作排障背景，涉及「现在几款在册 / 是否接线」一律按命令回读。
 
 ---
 
@@ -35,35 +35,37 @@
 | 字符串 `>=`/`<=`（`stringCompare`） | `LEGACY_BOTH_LT`（退化成 `<`） | `FIXED` | `FIXED` |
 | `GETNUM` 昵称关键字面（`nicknameKeywords`） | `WITH_NICKNAME_MASTERNAME`（四键同投） | `NAME_CALLNAME_ONLY`（`MASTERNAME` 得 `-1`） | `NAME_CALLNAME_ONLY` |
 | `RELATION` 逆引表是否收 `Mastername`（`relationMastername`） | `INCLUDED`（`RELATION:1:"主人称呼"` 可解析） | `INCLUDED` | `EXCLUDED`（不可解析） |
-| 在用游戏数 | 9 | 7 | 2 |
+| 已发布包在用游戏数（`MANIFEST.tsv` 18 款） | 9 | 7 | 2 |
 
+<!-- BEGIN GENERATED TABLE 2 (gen_compatibility_doc.py) -->
 ### 表 2：档位 → 在用游戏 → 适配手段
 
+> 本小节由 `python batch/gen_compatibility_doc.py` 自动生成；更多口径与发布清单状态见 [compatibility.md](compatibility.md)。
+
 | id | 游戏 | 引擎档 | 降级切片 | 补丁 | erb 补层 | allowlist |
-|---|---|---|---|---|---|---|
+|---|---|---|---:|---:|---:|---|
 | akumamaid | eraAkumaMaid | v24_1824 | 11 | 0 | 1 | Y |
-| eraav | eraAV | v24_1824 | 0 | 0 |  |  |
-| eraawt | eraAWT | v24_1824 | 0 | 0 |  |  |
-| erafgok | eraFGOK | v24_1824 | 4 | 0 |  | Y |
-| erainschool | eraInSchool | v24_1824 | 0 | 0 |  |  |
-| erakancolle | eraKanColle | v24_1824 | 0 | 0 |  |  |
-| eramaouex | eraMaouEx | v24_1824 | 0 | 0 |  |  |
-| eraqueenaplus | eraQueenA+人外扩展版 | v24_1824 | 0 | 0 |  |  |
-| eratohoreverse | eratohoReverse | v24_1824 | 0 | 0 |  |  |
-| erafl | eraFL | em_ee_1824_v22 | 0 | 0 |  |  |
-| eramegaten | eraMegaten | em_ee_1824_v22 | 5 | 1 |  | Y |
-| eraocg2 | eraOCG2 | em_ee_1824_v22 | 0 | 0 |  |  |
-| erasqc | eraSQC | em_ee_1824_v22 | 11 | 0 |  | Y |
-| eratk | eratk 魔改版 11.06 | em_ee_1824_v22 | 0 | 1 |  |  |
-| eratohoymaem | eratohoYMAEM | em_ee_1824_v22 | 0 | 8 |  |  |
-| rorona | Rorona | em_ee_1824_v22 | 0 | 1 |  |  |
-| eratwmaou | eratw 魔王改版 | snake_4981 | 0 | 0 |  |  |
-| eratwt4 | eratw 画蛇添足版 4.980 | snake_4981 | 0 | 0 |  |  |
+| eraav | eraAV | v24_1824 | 0 | 0 | — | — |
+| eraawt | eraAWT | v24_1824 | 0 | 0 | — | — |
+| erafgok | eraFGOK | v24_1824 | 4 | 0 | 1 | Y |
+| erainschool | eraInSchool | v24_1824 | 0 | 0 | — | — |
+| erakancolle | eraKanColle | v24_1824 | 0 | 0 | — | — |
+| eramaouex | eraMaouEx | v24_1824 | 0 | 0 | — | — |
+| eraqueenaplus | eraQueenA+ | v24_1824 | 0 | 0 | — | — |
+| eratohoreverse | eratohoReverse | v24_1824 | 0 | 0 | — | — |
+| erafl | eraFL | em_ee_1824_v22 | 0 | 0 | — | — |
+| eramegaten | eraMegaten | em_ee_1824_v22 | 5 | 1 | — | Y |
+| eraocg2 | eraOCG2 | em_ee_1824_v22 | 0 | 0 | — | — |
+| erasqc | eraSQC | em_ee_1824_v22 | 11 | 0 | — | Y |
+| eratk | eratk魔改版11.06 | em_ee_1824_v22 | 0 | 1 | — | — |
+| eratohoreverse-r9a | eratohoReverse R9A | em_ee_1824_v22 | 0 | 0 | — | — |
+| eratohoymaem | eratohoYMAEM | em_ee_1824_v22 | 0 | 8 | — | — |
+| rorona | Rorona | em_ee_1824_v22 | 0 | 1 | — | — |
+| eratwmaou | eratw魔王改版 | snake_4981 | 0 | 0 | — | — |
+| eratwt4 | eratw画蛇添足版4.980 | snake_4981 | 0 | 0 | — | — |
 
-**汇总**：18 款在册；4 款有降级切片共 31 个（akumamaid 11 / erasqc 11 / eramegaten 5 / erafgok 4，
-均有 allowlist 兜底）；4 款带构建期补丁共 11 份（eratohoymaem 8 / eramegaten 1 / eratk 1 / rorona 1）；
-1 款有 erb 补层（akumamaid 的 `COMPAT_TR.ERB`，原生扩展 `TR_NAME`）。
-
+**汇总**：19 个在册端口（其中 18 款进根目录 `MANIFEST.tsv`）；4 款有降级切片共 31 个（akumamaid 11、erafgok 4、eramegaten 5、erasqc 11）；4 款带语料补丁共 11 份（eramegaten 1、eratk 1、eratohoymaem 8、rorona 1）；2 款有 erb 补层共 2 份文件（akumamaid：COMPAT_TR.ERB；erafgok：SYSTEM/EVENT_DAILY/VARIABLE_DAILY.ERH）。
+<!-- END GENERATED TABLE 2 -->
 ---
 
 ## 2. 三层分离：差异放哪层，是第一个要拍的板
@@ -210,7 +212,7 @@ verification:
 0. **payload-gated**：仅当 compat.yaml 声明了 `compat.erb` 非空或 `compat.patches` 非空时才镜像语料到
    `build/compat-staging/<id>/`；无 payload 的 port 直接用原语料根（契约 §3.1，保证既有包的
    corpus-root / 字节零回归）。所以 strict 空声明的 port 不会凭空多出一份 staging 副本。
-1. 原语料（`C:/game/...`）**只读**；补丁只作用于 staging。I5（前后哈希不变）就是这条的闸。
+1. 原语料（`<游戏根基址>/...`）**只读**；补丁只作用于 staging。I5（前后哈希不变）就是这条的闸。
 2. staging 用 **目录 junction + 文件硬链接** 镜像（`batch/compat_model.py:844-901` 的
    `stage_corpus` / `overlay_erb`）——**硬链接文件不能原地改写**，否则会打穿到原语料。
    补丁必须「读原字节 → 生成新字节 → 原子写回/解链」（`compat_model.apply_patch_to_tree`，
@@ -257,7 +259,7 @@ verification:
 
 ## 7. 给新游戏做适配：操作顺序
 
-以 `C:/game/<新游戏>` 为例（每一步都可以在无 gradle 下先跑只读/干跑）：
+以 `<游戏根基址>/<新游戏>`（通过 `--game-root-base <游戏根基址>` 指定）为例（每一步都可以在无 gradle 下先跑只读/干跑）：
 
 **第 1 步 分诊（只读）**
 
@@ -319,7 +321,7 @@ python devtools/compat_regression.py --ids <id> [--compile] [--smoke]
 
 1. **禁止按游戏 id 写分支**（Python / Kotlin / Gradle 都算）：差异必须是 `ports/<id>/` 下的数据；
    出现 `if port_id == "rorona"` 之类的代码即回炉。
-2. **禁止改原语料**（`C:/game` 只读）：补丁/补层只进 staging；I5 哈希闸就是查这个。
+2. **禁止改原语料**（`<游戏根基址>` 只读）：补丁/补层只进 staging；I5 哈希闸就是查这个。
 3. **禁止 fuzz>0 的补丁**：靠上下文模糊命中的补丁在语料升级后会静默错位；必须精确行号。
 4. **禁止无锚补丁 / 无 reason 补丁**：确实无锚写 `TODO(verify)` 并登记卡点，不许用「有意近似」带过。
 5. **禁止把 allowlist 当创可贴**：没有「原版同拒 + 不许改源」证据的失败不许登记降级。
@@ -398,7 +400,7 @@ python devtools/compat_regression.py --ids <id> [--compile] [--smoke]
 - **2026-12-10 声明闸收口补记**：本节 9.1 的读数一律为 2026-12-02 历史值；7 款档位声明
   （eraav / erafl / erainschool / erakancolle / eraocg2 / erasqc / eratohoreverse）已按
   `out/<id>/build-result.json` 的 `engine_profile` 实测印章同步，旧读数（如 eraav 记 `em_ee_1824_v22`）
-  以 §9 表与 `PACK-REPORT.md` 的档位变化表为准。
+  以 §9 表与 `archive/PACK-REPORT.md` 的档位变化表（历史批次）为准。
 
 ---
 
@@ -406,7 +408,7 @@ python devtools/compat_regression.py --ids <id> [--compile] [--smoke]
 
 | 主题 | 位置 |
 |---|---|
-| 契约正本（v1） | `C:/DSH/compat-series/research/COMPAT-ARCH-CONTRACT.md` |
+| 契约正本 | 本文 §1–§8（自包含权威正文） |
 | 分诊 A 类 / 优先级 | `batch/scan_game.py:21-24, 496-536` |
 | compat.yaml 语义层 | `batch/compat_model.py`（load 1205、stage 844、补丁预演 758、digest 546、档位表 87） |
 | 六条不变量闸 | `batch/validate_port.py`（validate_one 575-622、inv2 322-343、inv3 346-375） |

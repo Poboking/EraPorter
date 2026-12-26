@@ -1,6 +1,6 @@
 # ports/ —— 每游戏兼容声明速查
 
-> 语义权威：`C:/DSH/compat-series/research/COMPAT-ARCH-CONTRACT.md`（契约 v1，仓外绝对路径）与 [docs/COMPAT-ARCH.md](../docs/COMPAT-ARCH.md)（实施手册）。
+> 语义权威与契约正文：[docs/COMPAT-ARCH.md](../docs/COMPAT-ARCH.md)（本仓自包含的唯一权威契约与实施手册）；逐游戏实时矩阵见 [docs/compatibility.md](../docs/compatibility.md)。
 > 本文只是**目录与字段速查 + 真实例子 + 踩坑清单**；数值不应当基线，判断一律回读命令（见文末）。
 
 ## 1. 目录与字段速查
@@ -94,9 +94,12 @@ verification:
 
 ## 4. 验证入口（先便宜后贵）
 
+> **环境要求**：① 与矩阵文档检查不碰真实语料，任何机器（含 CI）可跑；② 和 ③ 需要本机自备真实游戏目录，非默认位置时加 `--game-root-base <游戏根基址>`（`validate_port` 与 `compat_regression` 都支持该参数）。③ 若加 `--compile` 真出包，还需通过 `--slot-script` 或环境变量 `COMPAT_BUILD_SLOT` 指定可用的构建槽位脚本，否则会在抢槽阶段退出。
+
 ```bat
 :: ① 声明自洽：纯标准库、临时目录、不跑 gradle、不碰真实 ports/
 python batch/selftest_compat.py
+python batch/gen_compatibility_doc.py --check
 
 :: ② 逐 port 声明 + 真实产物对账（后置闸，WARN 默认不判红）
 python batch/validate_port.py --port akumamaid,eraav
@@ -107,6 +110,6 @@ python batch/validate_port.py --port <id> --strict   :: 收口：WARN 升 FAIL
 python devtools/compat_regression.py --ids <id> [--compile] [--smoke]
 ```
 
-2026-12-02 实测基线：`selftest_compat.py` **36/36 PASS, exit 0**；
+2026-12-02 实测基线：`selftest_compat.py` **38/38 PASS, exit 0**（2026-12-26 复测一致）；
 `validate_port.py --port akumamaid,eraav` 两款均 **exit 0 / WARN（各 6 PASS / 1 WARN inv5-pristine）**，
 即除旧包源哈希外全绿。更多细节与六条不变量判据见 [docs/COMPAT-ARCH.md](../docs/COMPAT-ARCH.md) §6。

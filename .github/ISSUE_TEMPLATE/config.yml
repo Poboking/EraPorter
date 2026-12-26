@@ -1,0 +1,11 @@
+blank_issues_enabled: false
+contact_links:
+  - name: 引擎语义、内建函数或 ERB 编译器问题（Kotera）
+    url: https://github.com/Poboking/Kotera/issues/new/choose
+    about: 能独立用最小 ERB 脚本复现的引擎层差异请直接报给引擎仓，带 Emuera C# 或原版对照表现
+  - name: 逐游戏兼容矩阵与口径说明
+    url: https://github.com/Poboking/EraPorter/blob/main/docs/compatibility.md
+    about: 查询 19 个在册端口各自的引擎档、降级条数、补丁与 ERB 补层明细
+  - name: 贡献流程与新增游戏移植指南
+    url: https://github.com/Poboking/EraPorter/blob/main/CONTRIBUTING.md
+    about: 贡献范围、端口目录结构、三层职责划分与提交前自检命令

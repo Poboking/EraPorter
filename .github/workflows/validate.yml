@@ -1,0 +1,30 @@
+name: validate
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+
+permissions:
+  contents: read
+
+jobs:
+  contract-selftest:
+    name: 契约自检与兼容矩阵一致性
+    runs-on: ubuntu-latest
+    steps:
+      - name: 检出代码
+        uses: actions/checkout@v4
+
+      - name: 配置 Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.11"
+
+      - name: 运行 compat.yaml / 六条不变量标准库自检
+        run: python batch/selftest_compat.py
+
+      - name: 安装 PyYAML 并检查矩阵文档同步
+        run: |
+          python -m pip install pyyaml
+          python batch/gen_compatibility_doc.py --check

@@ -96,6 +96,8 @@
 | eratw画蛇添足版4.980 | `com.eraporter.eratwt4` | snake_4981 | 474.6 MiB | 1.0.0+1 |
 | Rorona | `com.eraporter.rorona` | em_ee_1824_v22 | 198.7 MiB | 1.0.3+4 |
 
+> 另有 1 个在册端口 `eratohoreverse-r9a`（`games.tsv` PASS，未进本批 `MANIFEST.tsv`）以及各端口补层/补丁/降级完整明细，见 [逐游戏实测兼容矩阵](docs/compatibility.md)。
+
 ### 怎么装
 
 1. 手机允许「安装未知应用」后点装即可；**minSdk 21（Android 5.0+）**，ABI `arm64-v8a` / `armeabi-v7a`。
@@ -181,7 +183,7 @@ sha256/字节数与实物是否一致、PASS 行是否都有 APK（不通过退�
 
 三 facet 的取值集合与 C# 出处见 `Kotera/core-vm/src/main/kotlin/com/eratw/port/core/proc/RuntimeCompatibilityProfile.kt:126-130`；
 档位能力表（函数面 / 行首命令）见 `Kotera/core-vm/.../compat/EngineProfileData.kt` 的 `SNAKE_*` / `EM_EE_*` / `V24_*`。
-每游戏的降级切片数、补丁数、erb 补层详表见 [docs/COMPAT-ARCH.md 兼容矩阵](docs/COMPAT-ARCH.md#兼容矩阵)。
+每游戏的降级切片数、补丁数、ERB 补层与发布清单归属详表见 **[docs/compatibility.md](docs/compatibility.md)**（由 `python batch/gen_compatibility_doc.py` 自动生成，唯一口径）。
 
 `batch/games.tsv` 每行的 `engine_try` 是逗号分隔的回退顺序；`status` 由 build_all 回写 PASS/FAIL，
 失败原因写在 `notes` 的 `run …` 段。
@@ -201,4 +203,4 @@ sha256/字节数与实物是否一致、PASS 行是否都有 APK（不通过退�
 - 本仓壳层来自 [eratw-pocket](https://github.com/Poboking/eratw-pocket)，遵循 **GPL-3.0**（见 [LICENSE](LICENSE)），
   原作者 Poboking 及贡献者。本仓是 `eratw-pocket@087e9a952` 的冻结 fork。
 - 引擎仓 [Kotera](https://github.com/Poboking/Kotera) 遵循 **MIT**（见 `Kotera/LICENSE`），子模块 pin `1543e29f3a7cf463b66178ca170229d116a23ff1`（`git submodule status` 回读，2026-12-13 上游同步）。
-- 本仓**不包含任何游戏数据**；游戏内容版权归各自原作者，请自行合法获取。
+- 本仓 Git 源码不包含任何游戏脚本或资源数据；Releases 附件中的成品 APK 属第三方游戏兼容性移植产物，其版权归属、来源快照与异议处理见 [成品包分发与版权说明](docs/releases.md)。

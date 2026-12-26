@@ -1,0 +1,44 @@
+name: Bug 报告（成品 APK / Studio / 出包脚本）
+description: 报告某款已发布 APK 的运行问题、EraPorter Studio 打包异常或批量脚本缺陷
+title: "[Bug] "
+body:
+  - type: dropdown
+    id: target
+    attributes:
+      label: 问题出在哪个载体
+      options:
+        - 已发布的第三方游戏 APK（请在下栏写游戏名）
+        - EraPorter Studio（Windows 一键自打包）
+        - 命令行批量出包（batch/build_all.py 等）
+        - 引擎脚本/内建行为与 PC 原版不一致（建议直接报 Kotera）
+      default: 0
+    validations:
+      required: true
+  - type: input
+    id: package-version
+    attributes:
+      label: 包名 / 游戏名与版本（或 Studio / 出包提交版本）
+      placeholder: 例如 com.eraporter.erafl / 1.0.9+10，或 EraPorter main commit SHA
+    validations:
+      required: true
+  - type: input
+    id: env
+    attributes:
+      label: 运行环境
+      placeholder: 例如 Redmi K60 / Android 14，或 Windows 11 x64
+    validations:
+      required: true
+  - type: textarea
+    id: repro
+    attributes:
+      label: 复现步骤与现象
+      description: 写清操作路径、期望 vs 实际；若涉及打包失败，请附 build.log 或终端最后 50 行报错
+    validations:
+      required: true
+  - type: textarea
+    id: logs
+    attributes:
+      label: 日志、报错截图文字版或补充信息
+      description: 出包失败优先贴 `out/<id>/attempt-<n>-<档位>.log` 关键报错段；不要把整份游戏脚本上传公开 Issue
+    validations:
+      required: false

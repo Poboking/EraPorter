@@ -1,7 +1,10 @@
 # 兼容回归闸（compat_regression.py）
 
+> **跨机器运行注意（2026-12-26 实测）**：`validate` 与 `dry_run` 阶段默认会解析真实游戏根（默认 `C:\game`，可用 `--game-root-base` 指定自己的目录），游戏目录不存在时会直接报 `inv5-pristine` / `游戏根不存在`。`--compile` 真出包还要求共享构建槽脚本存在（请传 `--slot-script` 或设 `COMPAT_BUILD_SLOT`），且 `--compile` 限定 `--ids` 恰好一款。
+
+
 > 归属：B3 架构实施 lane-26。实现：`devtools/compat_regression.py`。语义依据：
-> `C:/DSH/compat-series/research/COMPAT-ARCH-CONTRACT.md`（v1，§2 端口不变量 / §3 固定流水线 / §4 统一验证接口）。
+> [COMPAT-ARCH.md](COMPAT-ARCH.md)（本仓自包含契约正文，§2–§6 不变量、流水线与验证接口）。
 
 ## 1. 解决什么问题
 
@@ -86,7 +89,7 @@ python devtools/compat_regression.py --json-out out/compat-regression/matrix.jso
 | `--strict` | TODO/NOT_RUN 也判失败（CI 用；平时过渡态不判红） |
 | `--games-file / --game-root-base / --out-root` | 透传 build_all 同名参数 |
 | `--validate-script / --smoke-script` | 覆盖契约接口路径（联调/自测用） |
-| `--slot-script / --slot-name / --slot-timeout` | 共享 build slot（缺省 `$COMPAT_BUILD_SLOT` 或 `C:/DSH/compat-series/tools/build_slot.py`） |
+| `--slot-script / --slot-name / --slot-timeout` | 共享 build slot（优先取 `$COMPAT_BUILD_SLOT`；未设时回退历史默认路径。跨机器使用请显式指定 `--slot-script`） |
 | `--compile-timeout / --dry-run-timeout / --validate-timeout / --smoke-timeout` | 各阶段超时 |
 
 ## 5. 报告

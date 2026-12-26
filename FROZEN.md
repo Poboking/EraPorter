@@ -33,3 +33,11 @@
 
 - 产物只在 `out/`（gitignore），不入库；`batch/games.tsv` 的 PASS/FAIL 是最后一批的现场记录。
 - 公开仓不含任何游戏数据；批量的 `game_root` 由使用者自备。
+## 对外维护与贡献口径（2026-12-26 明确）
+
+「冻结」针对的是**上游主线追踪**，不影响外部协作者使用 Studio 或提交小范围修复：
+
+- **不做的**：追 `eratw-pocket` / `Kotera` 上游主线、换引擎子模块 pin、引入新引擎能力或改分支模型。
+- **欢迎提 PR 的三类**：① 批量出包链（`batch/`、`ports/` 声明模型）或 EraPorter Studio 的确定性缺陷修复；② 已收录 19 款端口在**不换引擎 pin** 前提下的补丁/降级清单修正；③ 文档与仓内自检脚本修正。
+- **想新增第 20 款游戏**：先在 [Issues](https://github.com/Poboking/EraPorter/issues) 开「新游戏移植讨论」贴最小扫描结果与原版引擎系，确认口径后再写 `ports/<id>/`；也可以直接用 README 的 EraPorter Studio 自己出包（Studio 面向个人单机自打包，不受上述冻结矩阵限制）。
+- **不收的 PR**：在 Python/Kotlin 代码里按具体游戏 id 写 `if` 分支、把未验证的补丁或降级清单当创可贴掩盖引擎问题、把第三方游戏语料或存档文件直接提交进仓。

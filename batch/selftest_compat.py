@@ -37,7 +37,7 @@ import tempfile
 import traceback
 from pathlib import Path
 
-CONTRACT_HINT = "compat-series/research/COMPAT-ARCH-CONTRACT.md"
+CONTRACT_HINT = "docs/COMPAT-ARCH.md（本仓自包含契约正文）"
 SCHEMA_VERSION = 1
 
 # 已知引擎档的兜底投影：唯一事实源是 Kotera/specs/engine-profiles.input.yaml 的 targets 段，

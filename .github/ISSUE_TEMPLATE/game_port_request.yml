@@ -1,0 +1,48 @@
+name: 新游戏移植讨论（申请在册）
+description: 讨论把一款尚未在册的 ERA 游戏纳入批量移植矩阵；个人单机自打包也可直接用 Studio
+title: "[Port 申请] <游戏名> "
+body:
+  - type: markdown
+    attributes:
+      value: |
+        本仓处于冻结维护状态（不追上游引擎 pin，详见 `FROZEN.md` 的「对外维护与贡献口径」）。
+        如果只是你自己玩想打包，README 里的 **EraPorter Studio** 拖目录一键出包即可，不需要进在册矩阵。
+        若希望作为长期维护的 `ports/<id>/` 端口收录，请先在这里提供初步信息，确认方向后再提 PR。
+  - type: input
+    id: game-name
+    attributes:
+      label: 游戏名称与语料版本快照
+      placeholder: 例如 eraXXX（2025-XX 版 / 汉化版或原版）
+    validations:
+      required: true
+  - type: input
+    id: pc-engine
+    attributes:
+      label: 原版 PC 引擎系 / exe 名
+      placeholder: 例如 Emuera 1824+v24、1824+v22+EMv18+EEv57、Snake 4.981
+    validations:
+      required: true
+  - type: textarea
+    id: scan-result
+    attributes:
+      label: scan_game.py 或初步编译现象
+      description: 粘贴 `python batch/scan_game.py <游戏根>` 摘要，或在三个引擎档中已试出的失败概况（失败行数、典型报错码）
+    validations:
+      required: true
+  - type: textarea
+    id: native-deps
+    attributes:
+      label: 是否依赖原版定制 exe 的原生函数 / 插件
+      description: 例如是否有第三方宿主原生函数、TR_* 函数、AI 对话原生插件等；不确定写「待确认」
+    validations:
+      required: false
+  - type: dropdown
+    id: willing-pr
+    attributes:
+      label: 是否愿意自己写 compat.yaml 并提 PR
+      options:
+        - 愿意，按 CONTRIBUTING.md 流程提交
+        - 先只报端口供参考，PR 后面再补
+      default: 0
+    validations:
+      required: true
