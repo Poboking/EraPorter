@@ -238,6 +238,10 @@ shell or the engine is at fault.
 These acknowledgments do not alter the copyright or license terms of any
 third-party material.
 
+## Feedback and contributing
+
+Issues and pull requests follow the manual help guidelines in [CONTRIBUTING.md](CONTRIBUTING.md) (there is no automated triage or merge bot). Report security issues privately as described in [SECURITY.md](SECURITY.md).
+
 ## License
 
 [GPL-3.0](LICENSE). Kotera is MIT-licensed (the combination is

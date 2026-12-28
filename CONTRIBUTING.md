@@ -86,3 +86,20 @@ python devtools/compat_regression.py --ids <id> --game-root-base <游戏根基�
 - 每条补丁/降级的原版行为证据（`文件:行号`）与 C# 锚；
 - 你实际跑过的命令与退出码/汇总读数（区分上面 A 类纯自检与 B 类语料实测）；
 - 是否重新生成了 `docs/compatibility.md`。
+
+## 5. 协助规范（人工审核，无自动机器人）
+
+本仓由小规模维护团队**人工**查看 Issue 与 PR，没有自动分诊、自动评审或自动合并机器人，也不承诺响应时限；`.github/workflows/validate.yml` 只跑标准库自检与兼容矩阵一致性校验，不会替维护者做决定。
+
+- **按模板提报**：Bug 用「Bug 报告」模板，写清载体（成品 APK / Studio / 批量脚本）、版本或 commit、运行环境、复现步骤与日志；新游戏用「新游戏移植讨论」模板贴只读扫描结果与引擎档判断。
+- **PR 保持单一主题**：按 `.github/pull_request_template.md` 附真实读数（区分 A 类纯自检与 B 类语料实测）；影响 `compat.yaml` / 补丁 / `MANIFEST.tsv` 统计时先跑 `python batch/gen_compatibility_doc.py`，把 `docs/compatibility.md` 与 `docs/COMPAT-ARCH.md` 的变更一起提交，不要手改表内数字。
+- **先对齐再动手**：新增在册游戏、调整公共流水线步骤或 `compat.yaml` schema 前先开 Issue。
+- **AI 辅助**：欢迎使用 AI 辅助，提交者对内容负责；在 PR 末尾简短说明 AI 参与的范围即可。
+- **安全问题**：不要公开贴漏洞细节，按 [SECURITY.md](SECURITY.md) 私下报告。
+
+### 不写代码也可以协助
+
+- 用自己手上的正版游戏目录按本文 §3 复现问题，补充 `validate_port` / `compat_regression` 的真实读数；
+- 在真机上试玩已发布的成品 APK，按「Bug 报告」模板补机型、Android 版本与日志；
+- 校对 README 三语翻译、兼容矩阵与文档说明中的过期描述；
+- 协助分诊：复现、去重、把缺信息的 Issue 补齐为可复现报告。

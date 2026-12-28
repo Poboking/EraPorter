@@ -3,6 +3,9 @@ contact_links:
   - name: 引擎语义、内建函数或 ERB 编译器问题（Kotera）
     url: https://github.com/Poboking/Kotera/issues/new/choose
     about: 能独立用最小 ERB 脚本复现的引擎层差异请直接报给引擎仓，带 Emuera C# 或原版对照表现
+  - name: Rust 引擎、erbcc-rs 或 wgpu 呈现层问题（Rusera）
+    url: https://github.com/Poboking/Rusera/issues/new/choose
+    about: 持续开发的 Rust 引擎、编译器与原生呈现层已迁入 Rusera，相关新问题请到该仓反馈
   - name: 逐游戏兼容矩阵与口径说明
     url: https://github.com/Poboking/EraPorter/blob/main/docs/compatibility.md
     about: 查询 19 个在册端口各自的引擎档、降级条数、补丁与 ERB 补层明细

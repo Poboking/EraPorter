@@ -198,6 +198,10 @@ sha256/字节数与实物是否一致、PASS 行是否都有 APK（不通过退�
 - 游戏根里的 `.git` / 存档 / 多余文件会被一并考虑进随包资源，发行前建议用干净的玩家树。
 - 签名/版本：第三方包版本线各自从 `1.0.0+1` 起算（`devtools/game-versions.json`），与 eraTW 的包名/版本线互不覆盖。
 
+## 反馈与贡献
+
+Issue 与 PR 均按 [CONTRIBUTING.md](CONTRIBUTING.md) 的人工审核协助规范处理（本仓没有自动分诊或自动合并机器人）；安全漏洞请按 [SECURITY.md](SECURITY.md) 私下报告。
+
 ## 许可证与归属
 
 - 本仓壳层来自 [eratw-pocket](https://github.com/Poboking/eratw-pocket)，遵循 **GPL-3.0**（见 [LICENSE](LICENSE)），
