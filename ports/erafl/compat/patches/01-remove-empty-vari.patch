@@ -1,0 +1,11 @@
+--- a/QUEST/クエストデータ/QUEST_50_めくりめぐる淫魔の奇譚/QUEST_50_めくりめぐる淫魔の奇譚.ERB
++++ b/QUEST/クエストデータ/QUEST_50_めくりめぐる淫魔の奇譚/QUEST_50_めくりめぐる淫魔の奇譚.ERB
+@@ -625,8 +625,7 @@
+ VARS LIST_MOB_ID
+ VARI MOB_ID
+ VARI MOB_CHARA_ID
+-VARI
+ 
+ LIST_MOB_ID = %QST_GET_FLAGMAP("LIST_MOB_ID")%
+ SIF LIST_MOB_ID == ""
+     RETURN
