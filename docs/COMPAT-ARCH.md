@@ -53,7 +53,7 @@
 | eramaouex | eraMaouEx | v24_1824 | 0 | 0 | — | — |
 | eraqueenaplus | eraQueenA+ | v24_1824 | 0 | 0 | — | — |
 | eratohoreverse | eratohoReverse | v24_1824 | 0 | 0 | — | — |
-| erafl | eraFL | em_ee_1824_v22 | 0 | 0 | — | — |
+| erafl | eraFL | em_ee_1824_v22 | 0 | 1 | — | — |
 | eramegaten | eraMegaten | em_ee_1824_v22 | 5 | 1 | — | Y |
 | eraocg2 | eraOCG2 | em_ee_1824_v22 | 0 | 0 | — | — |
 | erasqc | eraSQC | em_ee_1824_v22 | 11 | 0 | — | Y |
@@ -64,7 +64,7 @@
 | eratwmaou | eratw魔王改版 | snake_4981 | 0 | 0 | — | — |
 | eratwt4 | eratw画蛇添足版4.980 | snake_4981 | 0 | 0 | — | — |
 
-**汇总**：19 个在册端口（其中 18 款进根目录 `MANIFEST.tsv`）；4 款有降级切片共 31 个（akumamaid 11、erafgok 4、eramegaten 5、erasqc 11）；4 款带语料补丁共 11 份（eramegaten 1、eratk 1、eratohoymaem 8、rorona 1）；2 款有 erb 补层共 2 份文件（akumamaid：COMPAT_TR.ERB；erafgok：SYSTEM/EVENT_DAILY/VARIABLE_DAILY.ERH）。
+**汇总**：19 个在册端口（其中 18 款进根目录 `MANIFEST.tsv`）；4 款有降级切片共 31 个（akumamaid 11、erafgok 4、eramegaten 5、erasqc 11）；5 款带语料补丁共 12 份（erafl 1、eramegaten 1、eratk 1、eratohoymaem 8、rorona 1）；2 款有 erb 补层共 2 份文件（akumamaid：COMPAT_TR.ERB；erafgok：SYSTEM/EVENT_DAILY/VARIABLE_DAILY.ERH）。
 <!-- END GENERATED TABLE 2 -->
 ---
 

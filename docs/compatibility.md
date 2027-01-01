@@ -8,9 +8,9 @@
 
 - **端口总数**：`ports/` 与 `batch/games.tsv` 共登记 **19** 个端口；其中 **18** 款收录于根目录 `MANIFEST.tsv`（对应已发布批次产物），其余端口已在仓内声明并记录状态但未进该批 `MANIFEST.tsv`。
 - **引擎档分布**：全部 19 端口为 `v24_1824` 9 款 / `em_ee_1824_v22` 8 款 / `snake_4981` 2 款；已发布 18 款为 `v24_1824` 9 款 / `em_ee_1824_v22` 7 款 / `snake_4981` 2 款。
-- **零补层直接运行**：19 个端口中 **12** 款零降级切片、零补丁、零 ERB 补层（已发布 18 款中占 **11** 款），只靠选对引擎档与运行时编过并跑通。
+- **零补层直接运行**：19 个端口中 **11** 款零降级切片、零补丁、零 ERB 补层（已发布 18 款中占 **10** 款），只靠选对引擎档与运行时编过并跑通。
 - **降级清单**：共 **31** 条，分布在 4 款（`akumamaid` 11、`erafgok` 4、`eramegaten` 5、`erasqc` 11）。这些函数被替换为调用时抛出对应原版错误的桩，不会静默返回虚假结果。
-- **语料补丁**：共 **11** 份，分布在 4 款（`eramegaten` 1、`eratk` 1、`eratohoymaem` 8、`rorona` 1），用于修语料自带笔误或原版词法差异（逐份原因见各 `compat.yaml` 的 `reason` 与 `anchor`）。
+- **语料补丁**：共 **12** 份，分布在 5 款（`erafl` 1、`eramegaten` 1、`eratk` 1、`eratohoymaem` 8、`rorona` 1），用于修语料自带笔误或原版词法差异（逐份原因见各 `compat.yaml` 的 `reason` 与 `anchor`）。
 - **ERB 补层**：共 **2** 份文件，分布在 2 款（`akumamaid` `COMPAT_TR.ERB`、`erafgok` `SYSTEM/EVENT_DAILY/VARIABLE_DAILY.ERH`）。
 
 ## 端口明细
@@ -26,7 +26,7 @@
 | [`eramaouex`](../ports/eramaouex/) | eraMaouEx | `v24_1824` | 0 | 0 | — | MANIFEST PASS | 1.0.4+5 | ✅ |
 | [`eraqueenaplus`](../ports/eraqueenaplus/) | eraQueenA+ | `v24_1824` | 0 | 0 | — | MANIFEST PASS | 1.0.4+5 | ✅ |
 | [`eratohoreverse`](../ports/eratohoreverse/) | eratohoReverse | `v24_1824` | 0 | 0 | — | MANIFEST PASS | 1.0.9+10 | ✅ |
-| [`erafl`](../ports/erafl/) | eraFL | `em_ee_1824_v22` | 0 | 0 | — | MANIFEST PASS | 1.0.9+10 | ✅ |
+| [`erafl`](../ports/erafl/) | eraFL | `em_ee_1824_v22` | 0 | 1 | — | MANIFEST PASS | 1.0.9+10 | — |
 | [`eramegaten`](../ports/eramegaten/) | eraMegaten | `em_ee_1824_v22` | 5 | 1 | — | MANIFEST PASS | 1.0.2+3 | — |
 | [`eraocg2`](../ports/eraocg2/) | eraOCG2 | `em_ee_1824_v22` | 0 | 0 | — | MANIFEST PASS | 1.0.3+4 | ✅ |
 | [`erasqc`](../ports/erasqc/) | eraSQC | `em_ee_1824_v22` | 11 | 0 | — | MANIFEST PASS | 1.0.3+4 | — |
